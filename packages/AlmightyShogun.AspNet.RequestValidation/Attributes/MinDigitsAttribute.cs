@@ -3,12 +3,12 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the value to contain at least the provided number of digits.
-/// An absent or empty value passes, so pair it with <see cref="RequiredAttribute"/> when the field is mandatory.
+/// Requires a value to contain at least the specified number of digits.
+/// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-///
+/// 
 /// <param name="min">The minimum number of digits required.</param>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

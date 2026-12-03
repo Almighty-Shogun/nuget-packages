@@ -4,48 +4,32 @@ using AlmightyShogun.AspNet.Localization;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Builds the validation error body. Every path that reports a failure comes through here, whether the failure was a broken rule, a
-/// binding error, or a payload that never parsed, so one envelope covers all of them and no caller assembles its own.
+/// Creates standardized validation error response bodies.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal static class ValidationErrorResponseFactory
 {
     /// <summary>
-    /// The status a validation failure is returned with, which is the unprocessable-content code rather than a plain bad request. A
-    /// failure that names its own status, such as a body over the size limit, keeps that one instead.
+    /// The default HTTP status code for validation failures (422).
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     internal const int StatusCode = StatusCodes.Status422UnprocessableEntity;
 
     /// <summary>
-    /// The machine-readable identifier every validation failure is reported under, shared by the per-field response and the plain error
-    /// body written for a request whose payload could not be read at all.
+    /// The shared machine-readable validation error identifier.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     internal const string ErrorCode = "validation_error";
 
     /// <summary>
-    /// Builds the body for a set of field failures, resolving each message key as it goes.
+    /// Creates a validation error response containing localized field errors.
     /// </summary>
-    ///
-    /// <param name="messageResolver">The resolver used to produce the description and the per-field messages.</param>
-    /// <param name="errors">The failures gathered while the rules ran, one entry per field that failed.</param>
-    ///
-    /// <returns>The validation error response, whose description names the status rather than any one field.</returns>
-    ///
-    /// <exception cref="DirectoryNotFoundException">
-    /// A message directory was removed between being found and being enumerated while a message was resolved.
-    /// </exception>
-    /// <exception cref="UnauthorizedAccessException">
-    /// A message directory became unreadable between being found and being enumerated while a message was resolved.
-    /// </exception>
-    ///
+    /// <param name="messageResolver">The resolver used to localize error messages.</param>
+    /// <param name="errors">The collected validation errors.</param>
+    /// <returns>A validation error response with one error per failed field.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     internal static ValidationErrorResponse Create(IMessageResolver messageResolver, ValidationBag errors) => new()
@@ -57,29 +41,12 @@ internal static class ValidationErrorResponseFactory
     };
 
     /// <summary>
-    /// Builds the body for a failure with no per-field detail, such as a body that could not be read.
+    /// Creates a validation error response without field-level errors.
     /// </summary>
-    ///
-    /// <param name="messageResolver">The resolver used to produce the description.</param>
-    /// <param name="messageKey">The message key describing the failure, resolved into the negotiated language here.</param>
-    /// <param name="statusCode">
-    /// The status repeated inside the body, defaulting to the validation status for the paths that have no other one to report.
-    /// </param>
-    ///
-    /// <returns>The validation error response.</returns>
-    ///
-    /// <exception cref="DirectoryNotFoundException">
-    /// A message directory was removed between being found and being enumerated while a message was resolved.
-    /// </exception>
-    /// <exception cref="UnauthorizedAccessException">
-    /// A message directory became unreadable between being found and being enumerated while a message was resolved.
-    /// </exception>
-    ///
-    /// <remarks>
-    /// The <c>Errors</c> dictionary is present but empty, so a client reading it finds nothing to report rather than finding the field
-    /// missing altogether. That is what lets one envelope cover both a rule failure and a body that never parsed.
-    /// </remarks>
-    ///
+    /// <param name="messageResolver">The resolver used to localize the error message.</param>
+    /// <param name="messageKey">The validation message key.</param>
+    /// <param name="statusCode">The status code included in the response body.</param>
+    /// <returns>A validation error response with an empty errors dictionary.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     internal static ValidationErrorResponse Create(
@@ -95,23 +62,13 @@ internal static class ValidationErrorResponseFactory
     };
 
     /// <summary>
-    /// Builds the body for a single field's failure, for the callers that fail one field before the rule pipeline is reached.
+    /// Creates a validation error response for a single field.
     /// </summary>
-    ///
-    /// <param name="messageResolver">The resolver used to produce the description and the field's message.</param>
-    /// <param name="field">The field the failure is reported against, spelled as the client sees it.</param>
-    /// <param name="key">The message key the failure reports.</param>
-    /// <param name="parameters">The values substituted into the message template by position, empty when the message takes none.</param>
-    ///
-    /// <returns>The validation error response carrying that one field.</returns>
-    ///
-    /// <exception cref="DirectoryNotFoundException">
-    /// A message directory was removed between being found and being enumerated while a message was resolved.
-    /// </exception>
-    /// <exception cref="UnauthorizedAccessException">
-    /// A message directory became unreadable between being found and being enumerated while a message was resolved.
-    /// </exception>
-    ///
+    /// <param name="messageResolver">The resolver used to localize error messages.</param>
+    /// <param name="field">The client-facing field name.</param>
+    /// <param name="key">The validation message key.</param>
+    /// <param name="parameters">The positional message template arguments.</param>
+    /// <returns>A validation error response containing the specified field error.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     internal static ValidationErrorResponse Create(

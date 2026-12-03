@@ -4,51 +4,36 @@ using System.Collections;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Reads loosely typed values as collections.  A bound property may be an array, a list,
-/// or a dictionary, and a rule needs the same answer from all of them without knowing which it holds.
+/// Provides collection inspection and extraction helpers for validation.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal static class ValidationCollection
 {
     /// <summary>
-    /// Checks whether a value is a sequence, excluding strings, which are enumerable but which no rule means to treat as a collection.
+    /// Checks whether a value is enumerable, excluding strings.
     /// </summary>
-    ///
-    /// <param name="value">
-    /// The bound value, of whatever type the property declared, so every branch tests the runtime type rather than a cast.
-    /// </param>
-    ///
-    /// <returns><c>true</c> when the value is array-like; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="value">The value to inspect.</param>
+    /// <returns><c>true</c> if the value is array-like; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static bool IsArrayLike(object? value) => value is IEnumerable and not string;
 
     /// <summary>
-    /// Checks whether a value is an ordered collection rather than merely enumerable, which is what the list rule distinguishes.
+    /// Checks whether a value is an array or implements a list interface.
     /// </summary>
-    ///
-    /// <param name="value">
-    /// The bound value, of whatever type the property declared, so every branch tests the runtime type rather than a cast.
-    /// </param>
-    ///
-    /// <returns><c>true</c> when the value is list-like; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="value">The value to inspect.</param>
+    /// <returns><c>true</c> if the value is list-like; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static bool IsListLike(object? value) => value is Array or IList || ImplementsGenericList(value);
 
     /// <summary>
-    /// Reads a sequence into a materialized list, so a rule that must inspect it more than once does not enumerate a lazy source twice.
+    /// Materializes an enumerable value into a list, excluding strings.
     /// </summary>
-    ///
-    /// <param name="value">The bound value. Text is rejected outright rather than parsed into a collection.</param>
-    /// <param name="values">Receives the values read from the source, empty when none could be.</param>
-    ///
-    /// <returns><c>true</c> when the value can be enumerated; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="value">The value to enumerate.</param>
+    /// <param name="values">The extracted values, or an empty list on failure.</param>
+    /// <returns><c>true</c> if the value is a supported enumerable; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static bool TryGetValues(object? value, out IReadOnlyList<object?> values)
@@ -66,14 +51,11 @@ internal static class ValidationCollection
     }
 
     /// <summary>
-    /// Reads the keys of a dictionary-like value, for the rules that constrain which keys a payload carries.
+    /// Extracts dictionary keys as an ordinally compared set of strings.
     /// </summary>
-    ///
-    /// <param name="value">The bound value, read only when it is a dictionary; anything else yields no keys.</param>
-    /// <param name="keys">The resolved keys.</param>
-    ///
-    /// <returns><c>true</c> when keys can be read; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="value">The dictionary-like value.</param>
+    /// <param name="keys">The extracted keys, or an empty set on failure.</param>
+    /// <returns><c>true</c> if the keys were extracted; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static bool TryGetKeys(object? value, out IReadOnlySet<string> keys) => value switch
@@ -83,15 +65,11 @@ internal static class ValidationCollection
     };
 
     /// <summary>
-    /// Reads keys from a generic dictionary, which the non-generic interface cannot expose without knowing the key type, so the interface
-    /// is found by reflection instead.
+    /// Extracts keys from generic dictionary interfaces using reflection.
     /// </summary>
-    ///
-    /// <param name="value">The bound value, read only when it is a dictionary; anything else yields no keys.</param>
-    /// <param name="keys">The resolved keys.</param>
-    ///
-    /// <returns><c>true</c> when generic dictionary keys can be read; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="value">The dictionary-like value.</param>
+    /// <param name="keys">The extracted keys, or an empty set on failure.</param>
+    /// <returns><c>true</c> if the keys were extracted; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryGetGenericDictionaryKeys(object? value, out IReadOnlySet<string> keys)
@@ -111,14 +89,11 @@ internal static class ValidationCollection
     }
 
     /// <summary>
-    /// Renders keys as a comparable set of strings, so a numeric key and its written form match the way a payload would spell them.
+    /// Converts dictionary keys to display strings using ordinal comparison.
     /// </summary>
-    ///
-    /// <param name="values">The keys the bound value itself holds, read off the dictionary by the two callers above.</param>
-    /// <param name="keys">Receives the rendered keys, compared ordinally so two spellings differing only in case stay two keys.</param>
-    ///
-    /// <returns><c>true</c>.</returns>
-    ///
+    /// <param name="values">The dictionary keys to convert.</param>
+    /// <param name="keys">The resulting set of strings.</param>
+    /// <returns>Always <c>true</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool SetKeys(IEnumerable values, out IReadOnlySet<string> keys)
@@ -129,13 +104,10 @@ internal static class ValidationCollection
     }
 
     /// <summary>
-    /// Clears the output and reports failure in one expression, keeping the try-pattern methods above expression-bodied.
+    /// Initializes an empty key set and reports failure.
     /// </summary>
-    ///
-    /// <param name="keys">Receives an empty set rather than <c>null</c>, so a caller that reads it anyway enumerates nothing.</param>
-    ///
-    /// <returns><c>false</c>.</returns>
-    ///
+    /// <param name="keys">The empty key set.</param>
+    /// <returns>Always <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool Fail(out IReadOnlySet<string> keys)
@@ -146,13 +118,10 @@ internal static class ValidationCollection
     }
 
     /// <summary>
-    /// Checks for a generic list interface on the runtime type, since a property declared as an object hides it from the compiler.
+    /// Checks whether the runtime type implements a generic list interface.
     /// </summary>
-    ///
-    /// <param name="value">The bound value, tested for a generic list interface on its runtime type.</param>
-    ///
-    /// <returns><c>true</c> when a generic list interface exists; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="value">The value to inspect.</param>
+    /// <returns><c>true</c> if a generic list interface is implemented; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool ImplementsGenericList(object? value) => value?.GetType()

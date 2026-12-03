@@ -3,20 +3,16 @@ using System.Linq.Expressions;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Builds the rule set for one request property. Split across several partial files by rule family,
-/// so the fluent surface stays one type while each family's methods sit together.
+/// Provides fluent date, date comparison, and time zone validation rules.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// Requires the value to be a date or date/time value that can be parsed.
+    /// Requires a valid date or date/time value.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Date()
@@ -27,19 +23,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be a date string matching the exact configured format.
+    /// Requires a date string matching the specified format exactly.
     /// </summary>
-    ///
-    /// <param name="format">
-    /// The one format the value must match, so a date written any other way fails even when it names a real instant.
-    /// </param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="format">The required date format.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentException">
-    /// <paramref name="format"/> is empty or whitespace. Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="format"/> is empty or whitespace.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> DateFormat(string format)
@@ -50,13 +40,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be after the provided date.
+    /// Requires the value to be after the specified date.
     /// </summary>
-    ///
-    /// <param name="date">The fixed date to compare against, decided when the rule was written rather than per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="date">The fixed comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> After(DateTimeOffset date)
@@ -67,13 +54,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be after the provided date.
+    /// Requires the value to be after the specified date.
     /// </summary>
-    ///
-    /// <param name="date">The fixed date to compare against, decided when the rule was written rather than per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="date">The fixed comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> After(DateTime date)
@@ -84,22 +68,17 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be after the date another request field holds.
+    /// Requires the value to be after another property's date.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The compared field's type. Its value is read as a date rather than cast, so text parses too, and a value that reads as no
-    /// date at all fails the rule.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field holding the date to compare against, so the bound varies per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The compared property type.</typeparam>
+    /// <param name="compareExpression">The property expression providing the comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct request property.
     /// </exception>
-    ///
+    /// <remarks>
+    /// The comparison property must contain a valid date or parseable date string.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> After<TCompare>(Expression<Func<TRequest, TCompare>> compareExpression)
@@ -113,13 +92,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be after or equal to the provided date.
+    /// Requires the value to be after or equal to the specified date.
     /// </summary>
-    ///
-    /// <param name="date">The fixed date to compare against, decided when the rule was written rather than per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="date">The fixed comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> AfterOrEqual(DateTimeOffset date)
@@ -130,13 +106,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be after or equal to the provided date.
+    /// Requires the value to be after or equal to the specified date.
     /// </summary>
-    ///
-    /// <param name="date">The fixed date to compare against, decided when the rule was written rather than per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="date">The fixed comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> AfterOrEqual(DateTime date)
@@ -147,22 +120,17 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be after or equal to the date another request field holds.
+    /// Requires the value to be after or equal to another property's date.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The compared field's type. Its value is read as a date rather than cast, so text parses too, and a value that reads as no
-    /// date at all fails the rule.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field holding the date to compare against, so the bound varies per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The compared property type.</typeparam>
+    /// <param name="compareExpression">The property expression providing the comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct request property.
     /// </exception>
-    ///
+    /// <remarks>
+    /// The comparison property must contain a valid date or parseable date string.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> AfterOrEqual<TCompare>(Expression<Func<TRequest, TCompare>> compareExpression)
@@ -176,13 +144,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be before the provided date.
+    /// Requires the value to be before the specified date.
     /// </summary>
-    ///
-    /// <param name="date">The fixed date to compare against, decided when the rule was written rather than per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="date">The fixed comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Before(DateTimeOffset date)
@@ -193,13 +158,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be before the provided date.
+    /// Requires the value to be before the specified date.
     /// </summary>
-    ///
-    /// <param name="date">The fixed date to compare against, decided when the rule was written rather than per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="date">The fixed comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Before(DateTime date)
@@ -210,22 +172,17 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be before the date another request field holds.
+    /// Requires the value to be before another property's date.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The compared field's type. Its value is read as a date rather than cast, so text parses too, and a value that reads as no
-    /// date at all fails the rule.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field holding the date to compare against, so the bound varies per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The compared property type.</typeparam>
+    /// <param name="compareExpression">The property expression providing the comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct request property.
     /// </exception>
-    ///
+    /// <remarks>
+    /// The comparison property must contain a valid date or parseable date string.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Before<TCompare>(Expression<Func<TRequest, TCompare>> compareExpression)
@@ -239,13 +196,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be before or equal to the provided date.
+    /// Requires the value to be before or equal to the specified date.
     /// </summary>
-    ///
-    /// <param name="date">The fixed date to compare against, decided when the rule was written rather than per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="date">The fixed comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> BeforeOrEqual(DateTimeOffset date)
@@ -256,13 +210,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be before or equal to the provided date.
+    /// Requires the value to be before or equal to the specified date.
     /// </summary>
-    ///
-    /// <param name="date">The fixed date to compare against, decided when the rule was written rather than per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="date">The fixed comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> BeforeOrEqual(DateTime date)
@@ -273,22 +224,17 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be before or equal to the date another request field holds.
+    /// Requires the value to be before or equal to another property's date.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The compared field's type. Its value is read as a date rather than cast, so text parses too, and a value that reads as no
-    /// date at all fails the rule.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field holding the date to compare against, so the bound varies per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The compared property type.</typeparam>
+    /// <param name="compareExpression">The property expression providing the comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct request property.
     /// </exception>
-    ///
+    /// <remarks>
+    /// The comparison property must contain a valid date or parseable date string.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> BeforeOrEqual<TCompare>(Expression<Func<TRequest, TCompare>> compareExpression)
@@ -302,13 +248,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to equal the provided date.
+    /// Requires the value to equal the specified date.
     /// </summary>
-    ///
-    /// <param name="date">The fixed date to compare against, decided when the rule was written rather than per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="date">The fixed comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> DateEquals(DateTimeOffset date)
@@ -319,13 +262,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to equal the provided date.
+    /// Requires the value to equal the specified date.
     /// </summary>
-    ///
-    /// <param name="date">The fixed date to compare against, decided when the rule was written rather than per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="date">The fixed comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> DateEquals(DateTime date)
@@ -336,22 +276,17 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to equal the date another request field holds.
+    /// Requires the value to equal another property's date.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The compared field's type. Its value is read as a date rather than cast, so text parses too, and a value that reads as no
-    /// date at all fails the rule.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field holding the date to compare against, so the bound varies per request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The compared property type.</typeparam>
+    /// <param name="compareExpression">The property expression providing the comparison date.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct request property.
     /// </exception>
-    ///
+    /// <remarks>
+    /// The comparison property must contain a valid date or parseable date string.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> DateEquals<TCompare>(Expression<Func<TRequest, TCompare>> compareExpression)
@@ -365,11 +300,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be a valid time zone identifier.
+    /// Requires a valid time zone identifier.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Timezone()

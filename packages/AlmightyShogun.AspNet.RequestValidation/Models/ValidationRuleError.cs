@@ -1,33 +1,29 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// One field's failure as the client receives it: a numeric code, a stable name, and a sentence in the negotiated language.
+/// Represents a validation error returned to the client.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed record ValidationRuleError
 {
     /// <summary>
-    /// The stable numeric code, derived from the message key so it does not shift when rules are added.
+    /// The deterministic numeric error code derived from the message key.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public required long Code { get; init; }
 
     /// <summary>
-    /// The machine-readable name a client branches on, which is the part to match rather than the description.
+    /// The machine-readable error name.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public required string Error { get; init; }
 
     /// <summary>
-    /// The human sentence, already resolved into the request's language, and therefore not something to match on.
+    /// The localized, human-readable error description, if available.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public required string? ErrorDescription { get; init; }

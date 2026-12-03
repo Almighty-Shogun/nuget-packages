@@ -1,26 +1,23 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Builds the rule set for one request property. Split across several partial files by rule family,
-/// so the fluent surface stays one type while each family's methods sit together.
+/// Provides fluent password validation rules.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// Adds several password requirements at once. By default it requires letters, mixed casing, numbers, and symbols; pass <c>false</c>
-    /// for a requirement to skip that part.
+    /// Adds configurable password composition requirements.
     /// </summary>
-    ///
-    /// <param name="letters">Whether a letter requirement should be added.</param>
-    /// <param name="mixed">Whether a mixed-case requirement should be added.</param>
-    /// <param name="numbers">Whether a number requirement should be added.</param>
-    /// <param name="symbols">Whether a symbol requirement should be added.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="letters">Whether to require letters.</param>
+    /// <param name="mixed">Whether to require uppercase and lowercase letters.</param>
+    /// <param name="numbers">Whether to require numbers.</param>
+    /// <param name="symbols">Whether to require punctuation or symbols.</param>
+    /// <returns>The current builder.</returns>
+    /// <remarks>
+    /// All requirements are enabled by default.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Password(bool letters = true, bool mixed = true, bool numbers = true, bool symbols = true)
@@ -41,11 +38,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the password to contain at least one letter.
+    /// Requires at least one letter.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> PasswordLetters()
@@ -56,11 +51,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the password to contain at least one lowercase and one uppercase letter.
+    /// Requires at least one uppercase and one lowercase letter.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> PasswordMixed()
@@ -71,11 +64,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the password to contain at least one number.
+    /// Requires at least one number.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> PasswordNumbers()
@@ -86,11 +77,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the password to contain at least one punctuation or symbol character.
+    /// Requires at least one punctuation or symbol character.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> PasswordSymbols()
@@ -101,11 +90,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the password to contain mixed-case letters, at least one number, and at least one symbol.
+    /// Requires mixed-case letters, at least one number, and at least one symbol.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> PasswordSecure()

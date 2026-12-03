@@ -1,14 +1,14 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Decides whether a field must exist, hold a value, or be absent.
-/// These run before value rules so a missing field reports that rather than a later failure.
+/// Validates field presence, absence, or emptiness.
+/// Runs before value validation rules.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, read as an object and tested for presence alone.</typeparam>
-/// <param name="mode">Which presence test to apply, which also decides the message a failure reports.</param>
-///
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type, evaluated for presence or emptiness.</typeparam>
+/// <param name="mode">The presence validation mode.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class PresenceValidationRule<TRequest, TProperty>(
@@ -41,12 +41,11 @@ internal sealed class PresenceValidationRule<TRequest, TProperty>(
     }
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Resolves the validation message key for the configured mode.
     /// </summary>
-    ///
+    /// 
     /// <returns>The validation message key.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => mode switch

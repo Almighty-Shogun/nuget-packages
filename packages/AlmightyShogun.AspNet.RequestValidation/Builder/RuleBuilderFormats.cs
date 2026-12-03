@@ -1,20 +1,16 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Builds the rule set for one request property. Split across several partial files by rule family,
-/// so the fluent surface stays one type while each family's methods sit together.
+/// Provides fluent format and network address validation rules.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// Requires the value to be a valid email address.
+    /// Requires a valid email address.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Email()
@@ -25,11 +21,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be a hexadecimal color value.
+    /// Requires a hexadecimal color value.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> HexColor()
@@ -40,11 +34,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be a valid UUID value.
+    /// Requires a valid UUID.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Uuid()
@@ -55,11 +47,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be a valid ULID value.
+    /// Requires a valid ULID.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Ulid()
@@ -70,11 +60,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be a valid IPv4 or IPv6 address.
+    /// Requires a valid IPv4 or IPv6 address.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Ip()
@@ -85,11 +73,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be a valid IPv4 address.
+    /// Requires a valid IPv4 address.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Ipv4()
@@ -100,11 +86,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be a valid IPv6 address.
+    /// Requires a valid IPv6 address.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Ipv6()
@@ -115,11 +99,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be a valid MAC address.
+    /// Requires a valid MAC address.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> MacAddress()
@@ -130,11 +112,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be valid JSON text.
+    /// Requires valid JSON text.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Json()
@@ -145,11 +125,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be an HTTP or HTTPS URL.
+    /// Requires an HTTP or HTTPS URL.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Url()

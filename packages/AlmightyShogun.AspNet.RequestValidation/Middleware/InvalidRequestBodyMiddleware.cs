@@ -1,18 +1,24 @@
-
 using Microsoft.AspNetCore.Http;
 
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Converts supported request-binding exceptions into standardized validation error responses.
+/// Converts supported bad-request exceptions into standardized validation error responses.
 /// </summary>
+/// <param name="next">The next delegate in the request pipeline.</param>
+/// <param name="responseWriter">The validation error response writer.</param>
 /// <remarks>
-/// Handles HTTP 400, 413, and 415 exceptions without modifying responses returned normally by endpoints.
+/// Handles HTTP 400, 413 and 415 exceptions without modifying normally returned responses.
 /// </remarks>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class InvalidRequestBodyMiddleware(RequestDelegate next, ValidationResponseWriter responseWriter)
 {
+    /// <summary>
+    /// The default validation error status code.
+    /// </summary>
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
     private const int _statusCode = ValidationErrorResponseFactory.StatusCode;
 
     /// <summary>
@@ -20,6 +26,8 @@ internal sealed class InvalidRequestBodyMiddleware(RequestDelegate next, Validat
     /// </summary>
     /// <param name="context">The current HTTP context.</param>
     /// <returns>A task representing the middleware operation.</returns>
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
     public async Task InvokeAsync(HttpContext context)
     {
         try
@@ -33,8 +41,16 @@ internal sealed class InvalidRequestBodyMiddleware(RequestDelegate next, Validat
     }
 
     /// <summary>
-    /// Checks whether the exception has a supported status and the response has not started.
+    /// Determines whether a bad-request exception can be handled by the middleware.
     /// </summary>
+    /// <param name="context">The current HTTP context.</param>
+    /// <param name="exception">The bad-request exception.</param>
+    /// <returns>
+    /// <c>true</c> if the status code is supported and the response has not started;
+    /// otherwise, <c>false</c>.
+    /// </returns>
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
     private static bool IsUnreadableBody(HttpContext context, BadHttpRequestException exception)
     {
         if (context.Response.HasStarted)
@@ -45,8 +61,13 @@ internal sealed class InvalidRequestBodyMiddleware(RequestDelegate next, Validat
     }
 
     /// <summary>
-    /// Writes the standard error response while preserving the exception's HTTP status.
+    /// Writes a standardized error response using the specified HTTP status code.
     /// </summary>
+    /// <param name="context">The current HTTP context.</param>
+    /// <param name="statusCode">The HTTP status code to return.</param>
+    /// <returns>A task representing the asynchronous response write.</returns>
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
     private Task WriteInvalidBodyResponseAsync(HttpContext context, int statusCode = _statusCode) => responseWriter.WriteAsync(
         context,
         statusCode,

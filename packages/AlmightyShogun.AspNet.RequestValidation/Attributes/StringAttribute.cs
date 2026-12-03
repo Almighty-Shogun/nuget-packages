@@ -3,10 +3,10 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the value to be a string. Only <c>null</c> passes without being one,so pair it with <see cref="RequiredAttribute"/> when the
-/// field is mandatory; an empty collection or a zero-length upload fails rather than counting as absent.
+/// Requires a string value. Only <c>null</c> passes without being a string.
+/// Empty collections and zero-length uploads fail validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

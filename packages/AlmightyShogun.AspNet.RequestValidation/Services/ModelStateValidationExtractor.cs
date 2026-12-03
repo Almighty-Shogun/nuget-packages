@@ -6,22 +6,17 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Turns MVC's model-state failures into this package's error shape,
-/// so a binding failure and a rule failure reach the client as the same body rather than as two different ones.
+/// Converts MVC model-state errors into standardized validation errors.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal static class ModelStateValidationExtractor
 {
     /// <summary>
-    /// Detects a failure against the body itself rather than one of its fields, which is the case that reports as an unreadable body.
+    /// Checks whether model state contains a body-level error.
     /// </summary>
-    ///
-    /// <param name="context">The action context the response is built for.</param>
-    ///
-    /// <returns><c>true</c> when model state contains a body-level error; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="context">The MVC action context.</param>
+    /// <returns><c>true</c> if a body-level error exists; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static bool HasBodyLevelError(ActionContext context)
@@ -40,15 +35,10 @@ internal static class ModelStateValidationExtractor
     }
 
     /// <summary>
-    /// Rewrites each model-state entry as a field error, keyed by the path a client would recognize rather than by the binder's own key.
+    /// Extracts model-state errors using normalized field paths and validation message keys.
     /// </summary>
-    ///
     /// <param name="modelState">The model state dictionary.</param>
-    ///
-    /// <returns>
-    /// The failures keyed by full path, so two nested failures sharing a leaf name stay separate entries rather than merging into one.
-    /// </returns>
-    ///
+    /// <returns>The collected validation errors.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static ValidationBag Extract(ModelStateDictionary modelState)
@@ -69,13 +59,10 @@ internal static class ModelStateValidationExtractor
     }
 
     /// <summary>
-    /// Finds which parameters came from the body, so a key naming one of them can be told apart from a key naming a field inside it.
+    /// Collects parameter names identified as body-bound by binding metadata or attributes.
     /// </summary>
-    ///
-    /// <param name="context">The action context the response is built for.</param>
-    ///
-    /// <returns>The body-bound parameter names.</returns>
-    ///
+    /// <param name="context">The MVC action context.</param>
+    /// <returns>A case-insensitive set of body-bound parameter names.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static HashSet<string> GetBodyParameterNames(ActionContext context)
@@ -96,16 +83,14 @@ internal static class ModelStateValidationExtractor
     }
 
     /// <summary>
-    /// Reports whether a key addresses the whole body rather than a field, which decides between an invalid-body error and a field error.
+    /// Determines whether a model-state key represents a body-level error.
     /// </summary>
-    ///
-    /// <param name="key">The model state key.</param>
-    /// <param name="bodyParameterNames">
-    /// The parameters bound from the body, used to tell a key naming the body apart from one naming a field.
-    /// </param>
-    ///
-    /// <returns><c>true</c> when the key is body-level; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="key">The model-state key.</param>
+    /// <param name="bodyParameterNames">The body-bound parameter names.</param>
+    /// <returns>
+    /// <c>true</c> for an empty key, the JSON root marker or a body parameter name;
+    /// otherwise, <c>false</c>.
+    /// </returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsBodyLevelKey(string key, HashSet<string> bodyParameterNames)
@@ -117,24 +102,16 @@ internal static class ModelStateValidationExtractor
     }
 
     /// <summary>
-    /// Drops the root marker the JSON input formatter writes its keys from, so a property reports under the same name whether it failed to
-    /// bind or failed a rule. The marker standing alone is left as it is, since <see cref="IsBodyLevelKey"/> reads that one as a failure
-    /// against the whole body rather than against a field inside it.
+    /// Removes the JSON root prefix from property and indexed paths.
     /// </summary>
-    ///
-    /// <param name="key">
-    /// The model state key, which the JSON input formatter writes as a path from the body root, such as <c>$.age</c>, or <c>$[0].age</c>
-    /// when the body is an array rather than an object.
-    /// </param>
-    ///
-    /// <returns>
-    /// The path relative to the body root, so <c>$.age</c> comes back as <c>age</c> and <c>$[0].age</c> as <c>[0].age</c>, and the key
-    /// itself when no path continues from the marker. Only a property or an index continues one, so a <c>$</c> written inside a property
-    /// name is left where it stands.
-    /// </returns>
-    ///
+    /// <param name="key">The model-state key.</param>
+    /// <returns>The body-relative path, or the original key if no supported prefix exists.</returns>
+    /// <remarks>
+    /// Converts <c>$.age</c> to <c>age</c> and <c>$[0].age</c> to <c>[0].age</c>.
+    /// A standalone root marker remains unchanged.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
-    /// <since>Unreleased</since>
+    /// <since>unreleased</since>
     private static string ToBodyRelativeKey(string key)
     {
         if (key.Length < 2 || key[0] != '$')
@@ -149,20 +126,17 @@ internal static class ModelStateValidationExtractor
     }
 
     /// <summary>
-    /// Chooses the message key for a binding failure, so the sentence a client reads comes from the same message files as every rule
-    /// failure.
+    /// Maps a model-state error to a validation message key.
     /// </summary>
-    ///
-    /// <param name="error">One model-state entry, which may describe a field or the body as a whole.</param>
-    ///
-    /// <returns>The validation message key.</returns>
-    ///
+    /// <param name="error">The model-state error.</param>
+    /// <returns>
+    /// <c>validation.json</c> for exceptions, <c>validation.required</c> for blank
+    /// error messages, or <c>validation.invalid</c> otherwise.
+    /// </returns>
     /// <remarks>
-    /// The binder's own message is deliberately not used as the key. It is an unlocalized sentence that often quotes the value sent, so
-    /// adopting it would make the reported code and error identifier change with the payload and leave the description in the framework's
-    /// language rather than the caller's. The reason it carried is lost, which is the cost of an identifier a client can branch on.
+    /// Original error messages are not retained, ensuring stable message keys
+    /// independent of submitted values.
     /// </remarks>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static string ResolveErrorKey(ModelError error)
@@ -174,22 +148,13 @@ internal static class ModelStateValidationExtractor
     }
 
     /// <summary>
-    /// Rewrites a model-state key as the path a client sees, renaming each segment while keeping the path intact.
+    /// Normalizes a model-state key by converting its path segments to camel case.
     /// </summary>
-    ///
-    /// <param name="key">The model state key, which may be dotted, indexed, or both.</param>
-    ///
-    /// <returns>
-    /// The full path with every segment renamed, so <c>BillingAddress.Street</c> reads as <c>billingAddress.street</c> and
-    /// <c>Items[0].Name</c> as <c>items[0].name</c>. An empty key reports as <c>request</c>, since a failure against the whole payload
-    /// has no field to name.
-    /// </returns>
-    ///
+    /// <param name="key">The model-state key.</param>
+    /// <returns>The normalized full path, or <c>request</c> for an empty key.</returns>
     /// <remarks>
-    /// The path is kept rather than reduced to its last segment. Two nested failures often share a leaf name, and collapsing them merges
-    /// unrelated errors into one entry that tells the client nothing about which property failed.
+    /// Retains nested paths to distinguish errors on properties sharing the same leaf name.
     /// </remarks>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static string ToFieldPath(string key) => string.IsNullOrEmpty(key)
@@ -197,13 +162,10 @@ internal static class ModelStateValidationExtractor
         : string.Join('.', key.Split('.').Select(ToPathSegment));
 
     /// <summary>
-    /// Renames one segment of a key, leaving any indexer attached to it untouched so the position it names survives the rename.
+    /// Converts the name portion of a path segment to camel case.
     /// </summary>
-    ///
-    /// <param name="segment">One dot-separated segment, such as <c>Street</c> or <c>Items[0]</c>.</param>
-    ///
-    /// <returns>The segment with its name part converted and its indexer, when it has one, reattached.</returns>
-    ///
+    /// <param name="segment">The dot-separated path segment.</param>
+    /// <returns>The normalized segment with its bracket suffix preserved.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static string ToPathSegment(string segment)

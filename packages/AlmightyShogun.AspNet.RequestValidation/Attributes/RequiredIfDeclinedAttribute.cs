@@ -5,9 +5,9 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Requires the field when another field contains a declined value such as <c>false</c>, <c>no</c>, <c>off</c>, or <c>0</c>.
 /// </summary>
-///
-/// <param name="field">The request field the condition reads.</param>
-///
+/// 
+/// <param name="field">The controlling field name.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

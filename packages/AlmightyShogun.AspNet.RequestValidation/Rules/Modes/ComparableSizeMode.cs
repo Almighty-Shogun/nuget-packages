@@ -1,74 +1,67 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Which end of a size comparison applies. The measured quantity is decided by the bound type rather than by this, so the same mode
-/// constrains a number's value, a string's length, a collection's count, or a file's size.
+/// Defines comparison modes for measurable values.
 /// </summary>
-///
+/// <remarks>
+/// Compares numeric values, string lengths, collection counts, or file sizes.
+/// </remarks>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum ComparableSizeMode
 {
     /// <summary>
-    /// Requires the value to be at least the configured minimum.
+    /// Requires a measurement at or above the configured minimum.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Min,
 
     /// <summary>
-    /// Requires the value to be no greater than the configured maximum.
+    /// Requires a measurement at or below the configured maximum.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Max,
 
     /// <summary>
-    /// Requires the value to be between the configured bounds.
+    /// Requires a measurement within the configured inclusive bounds.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Between,
 
     /// <summary>
-    /// Requires the value to have the exact configured size.
+    /// Requires a measurement equal to the configured size.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Size,
 
     /// <summary>
-    /// Requires the value to be greater than the configured value.
+    /// Requires a measurement greater than the configured value.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     GreaterThan,
 
     /// <summary>
-    /// Requires the value to be greater than or equal to the configured value.
+    /// Requires a measurement greater than or equal to the configured value.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     GreaterThanOrEqual,
 
     /// <summary>
-    /// Requires the value to be less than the configured value.
+    /// Requires a measurement less than the configured value.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     LessThan,
 
     /// <summary>
-    /// Requires the value to be less than or equal to the configured value.
+    /// Requires a measurement less than or equal to the configured value.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     LessThanOrEqual

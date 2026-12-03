@@ -1,57 +1,50 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Which property of an upload is constrained: that it exists, that it is an image, its type, or its dimensions.
+/// Defines file and image validation modes.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum FileConstraintMode
 {
     /// <summary>
-    /// Requires the value to contain uploaded files.
+    /// Requires non-empty values to contain uploaded files.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Uploaded,
 
     /// <summary>
-    /// Requires uploaded files to be images.
+    /// Requires uploaded files to have recognized image signatures.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Image,
 
     /// <summary>
-    /// Requires uploaded files to use configured file extensions.
+    /// Requires uploaded files to have allowed file extensions.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Extensions,
 
     /// <summary>
-    /// Requires uploaded files to match MIME types resolved from configured extensions or MIME values.
+    /// Requires reported MIME types to match those resolved from configured extensions or MIME types.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Mimes,
 
     /// <summary>
-    /// Requires uploaded files to match configured MIME type values.
+    /// Requires reported MIME types to match the configured MIME types.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     MimeTypes,
 
     /// <summary>
-    /// Requires uploaded images to match the exact configured dimensions.
+    /// Requires uploaded images to match the configured dimensions exactly.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Dimensions,
@@ -59,7 +52,6 @@ internal enum FileConstraintMode
     /// <summary>
     /// Requires uploaded images to meet the configured minimum dimensions.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     MinDimensions,
@@ -67,7 +59,6 @@ internal enum FileConstraintMode
     /// <summary>
     /// Requires uploaded images to stay within the configured maximum dimensions.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     MaxDimensions

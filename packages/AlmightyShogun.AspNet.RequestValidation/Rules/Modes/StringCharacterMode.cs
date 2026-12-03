@@ -1,9 +1,8 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Which characters the text may contain, or the case it must already be written in.
+/// Defines string character and casing validation modes.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum StringCharacterMode
@@ -11,7 +10,6 @@ internal enum StringCharacterMode
     /// <summary>
     /// Requires alphabetic characters only.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Alpha,
@@ -19,15 +17,13 @@ internal enum StringCharacterMode
     /// <summary>
     /// Requires alphabetic or numeric characters only.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     AlphaNumeric,
 
     /// <summary>
-    /// Requires alphabetic, numeric, dash, or underscore characters only.
+    /// Allows alphabetic characters, numeric characters, hyphens, and underscores only.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     AlphaDash,
@@ -35,23 +31,20 @@ internal enum StringCharacterMode
     /// <summary>
     /// Requires ASCII characters only.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Ascii,
 
     /// <summary>
-    /// The text must already be lowercase. It is not lowercased for you, so a mixed-case value fails rather than being corrected.
+    /// Requires at least one cased character and all cased characters to be lowercase.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Lowercase,
 
     /// <summary>
-    /// The text must already be uppercase, on the same terms as its lowercase counterpart.
+    /// Requires at least one cased character and all cased characters to be uppercase.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Uppercase

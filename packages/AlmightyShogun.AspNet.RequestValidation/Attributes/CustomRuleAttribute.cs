@@ -3,19 +3,19 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Base for an attribute that names a rule the application implements itself.
-/// Deriving from it, rather than using the generic form, is for an attribute that wants a name of its own at the call site.
+/// Base attribute for defining named custom validation attributes.
+/// Derived attributes specify the custom validation rule type.
 /// </summary>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property, AllowMultiple = true)]
 public abstract class CustomRuleAttribute : ValidationRuleAttribute
 {
     /// <summary>
-    /// Creates the attribute. Protected because only a derived attribute names a rule; there is nothing to construct directly.
+    /// Initializes a new instance of the custom rule attribute.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     protected CustomRuleAttribute() { }
@@ -25,39 +25,37 @@ public abstract class CustomRuleAttribute : ValidationRuleAttribute
         => new CustomValidationRuleAdapter<TRequest, TProperty>(CreateCustomRule());
 
     /// <summary>
-    /// Names the rule type to run. A derived attribute implements this rather than being handed the type,
-    /// so the type is fixed by the attribute rather than by whoever applies it.
+    /// Specifies the custom validation rule type used by the derived attribute.
     /// </summary>
-    ///
+    /// 
     /// <returns>The custom validation rule type.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     protected abstract Type CreateCustomRule();
 
     /// <summary>
-    /// Hands back a rule type named as a type argument, so a derived attribute writes the rule name once inside its
-    /// <see cref="CreateCustomRule"/> override.
+    /// Resolves the specified rule type for use in a <see cref="CreateCustomRule"/> override.
     /// </summary>
-    ///
+    /// 
     /// <typeparam name="TRule">
-    /// The rule to run, taken from the container when it is registered there and activated from it when it is not.
+    /// The custom rule type, resolved or activated through the dependency injection container.
     /// </typeparam>
-    ///
-    /// <returns>The rule's type, which is all an attribute may carry since it cannot hold an instance.</returns>
-    ///
+    /// 
+    /// <returns>The custom validation rule type.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     protected static Type CustomRule<TRule>() where TRule : class => typeof(TRule);
 }
 
 /// <summary>
-/// Applies a rule the application implements, named directly as a type argument.
-/// Repeatable, so a property may carry several custom rules alongside the built-in ones.
+/// Applies a custom validation rule specified by its type.
+/// Multiple custom rules may be applied to the same property.
 /// </summary>
-///
+/// 
 /// <typeparam name="TRule">The custom validation rule type.</typeparam>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property, AllowMultiple = true)]

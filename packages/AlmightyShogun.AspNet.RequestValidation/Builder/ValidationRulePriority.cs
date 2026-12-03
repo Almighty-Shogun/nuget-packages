@@ -1,26 +1,25 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// The band a rule runs in. Only two exist because the single ordering that matters is presence before everything else; finer ordering is
-/// the declaration order within a band.
+/// Defines validation rule execution priorities.
 /// </summary>
-///
+/// <remarks>
+/// Rules within the same priority execute in declaration order.
+/// </remarks>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum ValidationRulePriority
 {
     /// <summary>
-    /// The early band, claimed by presence rules so an absent field is reported as absent rather than as the wrong shape.
+    /// Executes before normal-priority rules.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Required,
 
     /// <summary>
-    /// The default band, where rules run in the order they were declared.
+    /// The default validation rule priority.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Normal

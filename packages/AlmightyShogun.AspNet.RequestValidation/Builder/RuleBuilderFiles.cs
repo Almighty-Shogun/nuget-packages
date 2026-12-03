@@ -1,20 +1,16 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Builds the rule set for one request property. Split across several partial files by rule family,
-/// so the fluent surface stays one type while each family's methods sit together.
+/// Provides fluent file and image validation rules.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// Requires the value to be an uploaded file.
+    /// Requires an uploaded file.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> File()
@@ -25,12 +21,12 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires every uploaded file in a collection to be non-empty. A single file property is not covered: a zero-length one counts as an
-    /// absent value and passes.
+    /// Requires every uploaded file in a collection to be non-empty.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
+    /// <remarks>
+    /// A single zero-length file is treated as an empty value and passes.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Uploaded()
@@ -41,13 +37,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Allows only files with one of the provided file extensions.
+    /// Requires files to have an allowed extension.
     /// </summary>
-    ///
     /// <param name="extensions">The allowed file extensions.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Extensions(params string[] extensions)
@@ -58,17 +51,15 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Allows only files whose content type is one of the provided values, each written either as a content type or as an extension
-    /// resolved to one.
+    /// Requires files to have an allowed content type.
     /// </summary>
-    ///
-    /// <param name="mimes">
-    /// The allowed values. One containing <c>/</c> is taken as a <c>type/subtype</c> content type and permitted as written; anything else
-    /// is looked up as a file extension, with or without a leading dot, and contributes nothing when the lookup does not recognize it.
-    /// </param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="mimes">The allowed MIME types or file extensions.</param>
+    /// <returns>The current builder.</returns>
+    /// <remarks>
+    /// Values containing <c>/</c> are treated as MIME types.
+    /// Other values are resolved as file extensions, with unknown extensions ignored.
+    /// Validation uses the reported content type rather than file contents.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Mimes(params string[] mimes)
@@ -79,13 +70,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Allows only files with one of the provided MIME types.
+    /// Requires files to have an allowed MIME type.
     /// </summary>
-    ///
     /// <param name="mimeTypes">The allowed MIME types.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
+    /// <remarks>
+    /// Validation uses the reported content type rather than file contents.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> MimeTypes(params string[] mimeTypes)
@@ -96,11 +87,12 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the uploaded file to be an image.
+    /// Requires files to have a recognized image signature.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
+    /// <remarks>
+    /// Does not verify complete image integrity.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Image()
@@ -111,14 +103,11 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the uploaded image to match the exact width and height.
+    /// Requires images to match the specified width and height exactly.
     /// </summary>
-    ///
-    /// <param name="width">The required image width.</param>
-    /// <param name="height">The required image height.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="width">The required width in pixels.</param>
+    /// <param name="height">The required height in pixels.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Dimensions(int width, int height)
@@ -133,14 +122,11 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the uploaded image to be at least the provided width and height.
+    /// Requires images to meet the specified minimum dimensions.
     /// </summary>
-    ///
-    /// <param name="width">The minimum image width.</param>
-    /// <param name="height">The minimum image height.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="width">The minimum width in pixels.</param>
+    /// <param name="height">The minimum height in pixels.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> MinDimensions(int width, int height)
@@ -155,14 +141,11 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the uploaded image to be no larger than the provided width and height.
+    /// Requires images not to exceed the specified maximum dimensions.
     /// </summary>
-    ///
-    /// <param name="width">The maximum image width.</param>
-    /// <param name="height">The maximum image height.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="width">The maximum width in pixels.</param>
+    /// <param name="height">The maximum height in pixels.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> MaxDimensions(int width, int height)

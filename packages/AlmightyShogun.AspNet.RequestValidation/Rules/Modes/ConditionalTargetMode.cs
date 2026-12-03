@@ -1,58 +1,50 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// What a value-conditional rule does to its own field once the condition holds. Requiring a value and requiring mere presence are
-/// separate, because a field posted empty is present without holding anything.
+/// Defines target field requirements for value-conditional validation.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum ConditionalTargetMode
 {
     /// <summary>
-    /// Requires the target value when the condition applies.
+    /// Requires a non-empty target value when the condition applies.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Required,
 
     /// <summary>
-    /// Requires the target field to be present when the condition applies.
+    /// Requires a non-null target value when the condition applies.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Present,
 
     /// <summary>
-    /// Requires the target field to be missing when the condition applies.
+    /// Requires a null target value when the condition applies.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Missing,
 
     /// <summary>
-    /// Prohibits the target value when the condition applies.
+    /// Requires an empty target value when the condition applies.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Prohibited,
 
     /// <summary>
-    /// Requires the target value to be accepted when the condition applies.
+    /// Requires an accepted target value when the condition applies.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Accepted,
 
     /// <summary>
-    /// Requires the target value to be declined when the condition applies.
+    /// Requires a declined target value when the condition applies.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Declined

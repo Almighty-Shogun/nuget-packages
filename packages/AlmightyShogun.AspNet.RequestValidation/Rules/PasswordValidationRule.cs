@@ -1,14 +1,14 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Checks one character-class requirement of a password, so an application composes the policy it wants from several rules.
-/// An absent or empty value passes without being checked, so the rule never implies the field is required.
+/// Validates a password against the configured character requirements.
+/// Null and empty values pass validation.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type; a non-empty value that cannot be read as text fails.</typeparam>
-/// <param name="requirement">Which character class the text must carry, which also decides the message a failure reports.</param>
-///
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type. Non-empty values must be readable as text.</typeparam>
+/// <param name="requirement">The password requirement to validate against.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class PasswordValidationRule<TRequest, TProperty>(
@@ -36,14 +36,14 @@ internal sealed class PasswordValidationRule<TRequest, TProperty>(
     }
 
     /// <summary>
-    /// Checks whether password text satisfies a password requirement.
+    /// Determines whether a password satisfies the specified requirement.
     /// </summary>
-    ///
-    /// <param name="text">The password as supplied, already known to be non-empty because the rule short-circuits before this.</param>
+    /// 
+    /// <param name="text">The non-empty password text.</param>
     /// <param name="requirement">The password requirement.</param>
-    ///
-    /// <returns><c>true</c> when the password satisfies the requirement; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
+    /// <returns><c>true</c> if the requirement is satisfied; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsValid(string text, PasswordRequirement requirement) => requirement switch
@@ -57,12 +57,11 @@ internal sealed class PasswordValidationRule<TRequest, TProperty>(
     };
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Resolves the validation message key for the configured requirement.
     /// </summary>
-    ///
+    /// 
     /// <returns>The validation message key.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => requirement switch
@@ -76,73 +75,73 @@ internal sealed class PasswordValidationRule<TRequest, TProperty>(
     };
 
     /// <summary>
-    /// Checks whether password text satisfies every built-in password requirement.
+    /// Determines whether a password satisfies all built-in character requirements.
     /// </summary>
-    ///
-    /// <param name="text">The password as supplied, already known to be non-empty because the rule short-circuits before this.</param>
-    ///
-    /// <returns><c>true</c> when the password is secure; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
+    /// <param name="text">The non-empty password text.</param>
+    /// 
+    /// <returns><c>true</c> if all requirements are satisfied; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsSecure(string text) => HasLetters(text) && HasMixedCase(text) && HasNumbers(text) && HasSymbols(text);
 
     /// <summary>
-    /// Checks whether password text contains at least one letter.
+    /// Determines whether a password contains at least one letter.
     /// </summary>
-    ///
-    /// <param name="text">The password as supplied, already known to be non-empty because the rule short-circuits before this.</param>
-    ///
-    /// <returns><c>true</c> when the password contains a letter; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
+    /// <param name="text">The non-empty password text.</param>
+    /// 
+    /// <returns><c>true</c> if a letter is present; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasLetters(string text) => text.Any(char.IsLetter);
 
     /// <summary>
-    /// Checks whether password text contains both lowercase and uppercase letters.
+    /// Determines whether a password contains both lowercase and uppercase letters.
     /// </summary>
-    ///
-    /// <param name="text">The password as supplied, already known to be non-empty because the rule short-circuits before this.</param>
-    ///
-    /// <returns><c>true</c> when the password has mixed case; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
+    /// <param name="text">The non-empty password text.</param>
+    /// 
+    /// <returns><c>true</c> if both cases are present; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasMixedCase(string text) => text.Any(char.IsLower) && text.Any(char.IsUpper);
 
     /// <summary>
-    /// Checks whether password text contains at least one number.
+    /// Determines whether a password contains at least one digit.
     /// </summary>
-    ///
-    /// <param name="text">The password as supplied, already known to be non-empty because the rule short-circuits before this.</param>
-    ///
-    /// <returns><c>true</c> when the password contains a number; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
+    /// <param name="text">The non-empty password text.</param>
+    /// 
+    /// <returns><c>true</c> if a digit is present; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasNumbers(string text) => text.Any(char.IsDigit);
 
     /// <summary>
-    /// Checks whether password text contains at least one symbol.
+    /// Determines whether a password contains at least one punctuation or symbol character.
     /// </summary>
-    ///
-    /// <param name="text">The password as supplied, already known to be non-empty because the rule short-circuits before this.</param>
-    ///
-    /// <returns><c>true</c> when the password contains a symbol; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
+    /// <param name="text">The non-empty password text.</param>
+    /// 
+    /// <returns><c>true</c> if punctuation or a symbol is present; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasSymbols(string text) => text.Any(IsSymbol);
 
     /// <summary>
-    /// Checks whether a character is punctuation or a symbol.
+    /// Determines whether a character is punctuation or a symbol.
     /// </summary>
-    ///
-    /// <param name="character">One character of the value, tested on its own rather than through a culture-aware string comparison.</param>
-    ///
-    /// <returns><c>true</c> when the character is a symbol; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
+    /// <param name="character">The character to evaluate.</param>
+    /// 
+    /// <returns><c>true</c> if the character is punctuation or a symbol; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsSymbol(char character) => char.IsPunctuation(character) || char.IsSymbol(character);

@@ -1,46 +1,44 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the value to be inside, or outside, a fixed set of values.
-/// An absent or empty value passes without being checked, so the rule never implies the field is required.
+/// Validates whether a value belongs to or is excluded from a configured set.
+/// Null and empty values pass validation.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, which also types the set and decides the equality membership uses.</typeparam>
-///
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type, which determines the set type and equality semantics.</typeparam>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class SetMembershipValidationRule<TRequest, TProperty> : IPropertyValidationRule<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// The permitted or forbidden values, tested for membership. The failure message carries only the field name, so these
-    /// do not reach the client.
+    /// The permitted or forbidden values, excluded from validation failure messages.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly IReadOnlyList<TProperty?> _values;
 
     /// <summary>
-    /// Whether membership is what passes or what fails, which is the difference between the in and not-in spellings.
+    /// Whether set membership passes or fails validation.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly bool _shouldContain;
 
     /// <summary>
-    /// Builds the rule, refusing an empty set of values rather than accepting one the rule could not act on.
+    /// Initializes a new instance of the validation rule with a non-empty set of values.
     /// </summary>
-    ///
-    /// <param name="values">The values compared against, of which there must be at least one.</param>
-    /// <param name="shouldContain">Whether the value must be one of them, or must not be.</param>
-    ///
+    /// 
+    /// <param name="values">The permitted or forbidden values. Must contain at least one element.</param>
+    /// <param name="shouldContain">Whether the value must belong to the set.</param>
+    /// 
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="values"/> is empty, which would reject every value under the in spelling and accept every value under the not-in
-    /// spelling.
+    /// <paramref name="values"/> is empty.
     /// </exception>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public SetMembershipValidationRule(IReadOnlyList<TProperty?> values, bool shouldContain)

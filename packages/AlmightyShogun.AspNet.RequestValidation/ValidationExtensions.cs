@@ -9,35 +9,27 @@ using Microsoft.Extensions.DependencyInjection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Registers the rule cache, the validators, and the filters as one unit, and configures MVC so a binding failure returns the same shape a
-/// rule failure does.
+/// Provides extension methods for registering and configuring ASP.NET request validation.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public static class ValidationExtensions
 {
     /// <summary>
-    /// Provides service-collection extension methods for registering ASP.NET validation services.
+    /// Provides extension methods for registering validation services.
     /// </summary>
-    ///
-    /// <param name="serviceCollection">The service collection used to register validation services.</param>
-    ///
+    /// <param name="serviceCollection">The service collection.</param>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     extension(IServiceCollection serviceCollection)
     {
         /// <summary>
-        /// Registers the validation services and scans the calling assembly for validators, which is the usual case when the requests
-        /// live in the startup project. Reach for the overload taking assemblies when they do not.
+        /// Registers validation services and discovers validators in the calling assembly.
         /// </summary>
-        ///
-        /// <returns>The <see cref="IServiceCollection"/> instance with the validation services registered.</returns>
-        ///
+        /// <returns>The service collection.</returns>
         /// <exception cref="InvalidOperationException">
-        /// The calling assembly declares two validators for one request type, or a validator with no public parameterless constructor.
+        /// Duplicate validators are discovered or a validator lacks a public parameterless constructor.
         /// </exception>
-        ///
         /// <author>Almighty-Shogun</author>
         /// <since>4.0.0</since>
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -45,40 +37,22 @@ public static class ValidationExtensions
             serviceCollection.AddAspNetValidation([Assembly.GetCallingAssembly()]);
 
         /// <summary>
-        /// Registers the validation services, the MVC filters, and the validators declared in the given assemblies. The middleware is
-        /// separate: add it with <c>UseAspNetValidation</c> on the application builder.
+        /// Registers validation services, configures MVC and discovers validators in the specified assemblies.
         /// </summary>
-        ///
         /// <param name="assemblies">
-        /// The assemblies to scan for <see cref="Validator{TRequest}"/> subclasses, in the order they should be searched. An empty array
-        /// finds no validators; the overload taking no assembly at all is the one that falls back to the calling assembly.
+        /// The assemblies to scan for validators. An empty array disables validator discovery.
         /// </param>
-        ///
-        /// <returns>The <see cref="IServiceCollection"/> instance with the validation services registered.</returns>
-        ///
+        /// <returns>The service collection.</returns>
         /// <exception cref="InvalidOperationException">
-        /// Two validators cover the same request type, or a validator has no public parameterless constructor. Both come from the
-        /// validator scan this call performs, so the offending class is named at startup. Attribute rules are not built here: they are
-        /// built on the first request of each type, and a rule that cannot be constructed fails then.
+        /// Duplicate validators are discovered or a validator lacks a public parameterless constructor.
         /// </exception>
-        ///
         /// <remarks>
-        /// Requires <c>AddMessageLocalization</c> from <c>AlmightyShogun.AspNet.Localization</c>, which every failure message is
-        /// resolved through.
-        ///
-        /// MVC is configured rather than added. The filters and the model-state response take effect if the application registers
-        /// controllers, whether it does so before or after this call, and cost nothing if it never does, so a minimal API application
-        /// does not acquire the controller stack by asking for validation.
-        ///
-        /// Two framework options are set deliberately, and both are load-bearing rather than incidental.
-        /// <c>RouteHandlerOptions.ThrowOnBadRequest</c> is what turns a minimal API binding failure into a
-        /// <see cref="BadHttpRequestException"/>, which is the only form <c>InvalidRequestBodyMiddleware</c> can catch; without it such
-        /// a request is answered with the framework's own empty response instead of this package's envelope.
-        /// <c>MvcOptions.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes</c> stops MVC synthesising a required rule on
-        /// every non-nullable reference property, which would report through model state and pre-empt this package's own presence rules
-        /// and their localized messages.
+        /// Requires <c>AddMessageLocalization</c> from <c>AlmightyShogun.AspNet.Localization</c>.
+        /// MVC filters are registered globally without adding MVC services.
+        /// Minimal API binding exceptions are enabled, and MVC implicit required validation is disabled.
+        /// Attribute rules are constructed lazily.
+        /// Middleware and minimal API endpoint filters must be registered separately.
         /// </remarks>
-        ///
         /// <author>Almighty-Shogun</author>
         /// <since>4.0.0</since>
         public IServiceCollection AddAspNetValidation(Assembly[] assemblies) => serviceCollection
@@ -96,7 +70,7 @@ public static class ValidationExtensions
             .Configure<MvcOptions>(options =>
             {
                 options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
-                
+
                 if (options.Filters.OfType<ServiceFilterAttribute>()
                     .All(filter => filter.ServiceType != typeof(RequestBodyValidationFilter)))
                 {
@@ -112,26 +86,20 @@ public static class ValidationExtensions
     }
 
     /// <summary>
-    /// Provides application-builder extension methods for registering ASP.NET validation middleware.
+    /// Provides extension methods for registering validation middleware.
     /// </summary>
-    ///
-    /// <param name="applicationBuilder">The application builder used to register validation middleware.</param>
-    ///
+    /// <param name="applicationBuilder">The application builder.</param>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     extension(IApplicationBuilder applicationBuilder)
     {
         /// <summary>
-        /// Adds the middleware that answers an unreadable request body with the standardized error shape.
+        /// Registers middleware that converts invalid request body exceptions into standardized validation responses.
         /// </summary>
-        ///
-        /// <returns>The <see cref="IApplicationBuilder"/> instance with the invalid-body middleware added.</returns>
-        ///
+        /// <returns>The application builder.</returns>
         /// <remarks>
-        /// Rule failures never reach it, since the filters answer those before an action runs. Call it early, ahead of routing, so a body
-        /// the framework could not read is caught wherever it failed.
+        /// Register before routing to catch downstream request body binding failures.
         /// </remarks>
-        ///
         /// <author>Almighty-Shogun</author>
         /// <since>4.0.0</since>
         public IApplicationBuilder UseAspNetValidation() =>
@@ -139,21 +107,17 @@ public static class ValidationExtensions
     }
 
     /// <summary>
-    /// Provides route-handler extension methods for adding validation to minimal API endpoints.
+    /// Provides extension methods for validating minimal API endpoints.
     /// </summary>
-    ///
-    /// <param name="routeHandlerBuilder">The route handler builder that receives validation.</param>
-    ///
+    /// <param name="routeHandlerBuilder">The route handler builder.</param>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     extension(RouteHandlerBuilder routeHandlerBuilder)
     {
         /// <summary>
-        /// Validates one minimal API endpoint's arguments. Controllers need no equivalent, since the MVC filters are registered globally.
+        /// Adds request validation to a minimal API endpoint.
         /// </summary>
-        ///
-        /// <returns>The <see cref="RouteHandlerBuilder"/> instance with the validation endpoint filter added.</returns>
-        ///
+        /// <returns>The route handler builder.</returns>
         /// <author>Almighty-Shogun</author>
         /// <since>4.0.0</since>
         public RouteHandlerBuilder UseAspNetValidation() =>
@@ -161,21 +125,17 @@ public static class ValidationExtensions
     }
 
     /// <summary>
-    /// Provides route-group extension methods for adding validation to grouped minimal API endpoints.
+    /// Provides extension methods for validating minimal API route groups.
     /// </summary>
-    ///
-    /// <param name="routeGroupBuilder">The route group builder that receives validation.</param>
-    ///
+    /// <param name="routeGroupBuilder">The route group builder.</param>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     extension(RouteGroupBuilder routeGroupBuilder)
     {
         /// <summary>
-        /// Validates every endpoint in a group, which is usually preferable to repeating the per-endpoint call.
+        /// Adds request validation to all endpoints in a route group.
         /// </summary>
-        ///
-        /// <returns>The <see cref="RouteGroupBuilder"/> instance with the validation endpoint filter added.</returns>
-        ///
+        /// <returns>The route group builder.</returns>
         /// <author>Almighty-Shogun</author>
         /// <since>4.0.0</since>
         public RouteGroupBuilder UseAspNetValidation() =>

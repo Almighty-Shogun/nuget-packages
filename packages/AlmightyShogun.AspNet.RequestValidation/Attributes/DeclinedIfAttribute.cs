@@ -3,13 +3,13 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the field to contain a declined value when another field equals one of the provided values.
-/// Once the condition matches, an absent or empty value fails: the requirement is not skipped for a field that was left out.
+/// Requires a declined value when another field matches any configured value.
+/// Null and empty values fail when the condition is met.
 /// </summary>
-///
-/// <param name="field">The request field the condition reads.</param>
-/// <param name="values">The values the controlling field is matched against.</param>
-///
+/// 
+/// <param name="field">The controlling field name.</param>
+/// <param name="values">The values compared against the controlling field.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

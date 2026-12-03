@@ -3,10 +3,10 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the field to exist in the request even when the value is allowed to be empty.
-/// Use it when the API must distinguish omitted fields from explicitly provided empty values.
+/// Requires the field to be present in the request, even if its value is empty.
+/// Distinguishes omitted fields from explicitly provided empty values.
 /// </summary>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

@@ -1,13 +1,13 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires a value that reads as a yes. It does not skip an empty value,
-/// because a checkbox left unticked is exactly the case it must catch.
+/// Requires an accepted value.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, read as an object rather than constrained here.</typeparam>
-///
+/// <remarks>
+/// Null and empty values fail validation.
+/// </remarks>
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type.</typeparam>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class AcceptedValidationRule<TRequest, TProperty> : IPropertyValidationRule<TRequest, TProperty> where TRequest : class

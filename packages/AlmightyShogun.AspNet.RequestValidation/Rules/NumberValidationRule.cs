@@ -1,18 +1,18 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Checks that a value is numeric, integral, of a given scale, or a multiple of something.
-/// An absent or empty value passes without being checked, so the rule never implies the field is required.
+/// Validates numeric values, integers, decimal place counts, or multiples.
+/// Null and empty values pass validation.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, read as an object rather than constrained here.</typeparam>
-/// <param name="mode">Which numeric check to perform, which also decides the message a failure reports.</param>
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type, evaluated as an object.</typeparam>
+/// <param name="mode">The numeric validation mode.</param>
 /// <param name="value">
-/// What the mode reads: the required decimal place count for <see cref="NumberMode.DecimalPlaces"/> and the divisor for
-/// <see cref="NumberMode.MultipleOf"/>. Neither of the other two modes reads it.
+/// The required decimal place count for <see cref="NumberMode.DecimalPlaces"/> or the divisor for
+/// <see cref="NumberMode.MultipleOf"/>. Ignored by other modes.
 /// </param>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class NumberValidationRule<TRequest, TProperty>(
@@ -51,14 +51,13 @@ internal sealed class NumberValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Validates that a numeric value has the configured decimal place count.
     /// </summary>
-    ///
+    /// 
     /// <param name="propertyValue">The property value.</param>
-    ///
+    /// 
     /// <returns>
-    /// The result, reporting the scale failure both when the count is wrong and when no scale could be read at all, which is the case for
-    /// text that is not a number and for a floating-point value no decimal can hold.
+    /// The validation result. Values with an incorrect or unreadable decimal scale fail validation.
     /// </returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private ValidationRuleResult ValidateDecimalPlaces(TProperty? propertyValue)
@@ -72,17 +71,15 @@ internal sealed class NumberValidationRule<TRequest, TProperty>(
     }
 
     /// <summary>
-    /// Validates that a numeric value is a multiple of the configured value.
+    /// Validates that a numeric value is a multiple of the configured divisor.
     /// </summary>
-    ///
+    /// 
     /// <param name="propertyValue">The property value.</param>
-    ///
+    /// 
     /// <returns>
-    /// The result. A value no decimal can hold exactly, such as an infinity or a double beyond decimal's range, fails the rule rather
-    /// than being reported as non-numeric: it is a number, and it is not a multiple of anything checkable. A configured divisor of zero
-    /// fails every value, since nothing is a multiple of it.
+    /// The validation result. Values that cannot be converted to decimal and zero divisors cause validation to fail.
     /// </returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private ValidationRuleResult ValidateMultipleOf(TProperty? propertyValue)

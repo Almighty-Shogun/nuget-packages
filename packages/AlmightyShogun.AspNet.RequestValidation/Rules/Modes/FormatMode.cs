@@ -1,9 +1,8 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Which textual shape the value must match. Each is a self-contained check rather than a pattern the caller supplies.
+/// Defines supported format validation modes.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum FormatMode
@@ -11,23 +10,20 @@ internal enum FormatMode
     /// <summary>
     /// Requires a valid email address format.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Email,
 
     /// <summary>
-    /// Requires a valid URL format.
+    /// Requires a valid HTTP or HTTPS URL.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Url,
 
     /// <summary>
-    /// Requires a valid JSON format.
+    /// Requires valid JSON text.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Json,
@@ -35,7 +31,6 @@ internal enum FormatMode
     /// <summary>
     /// Requires a valid UUID format.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Uuid,
@@ -43,7 +38,6 @@ internal enum FormatMode
     /// <summary>
     /// Requires a valid ULID format.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Ulid,
@@ -51,7 +45,6 @@ internal enum FormatMode
     /// <summary>
     /// Requires a valid hexadecimal color format.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     HexColor,
@@ -59,7 +52,6 @@ internal enum FormatMode
     /// <summary>
     /// Requires a valid MAC address format.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     MacAddress

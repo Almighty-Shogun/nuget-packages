@@ -1,25 +1,22 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Whether a comparison target names another field or is a literal value, which is otherwise indistinguishable since both arrive as text.
+/// Defines how a comparison target is interpreted.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public enum ComparisonTarget
 {
     /// <summary>
-    /// Uses the supplied target value as a literal comparison value.
+    /// Uses the target as a literal comparison value.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Value,
 
     /// <summary>
-    /// Uses the supplied target value as the name of another request field.
+    /// Uses the target as the name of another request field.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Field

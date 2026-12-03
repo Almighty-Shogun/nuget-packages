@@ -4,95 +4,77 @@ using System.Linq.Expressions;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Holds one property's rules and runs them in order. It is where a field's rules are merged, deduplicated, and sorted so the pipeline
-/// above deals in fields rather than in individual rules.
+/// Manages and executes validation rules for a request property.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the property is read from.</typeparam>
-/// <typeparam name="TProperty">The property's type, which every rule held here is typed against.</typeparam>
-///
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type.</typeparam>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class PropertyRule<TRequest, TProperty> : IRequestValidationRule<TRequest> where TRequest : class
 {
     /// <summary>
-    /// The name failures are reported under, resolved through <see cref="ValidationFieldName"/>, so it is the name the client sent
-    /// rather than the name the property was declared with.
+    /// The client-facing field name used to report validation errors.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public string FieldName { get; }
 
     /// <summary>
-    /// The property's name as the type declares it, which the confirmation convention needs so it can look for a sibling property by
-    /// name. Kept apart from <see cref="FieldName"/>, since that one may have been renamed for the client.
+    /// The declared property name used by the confirmation convention.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     internal string DeclaredName { get; }
 
     /// <summary>
-    /// Reads the property's value, compiled from the expression or built from reflection so the two paths are the same afterwards.
+    /// The delegate used to retrieve the property value.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly Func<TRequest, TProperty> _getter;
 
     /// <summary>
-    /// The rules for this field, in the order they will run once merging and the priority sort have finished with them.
+    /// The validation rules associated with the property.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly List<IPropertyValidationRule<TRequest, TProperty>> _rules = [];
 
     /// <summary>
-    /// Exposes the rules for the grouped composition rule, which gathers a nested set rather than running them itself.
+    /// The collected validation rules, exposed for grouped rule composition.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     internal IReadOnlyList<IPropertyValidationRule<TRequest, TProperty>> Rules => _rules;
 
     /// <summary>
-    /// Builds a rule for a property named by an expression, which is the fluent spelling and the only one the compiler checks.
+    /// Initializes a property rule from a property expression.
     /// </summary>
-    ///
     /// <param name="expression">The property expression to validate.</param>
-    ///
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="expression"/> is not a property read directly off the request, such as a nested read or a method call. Thrown as
-    /// the rule is built rather than when a request arrives.
+    /// <paramref name="expression"/> does not reference a direct property of the request.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public PropertyRule(Expression<Func<TRequest, TProperty>> expression)
         : this(ValidationExpression.GetProperty(expression), expression.Compile()) { }
 
     /// <summary>
-    /// Builds a rule for a property already resolved to metadata, which is where both the field name and the declared name come from.
+    /// Initializes a property rule using property metadata and a value getter.
     /// </summary>
-    ///
     /// <param name="property">The property metadata.</param>
     /// <param name="getter">The property value getter.</param>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private PropertyRule(PropertyInfo property, Func<TRequest, TProperty> getter)
         : this(ValidationFieldName.FromProperty(property), property.Name, getter) { }
 
     /// <summary>
-    /// Builds a rule for a field addressed by name and reader, for the cases where no expression exists to point at it.
+    /// Initializes a property rule with explicit field and property names.
     /// </summary>
-    ///
-    /// <param name="fieldName">The public validation field name.</param>
-    /// <param name="declaredName">The property name as declared, which the confirmation convention searches siblings by.</param>
+    /// <param name="fieldName">The client-facing field name.</param>
+    /// <param name="declaredName">The declared property name.</param>
     /// <param name="getter">The property value getter.</param>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private PropertyRule(string fieldName, string declaredName, Func<TRequest, TProperty> getter)
@@ -103,49 +85,43 @@ internal sealed class PropertyRule<TRequest, TProperty> : IRequestValidationRule
     }
 
     /// <summary>
-    /// Builds a rule for a property discovered by reflection, which is the attribute path where the property is only known at runtime.
+    /// Creates a property rule with a reflection-based value getter.
     /// </summary>
-    ///
     /// <param name="property">The property metadata.</param>
-    ///
-    /// <returns>A rule holding none yet, reading the property through reflection rather than through a compiled expression.</returns>
-    ///
+    /// <returns>A property rule containing no validation rules.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     internal static PropertyRule<TRequest, TProperty> FromPropertyInfo(PropertyInfo property)
         => new(property, request => (TProperty)property.GetValue(request)!);
 
     /// <summary>
-    /// Builds a detached rule used to gather a nested set, as the grouped composition rule needs, so the collected rules never join the
-    /// request's own field rules.
+    /// Creates a detached property rule for collecting nested validation rules.
     /// </summary>
-    ///
     /// <param name="fieldName">The field name shared by the rule set.</param>
-    ///
-    /// <returns>The empty rule set property rule.</returns>
-    ///
+    /// <returns>An empty property rule with a default-value getter.</returns>
+    /// <remarks>
+    /// Intended for rule composition rather than direct property validation.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     internal static PropertyRule<TRequest, TProperty> CreateRuleSet(string fieldName) => new(fieldName, fieldName, _ => default!);
 
     /// <summary>
-    /// Appends a rule, keeping declaration order, which is what decides evaluation order within a band.
+    /// Appends a validation rule to the property.
     /// </summary>
-    ///
     /// <param name="rule">The validation rule to add.</param>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public void AddRule(IPropertyValidationRule<TRequest, TProperty> rule) => _rules.Add(rule);
 
     /// <summary>
-    /// Absorbs another rule for the same field, so the field ends with one rule holding both sets rather than two rules reporting apart.
+    /// Merges the validation rules of another compatible property rule.
     /// </summary>
-    ///
-    /// <param name="rule">The rule to merge.</param>
-    ///
-    /// <returns><c>true</c> when the rules target the same property; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="rule">The property rule to merge.</param>
+    /// <returns>
+    /// <c>true</c> if the property rule type and case-insensitive field name match;
+    /// otherwise, <c>false</c>.
+    /// </returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public bool TryMerge(IRequestValidationRule<TRequest> rule)
@@ -162,10 +138,12 @@ internal sealed class PropertyRule<TRequest, TProperty> : IRequestValidationRule
     }
 
     /// <summary>
-    /// Drops rules identical to one already held and reorders so the presence band runs first. Both happen while a request type's rules
-    /// are being built, rather than on every request.
+    /// Removes duplicate rules and orders the remaining rules by execution priority.
     /// </summary>
-    ///
+    /// <remarks>
+    /// Rules without a generated identity are retained. Relative order within
+    /// each priority is preserved.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public void DeduplicateRules()
@@ -209,13 +187,10 @@ internal sealed class PropertyRule<TRequest, TProperty> : IRequestValidationRule
     }
 
     /// <summary>
-    /// Re-adds one band's rules in order, which is how the reordering above is performed without disturbing declaration order inside a
-    /// band.
+    /// Appends rules matching the specified priority while preserving their relative order.
     /// </summary>
-    ///
-    /// <param name="rules">The source rules.</param>
-    /// <param name="priority">The priority to add.</param>
-    ///
+    /// <param name="rules">The source validation rules.</param>
+    /// <param name="priority">The execution priority to select.</param>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private void AddRulesByPriority(List<IPropertyValidationRule<TRequest, TProperty>> rules, ValidationRulePriority priority)

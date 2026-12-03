@@ -4,20 +4,16 @@ using System.Text.RegularExpressions;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Builds the rule set for one request property. Split across several partial files by rule family,
-/// so the fluent surface stays one type while each family's methods sit together.
+/// Provides fluent acceptance, comparison, collection, regex, and custom validation rules.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// Requires the field to contain an accepted value such as <c>true</c>, <c>yes</c>, <c>on</c>, or <c>1</c>.
+    /// Requires an accepted value, such as <c>true</c>, <c>yes</c>, <c>on</c>, or <c>1</c>.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Accepted()
@@ -28,24 +24,18 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to contain an accepted value when another field equals one of the provided values. Once the condition matches,
-    /// an absent or empty value fails: the requirement is not skipped for a field that was left out.
+    /// Requires an accepted value when another property equals any specified value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The controlling field's type, which fixes the type of <paramref name="values"/>. The match is object equality, so a number does
-    /// not equal its text spelling.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field whose value decides whether this rule applies at all.</param>
-    /// <param name="values">The values that trigger accepted validation.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The controlling property type.</typeparam>
+    /// <param name="compareExpression">The controlling property expression.</param>
+    /// <param name="values">The values that trigger validation.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct request property.
     /// </exception>
-    ///
+    /// <remarks>
+    /// Uses object equality and rejects absent or empty values when the condition matches.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> AcceptedIf<TCompare>(
@@ -64,11 +54,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to contain a declined value such as <c>false</c>, <c>no</c>, <c>off</c>, or <c>0</c>.
+    /// Requires a declined value, such as <c>false</c>, <c>no</c>, <c>off</c>, or <c>0</c>.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Declined()
@@ -79,24 +67,18 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to contain a declined value when another field equals one of the provided values. Once the condition matches,
-    /// an absent or empty value fails: the requirement is not skipped for a field that was left out.
+    /// Requires a declined value when another property equals any specified value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The controlling field's type, which fixes the type of <paramref name="values"/>. The match is object equality, so a number does
-    /// not equal its text spelling.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field whose value decides whether this rule applies at all.</param>
-    /// <param name="values">The values that trigger declined validation.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The controlling property type.</typeparam>
+    /// <param name="compareExpression">The controlling property expression.</param>
+    /// <param name="values">The values that trigger validation.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct request property.
     /// </exception>
-    ///
+    /// <remarks>
+    /// Uses object equality and rejects absent or empty values when the condition matches.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> DeclinedIf<TCompare>(
@@ -115,22 +97,18 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field value to match another request field.
+    /// Requires the value to equal another property's value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The compared field's type, which need not be the validated property's: numeric values that can be widened to decimal match on their
-    /// magnitude, and everything else, text included, is matched by its own equality.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field this one is compared against, so both are read from the same request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The compared property type.</typeparam>
+    /// <param name="compareExpression">The compared property expression.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct request property.
     /// </exception>
-    ///
+    /// <remarks>
+    /// Compares non-string numeric values as decimals when both conversions succeed;
+    /// otherwise, uses object equality.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> SameAs<TCompare>(Expression<Func<TRequest, TCompare>> compareExpression)
@@ -144,22 +122,17 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field value to be different from another request field.
+    /// Requires the value to differ from another property's value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The compared field's type, which need not be the validated property's: numeric values that can be widened to decimal match on their
-    /// magnitude, and everything else, text included, is matched by its own equality.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field this one is compared against, so both are read from the same request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The compared property type.</typeparam>
+    /// <param name="compareExpression">The compared property expression.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct request property.
     /// </exception>
-    ///
+    /// <remarks>
+    /// Uses the equality semantics of <see cref="SameAs{TCompare}"/>.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Different<TCompare>(Expression<Func<TRequest, TCompare>> compareExpression)
@@ -173,17 +146,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to match a confirmation field, found by appending <c>Confirmation</c> to the property name and then by
-    /// prefixing <c>Confirm</c> to it.
+    /// Requires the value to match a confirmation property, resolved using
+    /// the <c>Confirmation</c> suffix or <c>Confirm</c> prefix, in that order.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// The request declares neither conventional property, so there is nothing to confirm against. Use the overload naming the field
-    /// explicitly when the pairing does not follow the convention.
+    /// No conventionally named confirmation property exists.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Confirmed()
@@ -194,23 +163,18 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to match the confirmation field named here. Use this spelling when the pairing does not follow the convention
-    /// the parameterless overload applies, which this one never consults.
+    /// Requires the value to match the specified confirmation property.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The confirmation field's type, which need not be the validated property's: numeric values that can be widened to decimal match on
-    /// their magnitude, and everything else, text included, is matched by its own equality.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the confirmation field, so both values are read from the same request.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The confirmation property type.</typeparam>
+    /// <param name="compareExpression">The confirmation property expression.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct request property.
     /// </exception>
-    ///
+    /// <remarks>
+    /// Bypasses the naming convention and uses the equality semantics of
+    /// <see cref="SameAs{TCompare}"/>.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Confirmed<TCompare>(Expression<Func<TRequest, TCompare>> compareExpression)
@@ -224,18 +188,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field value to be inside a set of allowed values.
+    /// Requires the value to belong to a set of allowed values.
     /// </summary>
-    ///
     /// <param name="values">The allowed values.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="values"/> is empty, which would leave the rule with nothing to compare against. Thrown as the rule is built rather
-    /// than when a request arrives.
+    /// <paramref name="values"/> is empty.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> In(params TProperty?[] values)
@@ -246,18 +205,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field value to be outside a set of forbidden values.
+    /// Requires the value not to belong to a set of forbidden values.
     /// </summary>
-    ///
     /// <param name="values">The forbidden values.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="values"/> is empty, which would leave the rule with nothing to compare against. Thrown as the rule is built rather
-    /// than when a request arrives.
+    /// <paramref name="values"/> is empty.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> NotIn(params TProperty?[] values)
@@ -268,21 +222,14 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field value to exist in another array-like request field.
+    /// Requires the value to exist in another array-like request property.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The compared field's declared type. It is read as an object and enumerated, so any array-like field serves whatever it is typed as.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the collection field this value must appear in.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The collection property type.</typeparam>
+    /// <param name="compareExpression">The collection property expression.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct request property.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> InArray<TCompare>(Expression<Func<TRequest, TCompare>> compareExpression)
@@ -293,18 +240,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires an object or dictionary-like field to contain at least one of the provided keys.
+    /// Requires a dictionary-like value to contain at least one specified key.
     /// </summary>
-    ///
-    /// <param name="keys">The required keys.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="keys">The keys to check.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="keys"/> is empty, which would leave the rule with nothing to compare against. Thrown as the rule is built rather
-    /// than when a request arrives.
+    /// <paramref name="keys"/> is empty.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> InArrayKeys(params string[] keys)
@@ -315,18 +257,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires an object or dictionary-like field to contain all provided keys.
+    /// Requires a dictionary-like value to contain all specified keys.
     /// </summary>
-    ///
     /// <param name="keys">The required keys.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="keys"/> is empty, which would leave the rule with nothing to compare against. Thrown as the rule is built rather
-    /// than when a request arrives.
+    /// <paramref name="keys"/> is empty.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> RequiredArrayKeys(params string[] keys)
@@ -337,11 +274,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires all values in an array-like field to be unique.
+    /// Requires all elements of an array-like value to be unique.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Distinct()
@@ -352,23 +287,19 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to match the regular expression pattern.
+    /// Requires the value to match a regular expression.
     /// </summary>
-    ///
     /// <param name="pattern">The regular expression pattern.</param>
-    /// <param name="options">The options the expression is built with.</param>
-    /// <param name="description">An optional human-readable description of the expected shape.</param>
-    /// <param name="matchTimeout">The longest a single match may run for, or nothing to take the rule's own default.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="options">The regular expression options.</param>
+    /// <param name="description">An optional human-readable pattern description.</param>
+    /// <param name="matchTimeout">The match timeout, or <c>null</c> for the rule's default.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentException">
-    /// <paramref name="pattern"/> is not a valid regular expression. Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="pattern"/> is invalid.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="options"/> is not a valid combination, or <paramref name="matchTimeout"/> is outside the range the runtime accepts.
+    /// <paramref name="options"/> or <paramref name="matchTimeout"/> is invalid.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Regex(
@@ -384,23 +315,19 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to not match the regular expression pattern.
+    /// Requires the value not to match a regular expression.
     /// </summary>
-    ///
     /// <param name="pattern">The regular expression pattern.</param>
-    /// <param name="options">The options the expression is built with.</param>
-    /// <param name="description">An optional human-readable description of the expected shape.</param>
-    /// <param name="matchTimeout">The longest a single match may run for, or nothing to take the rule's own default.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="options">The regular expression options.</param>
+    /// <param name="description">An optional human-readable pattern description.</param>
+    /// <param name="matchTimeout">The match timeout, or <c>null</c> for the rule's default.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentException">
-    /// <paramref name="pattern"/> is not a valid regular expression. Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="pattern"/> is invalid.
     /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="options"/> is not a valid combination, or <paramref name="matchTimeout"/> is outside the range the runtime accepts.
+    /// <paramref name="options"/> or <paramref name="matchTimeout"/> is invalid.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> NotRegex(
@@ -416,17 +343,14 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Adds a rule the application implements itself, which is how a rule reaches services the built-in rules never touch. The rule is
-    /// taken from the container when it is registered there and activated from it when it is not, so registering it is optional.
+    /// Adds an application-defined validation rule.
     /// </summary>
-    ///
-    /// <typeparam name="TRule">
-    /// The rule to run. The constraint is what makes this spelling compile-checked, unlike the attribute form, whose rule type is checked
-    /// only once the rule is built.
-    /// </typeparam>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TRule">The custom validation rule type.</typeparam>
+    /// <returns>The current builder.</returns>
+    /// <remarks>
+    /// Resolves the rule from dependency injection or activates it using
+    /// the service provider if unregistered.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> CustomRule<TRule>() where TRule : class, ICustomValidationRule<TRequest, TProperty>

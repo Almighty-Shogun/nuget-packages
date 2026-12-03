@@ -4,9 +4,9 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
 /// Requires the field to be absent from the request.
-/// Use it for server-controlled values that clients must never send.
+/// Intended for server-controlled values that clients must not send.
 /// </summary>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

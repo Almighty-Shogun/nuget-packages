@@ -3,12 +3,13 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the value to be one the enum defines. When no enum type is given, the attribute builds the rule against the decorated
-/// property's own type. An absent or empty value passes, so pair it with <see cref="RequiredAttribute"/> when the field is mandatory.
+/// Requires a value to be defined by the specified enum.
+/// Defaults to the decorated property's type when no enum type is provided.
+/// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-///
-/// <param name="enumType">The enum type to validate against.</param>
-///
+/// 
+/// <param name="enumType">The optional enum type to validate against.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]
@@ -20,12 +21,12 @@ public sealed class EnumAttribute(Type? enumType = null) : ValidationRuleAttribu
 }
 
 /// <summary>
-/// Requires the value to be one the enum defines, with the enum named as a type argument so the compiler checks it rather than a
-/// runtime cast. An absent or empty value passes, so pair it with <see cref="RequiredAttribute"/> when the field is mandatory.
+/// Requires a value to be defined by the specified enum, with compile-time type safety.
+/// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-///
+/// 
 /// <typeparam name="TEnum">The enum type to validate against.</typeparam>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

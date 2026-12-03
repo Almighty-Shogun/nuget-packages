@@ -5,28 +5,21 @@ using System.Collections.Concurrent;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Runs a request's rules. Both sources are merged in the cache,
-/// so this deals in one rule set per request type rather than choosing between an attribute path and a fluent one.
+/// Validates requests using cached attribute-based and fluent validation rules.
 /// </summary>
-///
-/// <param name="serviceProvider">Resolves what a rule needs of its own, such as a custom rule's dependencies.</param>
-/// <param name="ruleCache">The rules per request type, built on first use and kept for the life of the process.</param>
-///
+/// <param name="serviceProvider">The service provider used to resolve rule dependencies.</param>
+/// <param name="ruleCache">The cache of validation rules by request type.</param>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class RequestValidator(IServiceProvider serviceProvider, ValidationRuleCache ruleCache)
 {
     /// <summary>
-    /// The compiled entry point for one request type. Caching a delegate rather than the rules avoids constructing a generic method on
-    /// every request when the type is only known at runtime.
+    /// Represents a compiled validation delegate for a specific request type.
     /// </summary>
-    ///
-    /// <param name="validator">The scoped validator instance the compiled delegate calls back into.</param>
-    /// <param name="request">The request object, cast by the delegate to the runtime type it was compiled for.</param>
-    /// <param name="cancellationToken">Cancels the work a rule does on its own, such as reading an uploaded file.</param>
-    ///
-    /// <returns>The validation task for the runtime request type.</returns>
-    ///
+    /// <param name="validator">The validator instance.</param>
+    /// <param name="request">The request object to validate.</param>
+    /// <param name="cancellationToken">The cancellation token for validation.</param>
+    /// <returns>A task containing the collected validation errors.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private delegate Task<ValidationBag> TypedValidator(
@@ -36,26 +29,21 @@ internal sealed class RequestValidator(IServiceProvider serviceProvider, Validat
     );
 
     /// <summary>
-    /// The compiled entry point per request type. Static, so the delegate a type is bridged through is shared for the life of the process
-    /// rather than rebuilt for each scoped validator.
+    /// The shared cache of compiled validation delegates by request type.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static readonly ConcurrentDictionary<Type, TypedValidator> _typedValidators = new();
 
     /// <summary>
-    /// Validates a class request against everything declared for its type, by attribute and by validator alike.
+    /// Validates a request against the rules registered for its runtime type.
     /// </summary>
-    ///
     /// <param name="request">The request object to validate.</param>
-    /// <param name="cancellationToken">Cancels the work a rule does on its own, such as reading an uploaded file.</param>
-    ///
+    /// <param name="cancellationToken">The cancellation token for validation.</param>
     /// <returns>
-    /// The failures, empty when the request passed, when it was <c>null</c>, when it is not a class instance, and when its type declares no
-    /// rules at all.
+    /// A task containing the validation errors, or an empty bag if validation succeeds,
+    /// the request is null or no rules apply.
     /// </returns>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public Task<ValidationBag> ValidateAsync(object? request, CancellationToken cancellationToken = default)
@@ -67,13 +55,10 @@ internal sealed class RequestValidator(IServiceProvider serviceProvider, Validat
     }
 
     /// <summary>
-    /// Creates a compiled delegate that calls the generic validator for a request type.
+    /// Compiles a delegate that invokes the generic validator for a request type.
     /// </summary>
-    ///
-    /// <param name="requestType">The request type.</param>
-    ///
-    /// <returns>The compiled validator delegate.</returns>
-    ///
+    /// <param name="requestType">The runtime request type.</param>
+    /// <returns>The compiled validation delegate.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static TypedValidator CreateTypedValidator(Type requestType)
@@ -97,15 +82,15 @@ internal sealed class RequestValidator(IServiceProvider serviceProvider, Validat
     }
 
     /// <summary>
-    /// Runs the rules for a request whose type is known, which is the generic method the cached delegate invokes.
+    /// Executes the cached validation rules for a typed request.
     /// </summary>
-    ///
-    /// <typeparam name="TRequest">The request type, supplied by the compiled delegate for the runtime type.</typeparam>
+    /// <typeparam name="TRequest">The request type.</typeparam>
     /// <param name="request">The typed request to validate.</param>
-    /// <param name="cancellationToken">Cancels the work a rule does on its own, such as reading an uploaded file.</param>
-    ///
-    /// <returns>The failures, at most one per field, since a field's remaining rules are skipped once it has failed.</returns>
-    ///
+    /// <param name="cancellationToken">The cancellation token for validation.</param>
+    /// <returns>A task containing the collected validation errors.</returns>
+    /// <remarks>
+    /// Subsequent rules for a field are skipped once an error has been recorded for it.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private async Task<ValidationBag> ValidateTypedAsync<TRequest>(

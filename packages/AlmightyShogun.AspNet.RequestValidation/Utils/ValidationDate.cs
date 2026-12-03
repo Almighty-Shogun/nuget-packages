@@ -3,35 +3,25 @@ using System.Globalization;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Reads loosely typed values as dates, normalizing every result to UTC. Comparing two of them is left to
-/// <see cref="DateValidationRule{TRequest,TProperty}"/>, and the normalization is what lets that comparison order two dates written in
-/// different offsets by the instant they name rather than by the text they were written in.
+/// Provides date parsing, UTC normalization and formatting helpers for validation.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal static class ValidationDate
 {
     /// <summary>
-    /// The styles every parse here runs under. Text carrying no offset is read as UTC rather than in the machine's own offset, and text
-    /// carrying one is converted, so the same text names the same instant wherever the application runs.
+    /// Parsing styles that assume UTC for unspecified offsets and normalize results to UTC.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
-    /// <since>Unreleased</since>
+    /// <since>unreleased</since>
     private const DateTimeStyles _dateStyles = DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal;
 
     /// <summary>
-    /// Reads a value as a date, accepting the date types directly and text by parsing, then normalizing the result to UTC.
+    /// Converts a supported date type or string to a UTC date.
     /// </summary>
-    ///
-    /// <param name="value">The bound value to convert, which may already be the target type or may be text that has to be parsed.</param>
-    /// <param name="date">
-    /// Receives the date normalized to UTC, so two values written in different offsets order by the instant they name.
-    /// </param>
-    ///
-    /// <returns><c>true</c> when the date can be read; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="value">The value to convert.</param>
+    /// <param name="date">The normalized UTC date when successful.</param>
+    /// <returns><c>true</c> if the conversion succeeds; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static bool TryGetDate(object? value, out DateTimeOffset date) => value switch
@@ -44,16 +34,11 @@ internal static class ValidationDate
     };
 
     /// <summary>
-    /// Parses text as a date under the invariant culture, so the same payload validates identically wherever the application runs.
+    /// Parses a date string using invariant culture and normalizes it to UTC.
     /// </summary>
-    ///
-    /// <param name="value">The text value to parse.</param>
-    /// <param name="date">
-    /// Receives the date normalized to UTC, so two values written in different offsets order by the instant they name.
-    /// </param>
-    ///
-    /// <returns><c>true</c> when the date can be parsed; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="value">The date string to parse.</param>
+    /// <param name="date">The normalized UTC date when successful.</param>
+    /// <returns><c>true</c> if parsing succeeds; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryGetDateFromText(string value, out DateTimeOffset date)
@@ -74,42 +59,23 @@ internal static class ValidationDate
     }
 
     /// <summary>
-    /// Parses the literal a comparison rule was written with, under the culture and styles a submitted value is already parsed under, so
-    /// the two sides of a comparison read a date written without an offset the same way.
+    /// Parses a comparison target using the same culture and UTC settings as submitted values.
     /// </summary>
-    ///
-    /// <param name="value">The literal date the rule compares against, as it was written at the declaration site.</param>
-    ///
-    /// <returns>The date normalized to UTC.</returns>
-    ///
-    /// <exception cref="ArgumentNullException">
-    /// <paramref name="value"/> is <c>null</c>. Every caller is a comparison attribute that takes the literal as a non-nullable parameter,
-    /// so it takes a declaration written as <c>[After(null!)]</c> to reach this.
-    /// </exception>
-    /// <exception cref="FormatException">
-    /// <paramref name="value"/> is not a date the invariant culture can read. <see cref="TryGetDate"/> reads text without throwing, for
-    /// the callers that have a value rather than a declaration.
-    /// </exception>
-    ///
+    /// <param name="value">The target date string.</param>
+    /// <returns>The normalized UTC date.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="value"/> is <c>null</c>.</exception>
+    /// <exception cref="FormatException"><paramref name="value"/> is not a valid date string.</exception>
     /// <author>Almighty-Shogun</author>
-    /// <since>Unreleased</since>
+    /// <since>unreleased</since>
     public static DateTimeOffset ParseTargetDate(string value) => DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, _dateStyles);
 
     /// <summary>
-    /// Reads a value as a date that must match one exact format, for the rule that constrains how a date is written and not only what it
-    /// means.
+    /// Attempts to parse a string using the specified date format.
     /// </summary>
-    ///
-    /// <param name="value">The bound value, accepted only as text; a real date instance is rejected here.</param>
-    /// <param name="format">
-    /// The one format the value must match, so a date written any other way fails even when it names a real instant.
-    /// </param>
-    /// <param name="date">
-    /// Receives the date normalized to UTC, so two values written in different offsets order by the instant they name.
-    /// </param>
-    ///
-    /// <returns><c>true</c> when the exact date can be read; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="value">The value to parse. Only strings are supported.</param>
+    /// <param name="format">The required date format.</param>
+    /// <param name="date">The normalized UTC date when successful.</param>
+    /// <returns><c>true</c> if parsing succeeds; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static bool TryGetExactDate(object? value, string format, out DateTimeOffset date) => value switch
@@ -119,19 +85,12 @@ internal static class ValidationDate
     };
 
     /// <summary>
-    /// Parses text against one exact format, rejecting anything the format does not describe rather than falling back to a loose parse.
+    /// Parses a date string using the specified format and invariant culture.
     /// </summary>
-    ///
-    /// <param name="value">The text value to parse.</param>
-    /// <param name="format">
-    /// The one format the value must match, so a date written any other way fails even when it names a real instant.
-    /// </param>
-    /// <param name="date">
-    /// Receives the date normalized to UTC, so two values written in different offsets order by the instant they name.
-    /// </param>
-    ///
-    /// <returns><c>true</c> when the exact date can be parsed; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="value">The date string to parse.</param>
+    /// <param name="format">The required date format.</param>
+    /// <param name="date">The normalized UTC date when successful.</param>
+    /// <returns><c>true</c> if parsing succeeds; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryGetExactDateFromText(string value, string format, out DateTimeOffset date)
@@ -155,13 +114,10 @@ internal static class ValidationDate
     }
 
     /// <summary>
-    /// Renders a date for a failure message in UTC, so the sentence a client reads names the same instant the comparison used.
+    /// Formats a date in UTC using the round-trip format for validation messages.
     /// </summary>
-    ///
-    /// <param name="date">The date to render, normalized to UTC first so the sentence names the same instant the comparison used.</param>
-    ///
-    /// <returns>The UTC date message value.</returns>
-    ///
+    /// <param name="date">The date to format.</param>
+    /// <returns>The formatted UTC date string.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static string ToMessageValue(DateTimeOffset date) => date.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
@@ -169,11 +125,11 @@ internal static class ValidationDate
     /// <summary>
     /// Converts a <see cref="DateTime"/> to a UTC <see cref="DateTimeOffset"/>.
     /// </summary>
-    ///
-    /// <param name="dateTime">The value to normalize, whose kind decides whether it is treated as local or already universal.</param>
-    ///
-    /// <returns>The UTC date time offset.</returns>
-    ///
+    /// <param name="dateTime">The date to convert.</param>
+    /// <returns>The normalized UTC date.</returns>
+    /// <remarks>
+    /// Values with an unspecified kind are treated as UTC.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static DateTimeOffset ToDateTimeOffset(DateTime dateTime) => dateTime.Kind switch
@@ -184,14 +140,11 @@ internal static class ValidationDate
     };
 
     /// <summary>
-    /// Writes the output and reports success in one expression, keeping the try-pattern methods above expression-bodied.
+    /// Assigns the resolved date and reports success.
     /// </summary>
-    ///
-    /// <param name="value">The value already read as a date, normalized to UTC before any comparison.</param>
-    /// <param name="date">Receives the date; left at its default when none could be read, which callers must not treat as a result.</param>
-    ///
-    /// <returns><c>true</c>.</returns>
-    ///
+    /// <param name="value">The resolved date.</param>
+    /// <param name="date">The assigned date.</param>
+    /// <returns>Always <c>true</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool SetDate(DateTimeOffset value, out DateTimeOffset date)
@@ -202,13 +155,10 @@ internal static class ValidationDate
     }
 
     /// <summary>
-    /// Clears the output and reports failure in one expression, the counterpart of the success writer above.
+    /// Resets the output date and reports failure.
     /// </summary>
-    ///
-    /// <param name="date">Receives the date; left at its default when none could be read, which callers must not treat as a result.</param>
-    ///
-    /// <returns><c>false</c>.</returns>
-    ///
+    /// <param name="date">The default date value.</param>
+    /// <returns>Always <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool Fail(out DateTimeOffset date)

@@ -1,61 +1,44 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// One field's rules, seen as a unit the request validator can run. Sits above the property rules so that merging, deduplication, and
-/// ordering happen per field rather than per rule.
+/// Defines a set of validation rules for a request field.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type whose field this rule set validates.</typeparam>
-///
+/// <typeparam name="TRequest">The request type.</typeparam>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal interface IRequestValidationRule<TRequest> where TRequest : class
 {
     /// <summary>
-    /// The public field name failures are reported under, which is the name the client sent rather than the name the property was
-    /// declared with.
+    /// The client-facing field name used to report validation errors.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     string FieldName { get; }
 
     /// <summary>
-    /// Folds another rule for the same field into this one, so a field declared by both an attribute and a fluent call yields one rule
-    /// rather than two that each report separately.
+    /// Attempts to merge another compatible rule set into this one.
     /// </summary>
-    ///
     /// <param name="rule">The request validation rule to merge.</param>
-    ///
-    /// <returns><c>true</c> when the rule was merged; otherwise, <c>false</c>.</returns>
-    ///
+    /// <returns><c>true</c> if the rule was merged; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     bool TryMerge(IRequestValidationRule<TRequest> rule);
 
     /// <summary>
-    /// Drops rules that are identical to one already held, so the same constraint declared twice fails once, and reorders what remains so
-    /// the presence band runs before the normal one.
+    /// Removes duplicate rules and orders the remaining rules by execution priority.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     void DeduplicateRules();
 
     /// <summary>
-    /// Runs this field's rules in order and records any failures, stopping the field at its first failure rather than reporting every one.
+    /// Validates the field and records its first validation failure, if any.
     /// </summary>
-    ///
-    /// <param name="request">The request being validated, so a rule can read another field as well as its own.</param>
-    /// <param name="errors">The bag failures are recorded into, mutated in place rather than returned.</param>
+    /// <param name="request">The request being validated.</param>
+    /// <param name="errors">The collection in which validation errors are recorded.</param>
     /// <param name="serviceProvider">The service provider used to resolve validation dependencies.</param>
     /// <param name="cancellationToken">The cancellation token for the validation operation.</param>
-    ///
-    /// <returns>
-    /// A task that completes once the field has been settled. Failures reach the caller through <paramref name="errors"/> rather than
-    /// through the result.
-    /// </returns>
-    ///
+    /// <returns>A task representing the field validation operation.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     ValueTask ValidateAsync(

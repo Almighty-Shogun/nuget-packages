@@ -1,47 +1,44 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Builds the rule set for one request property. Every method appends to the same property and returns the builder, so a chain reads as
-/// one statement and declaration order is what decides evaluation order within a priority band. Most rules pass an absent or empty value
-/// rather than failing it, so pair them with <see cref="RuleBuilder{TRequest,TProperty}.Required"/> when the field is mandatory.
+/// Provides a fluent builder for configuring property validation rules.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the configured rules read from.</typeparam>
-/// <typeparam name="TProperty">The property's type, which decides what the rules are able to measure.</typeparam>
-///
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type.</typeparam>
+/// <remarks>
+/// Rules execute in declaration order within each priority group.
+/// Most rules allow absent or empty values. Use
+/// <see cref="RuleBuilder{TRequest,TProperty}.Required"/> for mandatory fields.
+/// </remarks>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// The rule the chain appends to. Every builder method adds to this one instance, which is what lets a chain read as one statement.
+    /// The property rule receiving the configured validation rules.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly PropertyRule<TRequest, TProperty> _propertyRule;
 
     /// <summary>
-    /// Wraps a property rule so the fluent methods have something to append to.
+    /// Initializes a builder for the specified property rule.
     /// </summary>
-    ///
-    /// <param name="propertyRule">The property rule that receives configured validation rules.</param>
-    ///
+    /// <param name="propertyRule">The property rule to configure.</param>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     internal RuleBuilder(PropertyRule<TRequest, TProperty> propertyRule) => _propertyRule = propertyRule;
 
     /// <summary>
-    /// Requires at least one configured rule set to pass. Each callback receives an isolated rule builder for the same field, and the field
-    /// is valid when one of those builders completes without a rule failure. This rule is fluent-only because attributes cannot express
-    /// nested rule groups cleanly. An absent or empty value is not short-circuited: whether one passes is left entirely to the nested sets,
-    /// and an empty <paramref name="ruleSets"/> passes every value.
+    /// Requires at least one configured rule set to pass.
     /// </summary>
-    ///
-    /// <param name="ruleSets">The rule sets that can validate the property.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="ruleSets">The callbacks configuring alternative rule sets.</param>
+    /// <returns>The current builder.</returns>
+    /// <remarks>
+    /// Each callback configures an independent rule set for the same field.
+    /// Absent and empty values are evaluated by the nested rules.
+    /// An empty collection of rule sets accepts every value.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> AnyOf(params Action<RuleBuilder<TRequest, TProperty>>[] ruleSets)
@@ -57,13 +54,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Collects a nested rule set from a callback, for the grouped rule that needs several alternatives built independently of the field.
+    /// Collects validation rules in a detached rule set.
     /// </summary>
-    ///
-    /// <param name="configure">The callback that configures the rule set.</param>
-    ///
-    /// <returns>The validation rules configured by the callback.</returns>
-    ///
+    /// <param name="configure">The callback configuring the rule set.</param>
+    /// <returns>The configured validation rules.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private IReadOnlyList<IPropertyValidationRule<TRequest, TProperty>> CreateRuleSet(Action<RuleBuilder<TRequest, TProperty>> configure)

@@ -1,25 +1,22 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Which truthy state a controlling field must be in for a conditional rule to apply.
+/// Defines the controlling field states for conditional validation.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum ConditionalStateMode
 {
     /// <summary>
-    /// Uses the accepted state as the condition.
+    /// Applies the condition when the controlling field is accepted.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Accepted,
 
     /// <summary>
-    /// Uses the declined state as the condition.
+    /// Applies the condition when the controlling field is declined.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Declined

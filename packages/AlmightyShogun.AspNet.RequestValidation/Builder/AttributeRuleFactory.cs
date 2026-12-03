@@ -3,40 +3,30 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Turns the validation attributes declared on a request type into rules,
-/// once per type on its first validation, so only the first request of each type pays for the reflection.
+/// Creates validation rules from attributes declared on request properties.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal static class AttributeRuleFactory
 {
     /// <summary>
-    /// Reports whether a type declares any validation attributes on its public instance properties. A fluent validator counts for
-    /// nothing here, so <see cref="ValidationRuleCache.HasRules"/> also asks the registry before deciding a request has no rules.
+    /// Checks whether a request type has validation attributes on its public instance properties.
     /// </summary>
-    ///
     /// <param name="requestType">The request type to inspect.</param>
-    ///
-    /// <returns><c>true</c> when at least one validation attribute exists; otherwise, <c>false</c>.</returns>
-    ///
+    /// <returns><c>true</c> if any validation attributes exist; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static bool HasRules(Type requestType) => requestType.GetProperties(BindingFlags.Instance | BindingFlags.Public)
         .Any(property => property.GetCustomAttributes<ValidationRuleAttribute>(true).Any());
 
     /// <summary>
-    /// Builds one rule per attributed property, skipping properties that declare nothing.
+    /// Creates property validation rules from validation attributes.
     /// </summary>
-    ///
-    /// <typeparam name="TRequest">The request type whose declared attributes are read.</typeparam>
-    ///
-    /// <returns>One rule per property carrying at least one validation attribute, empty when the type carries none.</returns>
-    ///
+    /// <typeparam name="TRequest">The request type.</typeparam>
+    /// <returns>One property rule per attributed property, or an empty list if none exist.</returns>
     /// <exception cref="TargetInvocationException">
-    /// Reflective creation of a typed property rule failed while an attribute rule was being built.
+    /// Reflective invocation of the typed property rule factory failed.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static IReadOnlyList<IRequestValidationRule<TRequest>> CreateRules<TRequest>() where TRequest : class =>
@@ -49,20 +39,15 @@ internal static class AttributeRuleFactory
     ];
 
     /// <summary>
-    /// Bridges from reflection to generics: the property's type is only known at runtime, so the typed builder is invoked through a
-    /// constructed generic method rather than called directly.
+    /// Creates a property rule by invoking the typed factory through reflection.
     /// </summary>
-    ///
-    /// <typeparam name="TRequest">The request type the built rule reads the property from.</typeparam>
+    /// <typeparam name="TRequest">The request type.</typeparam>
     /// <param name="property">The attributed property.</param>
-    /// <param name="attributes">The attributes declared on the property, including any inherited from a base declaration.</param>
-    ///
-    /// <returns>The property's rule, already holding one rule per declared attribute.</returns>
-    ///
+    /// <param name="attributes">The property's validation attributes.</param>
+    /// <returns>The property rule populated with attribute-based validation rules.</returns>
     /// <exception cref="TargetInvocationException">
-    /// Reflective creation of the typed property rule failed while an attribute rule was being built.
+    /// Reflective invocation of the typed property rule factory failed.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static IRequestValidationRule<TRequest> CreatePropertyRule<TRequest>(
@@ -74,16 +59,13 @@ internal static class AttributeRuleFactory
         .Invoke(null, [property, attributes])!;
 
     /// <summary>
-    /// Builds the typed rule once the property's type is known, which is the generic method the reflective step above invokes.
+    /// Creates a typed property rule and adds a validation rule for each attribute.
     /// </summary>
-    ///
-    /// <typeparam name="TRequest">The request type the built rule reads the property from.</typeparam>
-    /// <typeparam name="TProperty">The property's own type, supplied at runtime by the reflective step above.</typeparam>
+    /// <typeparam name="TRequest">The request type.</typeparam>
+    /// <typeparam name="TProperty">The property type.</typeparam>
     /// <param name="property">The attributed property.</param>
-    /// <param name="attributes">The attributes declared on the property, including any inherited from a base declaration.</param>
-    ///
-    /// <returns>The typed property rule populated with attribute rules.</returns>
-    ///
+    /// <param name="attributes">The property's validation attributes.</param>
+    /// <returns>The populated property rule.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static PropertyRule<TRequest, TProperty> CreateTypedPropertyRule<TRequest, TProperty>(

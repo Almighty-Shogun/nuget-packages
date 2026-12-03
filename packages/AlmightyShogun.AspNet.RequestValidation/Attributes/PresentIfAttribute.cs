@@ -3,13 +3,13 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the field to be present when another field equals one of the provided values.
-/// The field may still be empty unless another rule rejects empty values.
+/// Requires the field to be present when another field matches any configured value.
+/// Empty values are allowed unless rejected by another rule.
 /// </summary>
-///
-/// <param name="field">The request field the condition reads.</param>
-/// <param name="values">The values the controlling field is matched against.</param>
-///
+/// 
+/// <param name="field">The controlling field name.</param>
+/// <param name="values">The values compared against the controlling field.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

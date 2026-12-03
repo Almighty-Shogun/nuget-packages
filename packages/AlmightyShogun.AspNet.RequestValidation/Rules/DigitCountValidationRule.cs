@@ -1,24 +1,21 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Counts the digits a value is written with, rather than comparing the number it spells, so a leading zero counts as the digit it is. An
-/// absent or empty value passes without being checked, so the rule never implies the field is required.
+/// Validates the digit count of strings and integral values.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type; text and integral numbers yield digits, and anything else fails.</typeparam>
-/// <param name="mode">Which count comparison to perform, which also decides the message a failure reports.</param>
-/// <param name="value">The digit count compared against, or the lower bound of a range.</param>
-/// <param name="maxValue">
-/// The upper bound of a range, read only by <see cref="DigitMode.Between"/>. A range built without one fails every non-empty value,
-/// since the comparison against a missing bound is never true.
-/// </param>
-///
 /// <remarks>
-/// Only a run of ASCII digits is counted. A sign, a decimal point, or a thousands separator is not skipped over: a value carrying one is
-/// not a digit run at all and fails the rule outright rather than having its digits counted.
+/// Only ASCII digits are accepted. Signs and numeric separators are rejected.
+/// Leading zeros in strings count toward the digit count.
+/// Null and empty values pass validation.
 /// </remarks>
-///
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type.</typeparam>
+/// <param name="mode">The digit count comparison mode.</param>
+/// <param name="value">The required digit count or lower range bound.</param>
+/// <param name="maxValue">
+/// The upper range bound used by <see cref="DigitMode.Between"/>.
+/// A null upper bound causes range validation to fail for non-empty values.
+/// </param>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class DigitCountValidationRule<TRequest, TProperty>(
@@ -57,12 +54,10 @@ internal sealed class DigitCountValidationRule<TRequest, TProperty>(
     }
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Gets the validation message key for the configured mode.
     /// </summary>
-    ///
     /// <returns>The validation message key.</returns>
-    ///
+    /// <exception cref="InvalidOperationException">The configured mode is unsupported.</exception>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => mode switch
@@ -75,12 +70,9 @@ internal sealed class DigitCountValidationRule<TRequest, TProperty>(
     };
 
     /// <summary>
-    /// Maps the configured mode onto the values a message template substitutes, so the bounds a rule was built with appear in the sentence
-    /// the client reads.
+    /// Gets the configured digit count bounds for the validation message.
     /// </summary>
-    ///
     /// <returns>The validation message parameters.</returns>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private object?[] GetMessageParameters() => mode == DigitMode.Between ? [value, maxValue] : [value];

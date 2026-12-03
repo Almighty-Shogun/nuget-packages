@@ -1,30 +1,22 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Checks the arguments a rule was declared with, so a rule that could never do anything useful is refused where it is written rather than
-/// silently passing or failing every request that reaches it.
+/// Provides argument validation helpers for rule configuration.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal static class ValidationRuleArguments
 {
     /// <summary>
-    /// Accepts a set of configured values only when it holds at least one.
+    /// Ensures that a collection contains at least one value.
     /// </summary>
-    ///
-    /// <typeparam name="TValue">The kind of value the rule compares against.</typeparam>
-    /// <param name="values">The values the rule was declared with.</param>
-    /// <param name="parameterName">The parameter to name in the failure, so the caller is told which argument was empty.</param>
-    ///
-    /// <returns>The values, once they are known not to be empty.</returns>
-    ///
+    /// <typeparam name="TValue">The value type.</typeparam>
+    /// <param name="values">The configured values.</param>
+    /// <param name="parameterName">The parameter name used in the exception.</param>
+    /// <returns>The original non-empty collection.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// The set is empty. An empty set makes a rule vacuous rather than lenient, and which way it goes depends on whether the rule asks
-    /// that any value match or that none does: a membership rule would reject everything and a forbidding rule would accept everything.
-    /// Neither is what declaring the rule meant, so it is refused as the rule is built.
+    /// <paramref name="values"/> is empty.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static IReadOnlyList<TValue> RequireAny<TValue>(IReadOnlyList<TValue> values, string parameterName)

@@ -1,20 +1,16 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Builds the rule set for one request property. Split across several partial files by rule family,
-/// so the fluent surface stays one type while each family's methods sit together.
+/// Provides fluent numeric, size, and digit count validation rules.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// Requires the value to be numeric.
+    /// Requires a numeric value.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Numeric()
@@ -25,11 +21,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be an integer.
+    /// Requires an integer value.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Integer()
@@ -40,13 +34,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be at least the provided number.
+    /// Requires the size or numeric value to meet the specified minimum.
     /// </summary>
-    ///
-    /// <param name="min">The minimum size or value.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="min">The inclusive minimum.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Min(decimal min)
@@ -57,13 +48,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be no greater than the provided number.
+    /// Requires the size or numeric value not to exceed the specified maximum.
     /// </summary>
-    ///
-    /// <param name="max">The maximum size or value.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="max">The inclusive maximum.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Max(decimal max)
@@ -74,14 +62,11 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be between the inclusive minimum and maximum.
+    /// Requires the size or numeric value to fall within the specified inclusive range.
     /// </summary>
-    ///
     /// <param name="min">The minimum size or value.</param>
     /// <param name="max">The maximum size or value.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Between(decimal min, decimal max)
@@ -92,13 +77,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to match the provided number exactly.
+    /// Requires the size or numeric value to equal the specified amount.
     /// </summary>
-    ///
-    /// <param name="size">The expected size or value.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="size">The required size or value.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Size(decimal size)
@@ -109,13 +91,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the numeric value to have the configured number of decimal places.
+    /// Requires a numeric value with exactly the specified number of decimal places.
     /// </summary>
-    ///
-    /// <param name="places">The expected decimal place count.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="places">The required decimal place count.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Decimal(int places)
@@ -126,13 +105,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to contain exactly the provided number of digits.
+    /// Requires exactly the specified number of digits.
     /// </summary>
-    ///
-    /// <param name="digits">How many digits the value must be written with, counting leading zeroes.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="digits">The required digit count, including leading zeroes in strings.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Digits(int digits)
@@ -143,14 +119,11 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the digit count to be between the inclusive minimum and maximum.
+    /// Requires the digit count to fall within the specified inclusive range.
     /// </summary>
-    ///
     /// <param name="min">The minimum digit count.</param>
     /// <param name="max">The maximum digit count.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> DigitsBetween(int min, int max)
@@ -161,13 +134,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to contain at least the provided number of digits.
+    /// Requires at least the specified number of digits.
     /// </summary>
-    ///
     /// <param name="min">The minimum digit count.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> MinDigits(int min)
@@ -178,13 +148,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Allows the value to contain at most the provided number of digits.
+    /// Requires at most the specified number of digits.
     /// </summary>
-    ///
     /// <param name="max">The maximum digit count.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> MaxDigits(int max)
@@ -195,13 +162,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the numeric value to be a multiple of the provided number.
+    /// Requires a numeric value to be a multiple of the specified number.
     /// </summary>
-    ///
-    /// <param name="multipleOf">The value the property must be a multiple of.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="multipleOf">The divisor.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> MultipleOf(decimal multipleOf)
@@ -212,13 +176,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be greater than the provided number.
+    /// Requires the size or numeric value to exceed the specified amount.
     /// </summary>
-    ///
-    /// <param name="value">The number the bound value is compared against.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="value">The exclusive lower bound.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> GreaterThan(decimal value)
@@ -229,13 +190,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be greater than or equal to the provided number.
+    /// Requires the size or numeric value to be greater than or equal to the specified amount.
     /// </summary>
-    ///
-    /// <param name="value">The number the bound value is compared against.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="value">The inclusive lower bound.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> GreaterThanOrEqual(decimal value)
@@ -246,13 +204,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be less than the provided number.
+    /// Requires the size or numeric value to be less than the specified amount.
     /// </summary>
-    ///
-    /// <param name="value">The number the bound value is compared against.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="value">The exclusive upper bound.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> LessThan(decimal value)
@@ -263,13 +218,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be less than or equal to the provided number.
+    /// Requires the size or numeric value to be less than or equal to the specified amount.
     /// </summary>
-    ///
-    /// <param name="value">The number the bound value is compared against.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="value">The inclusive upper bound.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> LessThanOrEqual(decimal value)

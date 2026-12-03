@@ -3,13 +3,13 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the digit count to be between the inclusive minimum and maximum.
-/// An absent or empty value passes, so pair it with <see cref="RequiredAttribute"/> when the field is mandatory.
+/// Requires a value's digit count to be within the inclusive range.
+/// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-///
-/// <param name="min">The minimum number of digits required.</param>
-/// <param name="max">The maximum number of digits allowed.</param>
-///
+/// 
+/// <param name="min">The inclusive minimum number of digits.</param>
+/// <param name="max">The inclusive maximum number of digits.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

@@ -1,11 +1,8 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// How this field must relate to another on the same request. The confirmation spelling compares the same way as a plain
-/// match, but resolves its target by convention, reports a different message key, and sends no compared field name with the
-/// failure.
+/// Defines comparison modes between request fields.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum FieldComparisonMode
@@ -13,7 +10,6 @@ internal enum FieldComparisonMode
     /// <summary>
     /// Requires the target value to match another field value.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Same,
@@ -21,15 +17,16 @@ internal enum FieldComparisonMode
     /// <summary>
     /// Requires the target value to differ from another field value.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Different,
 
     /// <summary>
-    /// Requires the target value to match the conventional confirmation field.
+    /// Requires the target value to match its confirmation field.
     /// </summary>
-    ///
+    /// <remarks>
+    /// Uses a confirmation-specific error message without the compared field name.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Confirmed

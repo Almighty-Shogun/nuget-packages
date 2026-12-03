@@ -3,11 +3,11 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the field to be missing when any listed field is present.
+/// Requires the field to be absent when any specified field is present.
 /// </summary>
-///
-/// <param name="fields">The request fields the trigger is evaluated against.</param>
-///
+/// 
+/// <param name="fields">The request fields to check for presence.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

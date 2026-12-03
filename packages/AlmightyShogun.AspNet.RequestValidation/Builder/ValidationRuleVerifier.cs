@@ -4,32 +4,26 @@ using AlmightyShogun.Utils;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Builds the attribute rules of every request type found in a set of assemblies and discards them, so a rule that cannot be constructed
-/// throws where the check runs rather than on the request that first reaches it.
+/// Verifies that attribute-based validation rules can be constructed.
 /// </summary>
-///
 /// <remarks>
-/// Nothing in this package calls <see cref="Verify"/>. Rules are built lazily instead, on the first request of each type, by
-/// <c>ValidationRuleCache.GetRules</c>; <c>AddAspNetValidation</c> never runs this check.
+/// Not invoked automatically by the library. Validation rules are built lazily
+/// by <see cref="ValidationRuleCache"/>.
 /// </remarks>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal static class ValidationRuleVerifier
 {
     /// <summary>
-    /// Finds the request types in the given assemblies and builds each one's rules, discarding the result. Types that are not classes,
-    /// generic type definitions, and types declaring no validation attribute are skipped.
+    /// Constructs and discards attribute-based validation rules for discovered request types.
     /// </summary>
-    ///
-    /// <param name="assemblies">The assemblies to scan for types carrying validation attributes.</param>
-    ///
+    /// <param name="assemblies">The assemblies to scan.</param>
+    /// <remarks>
+    /// Skips non-class types, generic type definitions, and types without validation attributes.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">
-    /// A request type's rules could not be built. The message names the type, and the failure that caused it sits two levels down: the
-    /// inner exception is the <see cref="TargetInvocationException"/> raised by the factory's own reflective step, and its inner exception
-    /// is the failure itself.
+    /// A request type's validation rules could not be constructed during reflective invocation.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static void Verify(Assembly[] assemblies)
