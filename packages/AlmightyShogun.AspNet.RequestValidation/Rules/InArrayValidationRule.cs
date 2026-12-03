@@ -1,14 +1,14 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the value to appear in another array-like field on the same request.
-/// An absent or empty value passes without being checked, so the rule never implies the field is required.
+/// Validates that a value exists in another collection field on the same request.
+/// Null and empty values pass validation.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on and reads the compared field from.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, matched against the compared field's elements as an object.</typeparam>
-/// <param name="compareField">The field holding the values this one must appear in, already resolved by the caller.</param>
-///
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type, compared against collection elements as an object.</typeparam>
+/// <param name="compareField">The resolved collection field to validate against.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class InArrayValidationRule<TRequest, TProperty>(

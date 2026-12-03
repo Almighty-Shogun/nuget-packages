@@ -3,12 +3,10 @@ using Microsoft.AspNetCore.Http;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Validates a minimal API endpoint's bound arguments before the handler runs, which is the endpoint-filter counterpart of the MVC filter.
+/// Validates minimal API endpoint arguments before invoking the handler.
 /// </summary>
-///
-/// <param name="requestValidator">The validator each bound argument is offered to.</param>
-/// <param name="responseWriter">The writer that shapes the gathered failures into the body returned in the handler's place.</param>
-///
+/// <param name="requestValidator">The request validator.</param>
+/// <param name="responseWriter">The validation error response writer.</param>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class EndpointValidationFilter(
@@ -17,30 +15,14 @@ internal sealed class EndpointValidationFilter(
 ) : IEndpointFilter
 {
     /// <summary>
-    /// Validates each bound argument, short-circuiting with the standard error body rather than invoking the handler when one fails.
+    /// Validates endpoint arguments and short-circuits on the first invalid argument.
     /// </summary>
-    ///
-    /// <param name="context">The invocation, whose bound arguments are the things validated.</param>
-    /// <param name="next">The rest of the pipeline, invoked only when every argument passed.</param>
-    ///
-    /// <returns>The handler's own result, or the standard validation body when an argument failed.</returns>
-    ///
-    /// <exception cref="DirectoryNotFoundException">
-    /// A message directory was removed between being found and being enumerated while the failure messages were resolved. Nothing here
-    /// catches it, so it escapes in place of the error body this would have returned.
-    /// </exception>
-    /// <exception cref="UnauthorizedAccessException">
-    /// A message directory became unreadable between being found and being enumerated while the failure messages were resolved, escaping
-    /// the same way.
-    /// </exception>
-    ///
+    /// <param name="context">The endpoint invocation context.</param>
+    /// <param name="next">The next delegate in the endpoint pipeline.</param>
+    /// <returns>The downstream result or a standardized validation error response.</returns>
     /// <remarks>
-    /// Every argument is offered, the framework values a handler also receives included. Deciding which of them could carry rules is left
-    /// to the rule cache, which answers from what a type actually declares and remembers the answer, rather than to a list of types to
-    /// skip here. Such a list can only ever name a few of them: a logger, a principal, and every injected service would all have to
-    /// appear on it.
+    /// All arguments are eligible for validation, with rule applicability determined by the request validator.
     /// </remarks>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)

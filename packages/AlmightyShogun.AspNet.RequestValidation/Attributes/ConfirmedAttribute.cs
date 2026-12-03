@@ -3,12 +3,13 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the field to match a confirmation field. Without an explicit target,
-/// the validator looks for the property name with <c>Confirmation</c> appended, then for <c>Confirm</c> prefixed to it.
+/// Requires a value to match a confirmation field.
+/// If no field is specified, resolves the property name with a <c>Confirmation</c> suffix
+/// or a <c>Confirm</c> prefix, in that order.
 /// </summary>
-///
-/// <param name="field">The confirmation field name to compare against.</param>
-///
+/// 
+/// <param name="field">The optional confirmation field name.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

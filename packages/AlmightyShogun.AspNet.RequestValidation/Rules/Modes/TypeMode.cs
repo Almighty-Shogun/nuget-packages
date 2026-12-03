@@ -1,51 +1,50 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Which shape the bound value must have. An absent or empty value satisfies <c>Array</c>, <c>List</c> and <c>File</c>, which
-/// short-circuit on it; <c>String</c> and <c>Boolean</c> apply their own narrower notion instead. None implies the field is
-/// required.
+/// Defines type validation modes for bound property values.
 /// </summary>
-///
+/// <remarks>
+/// Empty-value handling depends on the selected mode.
+/// None of these modes requires a value to be present.
+/// </remarks>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum TypeMode
 {
     /// <summary>
-    /// Text, or nothing. A number bound to an object property is not text and fails.
+    /// Accepts strings and null values.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     String,
 
     /// <summary>
-    /// A boolean, or text that parses as one, so a form posting <c>true</c> as a string still passes.
+    /// Accepts boolean values and strings parseable as booleans.
     /// </summary>
-    ///
+    /// <remarks>
+    /// Also accepts null values, empty strings, and empty collections.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Boolean,
 
     /// <summary>
-    /// A sequence that is not a string, since a string is enumerable but is never meant as a collection here.
+    /// Requires non-empty values to be enumerable and not strings.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Array,
 
     /// <summary>
-    /// Requires an array, a non-generic list, or a value implementing a generic list interface.
+    /// Requires non-empty values to be arrays or list-like collections.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     List,
 
     /// <summary>
-    /// Requires an uploaded file-compatible value.
+    /// Requires non-empty values to be uploaded files or collections of uploaded files.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     File

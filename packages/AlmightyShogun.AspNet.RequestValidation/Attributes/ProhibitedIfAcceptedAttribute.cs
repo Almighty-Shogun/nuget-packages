@@ -5,9 +5,9 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Prohibits the field when another field contains an accepted value.
 /// </summary>
-///
-/// <param name="field">The request field the condition reads.</param>
-///
+/// 
+/// <param name="field">The controlling field name.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

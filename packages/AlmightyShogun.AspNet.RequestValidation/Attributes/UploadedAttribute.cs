@@ -3,11 +3,11 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires every uploaded file in a collection to be non-empty. A single file property is not covered: a zero-length one
-/// counts as an absent value and passes. An absent or empty value passes, so pair it with <see cref="RequiredAttribute"/>
-/// when the field is mandatory.
+/// Requires every uploaded file in a collection to be non-empty.
+/// Null and empty values, including zero-length single-file uploads, pass validation.
+/// Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

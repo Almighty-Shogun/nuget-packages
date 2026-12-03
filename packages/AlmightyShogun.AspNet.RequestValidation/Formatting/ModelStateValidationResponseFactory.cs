@@ -6,35 +6,22 @@ using Microsoft.Extensions.DependencyInjection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Builds the standard error body for a binding failure, so a model-state problem and a rule failure return the same shape.
+/// Creates standardized error responses from MVC model-state errors.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal static class ModelStateValidationResponseFactory
 {
     /// <summary>
-    /// Converts model-state entries into field errors and wraps them in the standard body.
+    /// Converts model-state errors into a standardized HTTP error result.
     /// </summary>
-    ///
-    /// <param name="context">The action context, read for the model state entries a binding failure left behind.</param>
-    ///
+    /// <param name="context">The action context containing the model state.</param>
     /// <returns>
-    /// The result. A failure against the body as a whole reports as an unreadable body with no field detail, since there is no field it
-    /// belongs to; anything else reports per field.
+    /// An invalid-body error for body-level failures; otherwise, a response containing field-level errors.
     /// </returns>
-    ///
     /// <exception cref="InvalidOperationException">
-    /// No <see cref="IMessageResolver"/> is registered. It comes from <c>AddMessageLocalization</c>, which <c>AddAspNetValidation</c> does
-    /// not call, so an application that registers validation alone fails here on its first binding failure.
+    /// No <see cref="IMessageResolver"/> is registered.
     /// </exception>
-    /// <exception cref="DirectoryNotFoundException">
-    /// A message directory was removed between being found and being enumerated while a message was resolved.
-    /// </exception>
-    /// <exception cref="UnauthorizedAccessException">
-    /// A message directory became unreadable between being found and being enumerated while a message was resolved.
-    /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static IActionResult Create(ActionContext context)

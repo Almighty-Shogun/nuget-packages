@@ -4,15 +4,15 @@ using System.Text.RegularExpressions;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the value to not match the regular expression pattern.
-/// An absent or empty value passes, so pair it with <see cref="RequiredAttribute"/> when the field is mandatory.
+/// Requires a value not to match the specified regular expression.
+/// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-///
+/// 
 /// <param name="pattern">The regular expression pattern the value must not match.</param>
-/// <param name="options">The options to build with, passed through untouched so the caller decides whether to compile.</param>
-/// <param name="description">An optional description of the expected shape, passed to the message template as <c>{0}</c>.</param>
-/// <param name="matchTimeoutSeconds">The maximum seconds a single match may take before it is abandoned and the rule fails.</param>
-///
+/// <param name="options">The regular expression options, applied unchanged.</param>
+/// <param name="description">An optional pattern description passed to the message template as <c>{0}</c>.</param>
+/// <param name="matchTimeoutSeconds">The maximum match duration in seconds before validation fails.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

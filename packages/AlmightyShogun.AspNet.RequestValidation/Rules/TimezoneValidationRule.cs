@@ -1,14 +1,13 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires text to name a time zone the host system resolves, so what passes is decided by the machine the application runs on rather
-/// than by a list this package holds. An absent or empty value passes without being checked, so the rule never implies the field is
-/// required.
+/// Validates that a time zone identifier is recognized by the host system.
+/// Null and empty values pass validation.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type; a non-empty value that cannot be read as text fails.</typeparam>
-///
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type. Non-empty values must be readable as text.</typeparam>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class TimezoneValidationRule<TRequest, TProperty> : IPropertyValidationRule<TRequest, TProperty> where TRequest : class

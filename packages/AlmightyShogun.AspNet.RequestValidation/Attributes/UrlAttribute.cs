@@ -3,10 +3,10 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the value to be an HTTP or HTTPS URL.
-/// An absent or empty value passes, so pair it with <see cref="RequiredAttribute"/> when the field is mandatory.
+/// Requires a valid HTTP or HTTPS URL.
+/// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

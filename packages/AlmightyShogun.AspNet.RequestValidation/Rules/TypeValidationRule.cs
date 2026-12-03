@@ -1,15 +1,16 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Checks that a bound value is the shape the rule names. An absent or empty value satisfies <see cref="TypeMode.Array"/>,
-/// <see cref="TypeMode.List"/> and <see cref="TypeMode.File"/>, which short-circuit on it, while <see cref="TypeMode.String"/> and
-/// <see cref="TypeMode.Boolean"/> apply their own narrower notion instead, so an empty collection fails the string check.
+/// Validates the runtime type or shape of a value.
+/// Null and empty values pass <see cref="TypeMode.Array"/>, <see cref="TypeMode.List"/>, and
+/// <see cref="TypeMode.File"/> validation. <see cref="TypeMode.String"/> and
+/// <see cref="TypeMode.Boolean"/> apply their own emptiness semantics.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, which does not decide the check: the value's runtime shape does.</typeparam>
-/// <param name="mode">Which shape the value must have, which also decides the message a failure reports.</param>
-///
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type, validated according to its runtime value.</typeparam>
+/// <param name="mode">The type validation mode.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class TypeValidationRule<TRequest, TProperty>(
@@ -39,12 +40,11 @@ internal sealed class TypeValidationRule<TRequest, TProperty>(
     }
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Resolves the validation message key for the configured mode.
     /// </summary>
-    ///
+    /// 
     /// <returns>The validation message key.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => mode switch

@@ -3,10 +3,10 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the password to contain mixed-case letters, at least one number, and at least one symbol.
-/// An absent or empty value passes, so pair it with <see cref="RequiredAttribute"/> when the field is mandatory.
+/// Requires a password to contain mixed-case letters, at least one number, and at least one symbol.
+/// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

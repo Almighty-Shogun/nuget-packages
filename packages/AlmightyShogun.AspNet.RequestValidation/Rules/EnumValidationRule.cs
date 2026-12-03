@@ -3,17 +3,16 @@ using System.Globalization;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the value to be one the enum actually defines, which a cast alone would not guarantee. An absent or empty value passes
-/// without being checked, so the rule never implies the field is required.
+/// Validates that a value is defined by the specified enum.
+/// Null and empty values pass validation.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, which does not decide the enum checked against.</typeparam>
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type.</typeparam>
 /// <param name="enumType">
-/// The enum whose defined values the value must be one of. A type that is not an enum is not refused here; it fails every non-empty value
-/// instead.
+/// The enum type to validate against. Non-enum types cause all non-empty values to fail validation.
 /// </param>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class EnumValidationRule<TRequest, TProperty>(
@@ -21,10 +20,9 @@ internal sealed class EnumValidationRule<TRequest, TProperty>(
 ) : IPropertyValidationRule<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// The enum membership is checked against, unwrapped from <see cref="Nullable{T}"/> so a nullable enum property
-    /// is checked against the same set its non-nullable spelling would be.
+    /// The enum type, unwrapped from <see cref="Nullable{T}"/> if applicable.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly Type _enumType = Nullable.GetUnderlyingType(enumType) ?? enumType;
@@ -47,15 +45,14 @@ internal sealed class EnumValidationRule<TRequest, TProperty>(
     }
 
     /// <summary>
-    /// Checks whether a value is defined by the configured enum type.
+    /// Determines whether a value is defined by the configured enum.
+    /// Supports enum values, case-sensitive strings, and integral numbers.
     /// </summary>
-    ///
-    /// <param name="value">
-    /// The bound value, of whatever type the property declared, so every branch tests the runtime type rather than a cast.
-    /// </param>
-    ///
-    /// <returns><c>true</c> when the value is defined; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
+    /// <param name="value">The property value.</param>
+    /// 
+    /// <returns><c>true</c> if the value is defined; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool IsDefinedEnumValue(object? value)
@@ -94,19 +91,18 @@ internal sealed class EnumValidationRule<TRequest, TProperty>(
     }
 
     /// <summary>
-    /// Reports whether a value is a whole number, which is the only shape that stands for an enum's underlying value.
+    /// Determines whether a value is of a supported integral type.
     /// </summary>
-    ///
-    /// <param name="value">The bound value, of whatever type the property declared.</param>
-    ///
-    /// <returns><c>true</c> for any integral type; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
+    /// <param name="value">The property value.</param>
+    /// 
+    /// <returns><c>true</c> if the value is integral; otherwise, <c>false</c>.</returns>
+    /// 
     /// <remarks>
-    /// Checked before conversion, because <see cref="Convert.ChangeType(object, Type, IFormatProvider)"/> accepts far more than an enum
-    /// should: a <see cref="bool"/> becomes <c>1</c> or <c>0</c> and a fractional number rounds, so either would validate as a member it
-    /// never named.
+    /// Prevents <see cref="Convert.ChangeType(object, Type, IFormatProvider)"/> from converting
+    /// <see cref="bool"/> values to <c>1</c> or <c>0</c>, or rounding fractional numbers.
     /// </remarks>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsIntegral(object value) => value is byte or sbyte or short or ushort or int or uint or long or ulong;

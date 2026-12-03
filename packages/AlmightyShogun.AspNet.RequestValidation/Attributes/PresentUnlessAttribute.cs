@@ -3,12 +3,12 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the field to be present unless another field equals one of the provided values.
+/// Requires the field to be present unless another field matches any configured value.
 /// </summary>
-///
-/// <param name="field">The request field the condition reads.</param>
-/// <param name="values">The values the controlling field is matched against.</param>
-///
+/// 
+/// <param name="field">The controlling field name.</param>
+/// <param name="values">The values compared against the controlling field.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

@@ -6,29 +6,22 @@ using System.Globalization;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// A rule's configuration written out as one string, so two rules declared the same way compare equal and deduplication can drop the
-/// second. A rule whose configuration cannot be written out yields no identity and survives as its own rule.
+/// Represents a validation rule configuration for deduplication.
 /// </summary>
-///
-/// <param name="Value">
-/// The written form, built by walking the rule's fields. It is compared, never parsed, so its shape is free to change as long as two
-/// equally configured rules keep producing the same one.
-/// </param>
-///
+/// <param name="Value">The generated identity string.</param>
+/// <remarks>
+/// Rules whose identities cannot be generated are retained during deduplication.
+/// </remarks>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal readonly record struct ValidationRuleIdentity(string Value)
 {
     /// <summary>
-    /// Derives a value that is equal for two rules configured the same way, which is what deduplication compares. Rules whose configuration
-    /// cannot be read back yield no identity and are therefore never treated as duplicates.
+    /// Attempts to generate an identity for a validation rule.
     /// </summary>
-    ///
     /// <param name="rule">The validation rule to inspect.</param>
-    /// <param name="identity">The generated rule identity.</param>
-    ///
-    /// <returns><c>true</c> when the rule can be represented safely; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="identity">The generated identity, valid only on success.</param>
+    /// <returns><c>true</c> if identity generation succeeds; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static bool TryCreate(object rule, out ValidationRuleIdentity identity)
@@ -44,17 +37,15 @@ internal readonly record struct ValidationRuleIdentity(string Value)
     }
 
     /// <summary>
-    /// Appends a value to the identity builder when the value can be represented deterministically.
+    /// Attempts to append a value and its runtime type to the identity.
     /// </summary>
-    ///
-    /// <param name="builder">The identity being assembled, appended to in place so one rule yields one string.</param>
+    /// <param name="builder">The identity builder.</param>
     /// <param name="value">The value to append.</param>
-    /// <param name="visited">
-    /// The objects already written, compared by reference so a cycle in a rule's configuration cannot recurse forever.
-    /// </param>
-    ///
-    /// <returns><c>true</c> when the value was appended; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="visited">The reference objects on the current recursion path.</param>
+    /// <returns><c>true</c> if the value was appended successfully; otherwise, <c>false</c>.</returns>
+    /// <remarks>
+    /// Returns <c>false</c> for unsupported values or circular references.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryAppendValue(StringBuilder builder, object? value, HashSet<object> visited)
@@ -67,7 +58,7 @@ internal readonly record struct ValidationRuleIdentity(string Value)
         }
 
         Type type = value.GetType();
-        
+
         AppendLiteral(builder, type.AssemblyQualifiedName!);
         builder.Append(':');
 
@@ -134,17 +125,12 @@ internal readonly record struct ValidationRuleIdentity(string Value)
     }
 
     /// <summary>
-    /// Writes a sequence into the identity, so two rules configured with the same values in the same order match.
+    /// Attempts to append enumerable values in enumeration order.
     /// </summary>
-    ///
-    /// <param name="builder">The identity being assembled, appended to in place so one rule yields one string.</param>
+    /// <param name="builder">The identity builder.</param>
     /// <param name="values">The enumerable values to append.</param>
-    /// <param name="visited">
-    /// The objects already written, compared by reference so a cycle in a rule's configuration cannot recurse forever.
-    /// </param>
-    ///
-    /// <returns><c>true</c> when all values were appended; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="visited">The reference objects on the current recursion path.</param>
+    /// <returns><c>true</c> if all values were appended successfully; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryAppendEnumerable(StringBuilder builder, IEnumerable values, HashSet<object> visited)
@@ -170,17 +156,15 @@ internal readonly record struct ValidationRuleIdentity(string Value)
     }
 
     /// <summary>
-    /// Writes a nested validation object into the identity by recursing into its own fields.
+    /// Attempts to append an object's type and selected instance fields.
     /// </summary>
-    ///
-    /// <param name="builder">The identity being assembled, appended to in place so one rule yields one string.</param>
-    /// <param name="value">The object value to append.</param>
-    /// <param name="visited">
-    /// The objects already written, compared by reference so a cycle in a rule's configuration cannot recurse forever.
-    /// </param>
-    ///
-    /// <returns><c>true</c> when the object was appended; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="builder">The identity builder.</param>
+    /// <param name="value">The object to append.</param>
+    /// <param name="visited">The reference objects on the current recursion path.</param>
+    /// <returns><c>true</c> if the object was appended successfully; otherwise, <c>false</c>.</returns>
+    /// <remarks>
+    /// Delegate fields are excluded from the identity.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryAppendObject(StringBuilder builder, object value, HashSet<object> visited)
@@ -209,16 +193,13 @@ internal readonly record struct ValidationRuleIdentity(string Value)
     }
 
     /// <summary>
-    /// Selects the fields that describe a rule's configuration, which is what identity is built from rather than the whole object.
+    /// Retrieves instance fields throughout the type hierarchy.
     /// </summary>
-    ///
-    /// <param name="type">The rule type to inspect.</param>
-    ///
-    /// <returns>
-    /// The rule's instance fields, ordered by name so reflection order cannot change an identity, less <c>_normalizedValues</c>, which
-    /// is a cache derived from the configured values rather than configuration of its own.
-    /// </returns>
-    ///
+    /// <param name="type">The type to inspect.</param>
+    /// <returns>Instance fields ordered by declaring type and field name.</returns>
+    /// <remarks>
+    /// Includes non-public inherited fields and excludes fields named <c>_normalizedValues</c>.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static IEnumerable<FieldInfo> GetIdentityFields(Type type)
@@ -243,13 +224,10 @@ internal readonly record struct ValidationRuleIdentity(string Value)
     }
 
     /// <summary>
-    /// Writes a string with its delimiters escaped, so two different configurations cannot produce the same identity by one value
-    /// containing the separator of another.
+    /// Appends a quoted string with backslashes and quotation marks escaped.
     /// </summary>
-    ///
-    /// <param name="builder">The identity being assembled, appended to in place so one rule yields one string.</param>
+    /// <param name="builder">The identity builder.</param>
     /// <param name="value">The literal value to append.</param>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static void AppendLiteral(StringBuilder builder, string value)

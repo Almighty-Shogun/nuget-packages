@@ -3,22 +3,20 @@ using System.Linq.Expressions;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Applies a presence requirement to this field only when a controlling field reads as accepted or declined.
-/// An empty value is not skipped: once the controlling field matches, emptiness is exactly what the requirement tests.
+/// Applies a presence requirement based on the accepted or declined state of another field.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on and reads the controlling field from.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, read as an object and tested only for emptiness.</typeparam>
-/// <typeparam name="TCompare">The controlling field's type, whose value is read as an object for the accepted or declined test.</typeparam>
-/// <param name="targetMode">Whether the matched condition requires this field or prohibits it.</param>
-/// <param name="stateMode">Which reading of the controlling field, accepted or declined, makes the requirement apply.</param>
-/// <param name="compareExpression">Points at the controlling field, resolved once when the rule is built.</param>
-///
+/// <remarks>
+/// Empty values are evaluated when the condition matches.
+/// </remarks>
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type.</typeparam>
+/// <typeparam name="TCompare">The controlling property type.</typeparam>
+/// <param name="targetMode">The target field requirement.</param>
+/// <param name="stateMode">The controlling field state.</param>
+/// <param name="compareExpression">The controlling property expression.</param>
 /// <exception cref="ArgumentOutOfRangeException">
-/// <paramref name="compareExpression"/> is not a property read directly off the request. Thrown as the rule is built rather than when a
-/// request arrives.
+/// <paramref name="compareExpression"/> does not reference a direct request property.
 /// </exception>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class ConditionalStateValidationRule<TRequest, TProperty, TCompare>(
@@ -31,9 +29,8 @@ internal sealed class ConditionalStateValidationRule<TRequest, TProperty, TCompa
     public ValidationRulePriority Priority => ValidationRulePriority.Required;
 
     /// <summary>
-    /// The controlling field this rule watches, resolved once when the rule is built so each request only reads its value.
+    /// The resolved controlling field.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly ValidationField<TRequest> _field = ValidationField<TRequest>.From(compareExpression);
@@ -64,12 +61,10 @@ internal sealed class ConditionalStateValidationRule<TRequest, TProperty, TCompa
     }
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Gets the validation message key for the configured modes.
     /// </summary>
-    ///
     /// <returns>The validation message key.</returns>
-    ///
+    /// <exception cref="InvalidOperationException">The configured mode combination is unsupported.</exception>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => (targetMode, stateMode) switch

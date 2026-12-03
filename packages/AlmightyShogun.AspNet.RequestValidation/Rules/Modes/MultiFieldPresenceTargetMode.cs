@@ -1,41 +1,36 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// What a multi-field rule does to its own field once the trigger holds: demand a value, demand presence, or forbid it.
+/// Defines presence requirements for multi-field validation.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum MultiFieldPresenceTargetMode
 {
     /// <summary>
-    /// Requires the target value when related field rules apply.
+    /// Requires a non-empty target value when the condition applies.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Required,
 
     /// <summary>
-    /// Requires the target field to be present when related field rules apply.
+    /// Requires a non-null target value when the condition applies.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Present,
 
     /// <summary>
-    /// Requires the target field to be missing when related field rules apply.
+    /// Requires a null target value when the condition applies.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Missing,
 
     /// <summary>
-    /// Prohibits the target value when related fields are present.
+    /// Requires related fields to be empty when the target value is non-empty.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Prohibits

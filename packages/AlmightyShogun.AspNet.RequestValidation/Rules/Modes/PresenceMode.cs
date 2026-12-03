@@ -1,50 +1,46 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Which presence condition applies. Required, filled, and present differ in how they treat a field that was posted but left empty, which
-/// is the distinction most easily got wrong.
+/// Defines presence and emptiness validation modes.
 /// </summary>
-///
+/// <remarks>
+/// Evaluates bound property values rather than their presence in the original request payload.
+/// </remarks>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum PresenceMode
 {
     /// <summary>
-    /// The field must be present and hold something. The strictest of the three, and the one that fails a field posted blank.
+    /// Requires a non-empty value.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Required,
 
     /// <summary>
-    /// The field may be omitted, but if it is sent it must hold something. Use it for an optional value that must not be blanked.
+    /// Requires a non-empty value when the value is non-null.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Filled,
 
     /// <summary>
-    /// The field must be sent, but may be sent empty. Use it when the client's silence and its blank are different answers.
+    /// Requires a non-null value, allowing empty values.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Present,
 
     /// <summary>
-    /// The field must not be sent at all. A field sent empty still fails, because it was sent.
+    /// Requires a null value.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Missing,
 
     /// <summary>
-    /// The field must carry nothing, whether by being absent or by being sent empty. The looser counterpart of missing.
+    /// Requires a null or empty value.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Prohibited

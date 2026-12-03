@@ -1,56 +1,49 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Compares a measured size against one or two bounds. What is measured depends on the bound type, so one rule serves numbers, strings,
-/// collections, and uploads. An absent or empty value passes without being checked, so the rule never implies the field is required.
+/// Validates a measured value against configured bounds.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, read as an object rather than constrained here.</typeparam>
-///
+/// <remarks>
+/// Measures numeric values, string lengths, collection counts, or file sizes.
+/// Null and empty values pass validation.
+/// </remarks>
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type.</typeparam>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class ComparableSizeValidationRule<TRequest, TProperty> : IPropertyValidationRule<TRequest, TProperty>
     where TRequest : class
 {
     /// <summary>
-    /// Which comparison this rule performs, and with it which message key a failure reports.
+    /// The size comparison mode.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly ComparableSizeMode _mode;
 
     /// <summary>
-    /// The bound compared against, which is the only bound for every mode but the range one.
+    /// The comparison value or lower range bound.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly decimal _value;
 
     /// <summary>
-    /// The upper bound of a range, set only for <see cref="ComparableSizeMode.Between"/> and null for every other mode.
+    /// The upper range bound used by <see cref="ComparableSizeMode.Between"/>.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly decimal? _maxValue;
 
     /// <summary>
-    /// Builds the size rule, refusing a range with no upper bound rather than accepting one that could never pass.
+    /// Initializes a size comparison validation rule.
     /// </summary>
-    ///
-    /// <param name="mode">Which comparison to perform.</param>
-    /// <param name="value">The bound compared against, or the lower bound of a range.</param>
-    /// <param name="maxValue">The upper bound, required for a range and meaningless for anything else.</param>
-    ///
+    /// <param name="mode">The size comparison mode.</param>
+    /// <param name="value">The comparison value or lower range bound.</param>
+    /// <param name="maxValue">The upper range bound, required for range comparisons.</param>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <see cref="ComparableSizeMode.Between"/> was asked for with no <paramref name="maxValue"/>. Refused here because the range arm
-    /// unwraps the missing bound: a size below the lower bound would fail cleanly, and every size at or above it would raise
-    /// <see cref="InvalidOperationException"/> once a request arrived.
+    /// <paramref name="maxValue"/> is null when <paramref name="mode"/> is <see cref="ComparableSizeMode.Between"/>.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public ComparableSizeValidationRule(ComparableSizeMode mode, decimal value, decimal? maxValue = null)
@@ -99,14 +92,11 @@ internal sealed class ComparableSizeValidationRule<TRequest, TProperty> : IPrope
     }
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Gets the validation message key for the configured mode and value type.
     /// </summary>
-    ///
     /// <param name="messageType">The size message type segment.</param>
-    ///
     /// <returns>The validation message key.</returns>
-    ///
+    /// <exception cref="InvalidOperationException">The configured mode is unsupported.</exception>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey(string messageType) => _mode switch
@@ -123,12 +113,9 @@ internal sealed class ComparableSizeValidationRule<TRequest, TProperty> : IPrope
     };
 
     /// <summary>
-    /// Maps the configured mode onto the values a message template substitutes, so the bounds a rule was built with appear in the sentence
-    /// the client reads.
+    /// Gets the configured comparison bounds for the validation message.
     /// </summary>
-    ///
     /// <returns>The validation message parameters.</returns>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private object?[] GetMessageParameters() => _mode == ComparableSizeMode.Between ? [_value, _maxValue] : [_value];

@@ -3,15 +3,16 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Allows only files whose content type is one of the provided values, each written either as a content type or as an extension resolved
-/// to one. An absent or empty value passes, so pair it with <see cref="RequiredAttribute"/> when the field is mandatory.
+/// Requires a file's content type to match a configured MIME type or one resolved from a file extension.
+/// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-///
+/// 
 /// <param name="mimes">
-/// The allowed values. One containing <c>/</c> is taken as a <c>type/subtype</c> content type and permitted as written; anything else is
-/// looked up as a file extension, with or without a leading dot, and contributes nothing when the lookup does not recognize it.
+/// The allowed MIME types or file extensions.
+/// Values containing <c>/</c> are accepted as <c>type/subtype</c> content types.
+/// Extensions may include a leading dot. Unrecognized extensions are ignored.
 /// </param>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

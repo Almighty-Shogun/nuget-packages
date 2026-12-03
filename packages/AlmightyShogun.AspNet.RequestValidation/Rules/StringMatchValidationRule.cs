@@ -1,45 +1,45 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires text to contain, start with, or end with one of the configured values.
-/// An absent or empty value passes without being checked, so the rule never implies the field is required.
+/// Validates that text contains, starts with, or ends with any configured value.
+/// Null and empty values pass validation.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, read as text, or as a collection for the contain mode alone.</typeparam>
-///
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type. Non-text values are supported only as collections in contain mode.</typeparam>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class StringMatchValidationRule<TRequest, TProperty> : IPropertyValidationRule<TRequest, TProperty>
     where TRequest : class
 {
     /// <summary>
-    /// Which part of the text must match, which also decides the message a failure reports.
+    /// The string comparison mode.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly StringMatchMode _mode;
 
     /// <summary>
-    /// The values the text is matched against, held as declared so the failure message can list them.
+    /// The required values used for comparison and validation messages.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly IReadOnlyList<string> _values;
 
     /// <summary>
-    /// Builds the rule, refusing an empty set of values rather than accepting one the rule could not act on.
+    /// Initializes a new instance of the validation rule.
     /// </summary>
-    ///
-    /// <param name="mode">Which comparison to perform, which also decides the message a failure reports.</param>
-    /// <param name="values">The values compared against, of which there must be at least one.</param>
-    ///
+    /// 
+    /// <param name="mode">The string comparison mode.</param>
+    /// <param name="values">The required values. Must contain at least one element.</param>
+    /// 
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="values"/> is empty, which would leave the rule failing every value it checked regardless of what that value holds.
+    /// <paramref name="values"/> is empty.
     /// </exception>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public StringMatchValidationRule(StringMatchMode mode, IReadOnlyList<string> values)
@@ -79,12 +79,11 @@ internal sealed class StringMatchValidationRule<TRequest, TProperty> : IProperty
     }
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Resolves the validation message key for the configured mode.
     /// </summary>
-    ///
+    /// 
     /// <returns>The validation message key.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => _mode switch
@@ -96,33 +95,31 @@ internal sealed class StringMatchValidationRule<TRequest, TProperty> : IProperty
     };
 
     /// <summary>
-    /// Renders the configured values as the one argument a message template substitutes, so a failure lists what the text was matched
-    /// against. The same for every mode, since all three messages take that one list.
+    /// Resolves the validation message parameters for the configured values.
     /// </summary>
-    ///
-    /// <returns>A single element, the configured values joined for display.</returns>
-    ///
+    /// 
+    /// <returns>A single-element array containing the values joined for display.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private object?[] GetMessageParameters() => [ValidationDisplay.JoinValues(_values)];
 
     /// <summary>
-    /// Reports whether a collection value holds one of the configured values, which is how <c>Contains</c> reads a value that is not text.
+    /// Determines whether a collection contains any configured value for <c>Contains</c> validation.
     /// </summary>
-    ///
-    /// <param name="value">The property value, already known not to be a string.</param>
-    ///
+    /// 
+    /// <param name="value">The non-text property value.</param>
+    /// 
     /// <returns>
-    /// <c>true</c> when the value is a collection and one of its elements renders as a configured value in full; otherwise <c>false</c>.
+    /// <c>true</c> if the value is a readable collection containing a matching element; otherwise, <c>false</c>.
     /// </returns>
-    ///
+    /// 
     /// <remarks>
-    /// Membership rather than substring matching, since a collection holds values rather than text to search within. The comparison is
-    /// between an element's <see cref="object.ToString"/> and the configured text, not between the values themselves, so the number
-    /// <c>123</c> matches <c>"123"</c>. An element whose rendering depends on the ambient culture, such as a decimal or a date, is
-    /// therefore compared as that culture writes it.
+    /// Uses exact ordinal matching of element string representations from <see cref="object.ToString"/>,
+    /// rather than substring matching. For example, <c>123</c> matches <c>"123"</c>.
+    /// Culture-dependent representations follow the ambient culture.
     /// </remarks>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool CollectionHoldsOneOf(TProperty? value)

@@ -3,10 +3,10 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the field to contain a value when the client sends it.
-/// Missing values are allowed, but present empty values fail validation.
+/// Requires a non-empty value when the field is present.
+/// Missing values pass validation.
 /// </summary>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

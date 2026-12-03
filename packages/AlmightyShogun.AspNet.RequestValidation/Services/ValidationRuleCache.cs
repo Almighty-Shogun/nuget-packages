@@ -3,45 +3,35 @@ using System.Collections.Concurrent;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Holds the rules for each request type for the life of the process, so reflection, rule construction, and merging happen once rather
-/// than per request.
+/// Caches merged attribute-based and fluent validation rules by request type.
 /// </summary>
-///
-/// <param name="validatorRegistry">
-/// The validators found at startup, asked for a request type's fluent rules when the cache first builds that type's set.
-/// </param>
-///
+/// <param name="validatorRegistry">The registry used to resolve fluent validation rules.</param>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class ValidationRuleCache(ValidatorRegistry validatorRegistry)
 {
     /// <summary>
-    /// The merged attribute and fluent rules per request type, boxed because the value is generic in the type it is keyed by.
+    /// The cached validation rule sets by request type.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly ConcurrentDictionary<Type, object> _requestRules = new();
 
     /// <summary>
-    /// Whether a type declares any attribute rules, cached so a request carrying none skips the reflection every time, not just once.
+    /// The cached results of attribute rule detection by request type.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly ConcurrentDictionary<Type, bool> _hasAttributeRules = new();
 
     /// <summary>
-    /// Reports whether a type has any rules at all, from either source, so a request with none skips rule building entirely.
+    /// Checks whether a request type has attribute-based rules or a registered validator.
     /// </summary>
-    ///
-    /// <param name="requestType">The request type.</param>
-    ///
+    /// <param name="requestType">The request type to inspect.</param>
     /// <returns>
-    /// <c>true</c> when the request type is a class that either carries a validation attribute or has a validator; otherwise,
-    /// <c>false</c>. A struct reports <c>false</c> whatever its properties declare, since only reference types are validated.
+    /// <c>true</c> if the type is a class with validation attributes or a registered validator;
+    /// otherwise, <c>false</c>.
     /// </returns>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public bool HasRules(Type requestType)
@@ -49,16 +39,13 @@ internal sealed class ValidationRuleCache(ValidatorRegistry validatorRegistry)
            && (validatorRegistry.HasValidator(requestType) || _hasAttributeRules.GetOrAdd(requestType, AttributeRuleFactory.HasRules));
 
     /// <summary>
-    /// Gets the rules for a request type, building them on first use and keeping them thereafter.
+    /// Retrieves or builds the merged validation rules for a request type.
     /// </summary>
-    ///
-    /// <typeparam name="TRequest">The request type whose rules are built and then cached against it.</typeparam>
-    ///
-    /// <returns>
-    /// The merged rules: what the type's attributes declare followed by what its validator declares, combined per field and with
-    /// duplicate identities removed, so a constraint declared both ways is checked once.
-    /// </returns>
-    ///
+    /// <typeparam name="TRequest">The request type.</typeparam>
+    /// <returns>The cached, merged and deduplicated validation rules.</returns>
+    /// <remarks>
+    /// Attribute-based rules are supplied before fluent rules during merging.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public IReadOnlyList<IRequestValidationRule<TRequest>> GetRules<TRequest>() where TRequest : class

@@ -4,67 +4,54 @@ using Microsoft.AspNetCore.Http;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Recognizes an image by the bytes it opens with rather than by what the client claimed it is.
-/// A name and a content type are both written by the caller and neither is evidence, so the rule that asks for an image asks here.
+/// Identifies image formats by their file signatures.
 /// </summary>
-///
 /// <remarks>
-/// A wider set of formats is recognized than <see cref="ImageDimensionsReader"/> reads, because recognizing a format and locating its
-/// dimensions are different jobs. An upload may be accepted as an image here and still report no dimensions there, which is why the
-/// dimension rules fail a file they cannot measure while this one does not.
+/// Recognizes more formats than <see cref="ImageDimensionsReader"/>.
+/// Signature recognition does not verify the entire image contents.
 /// </remarks>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal static class ImageSignature
 {
     /// <summary>
-    /// The bytes needed to recognize every format here. The longest check reads the ISO container's brand, which sits twelve bytes in;
-    /// the rest is headroom so a new signature needs no new read.
+    /// The maximum number of bytes read for signature recognition.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private const int _signatureBytes = 32;
 
     /// <summary>
-    /// The fixed byte signatures, held as fields because a collection expression in an argument position is inferred as a span of
-    /// <see cref="int"/> rather than of <see cref="byte"/>.
+    /// The PNG file signature.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static readonly byte[] _pngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     /// <summary>
-    /// The little-endian TIFF signature, whose byte-order mark and magic number are both read in that order.
+    /// The little-endian TIFF file signature.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static readonly byte[] _tiffLittleEndianSignature = [0x49, 0x49, 0x2A, 0x00];
 
     /// <summary>
-    /// The big-endian TIFF signature, which is the same header written the other way round.
+    /// The big-endian TIFF file signature.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static readonly byte[] _tiffBigEndianSignature = [0x4D, 0x4D, 0x00, 0x2A];
 
     /// <summary>
-    /// The Windows icon signature: a reserved word of zero followed by the type word that distinguishes an icon from a cursor.
+    /// The Windows icon file signature.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static readonly byte[] _iconSignature = [0x00, 0x00, 0x01, 0x00];
 
     /// <summary>
-    /// The ISO base-media brands that mean the container holds a picture rather than a film, which is what separates an AVIF or HEIC
-    /// still from an MP4 sharing the same container.
+    /// The recognized ISO base-media image container brands.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static readonly byte[][] _stillImageBrands =
@@ -76,14 +63,11 @@ internal static class ImageSignature
     ];
 
     /// <summary>
-    /// Reads the front of an upload and reports whether it is a picture.
+    /// Checks whether an uploaded file has a recognized image signature.
     /// </summary>
-    ///
-    /// <param name="file">The upload to inspect. A zero-length file is refused before any stream is opened.</param>
-    /// <param name="cancellationToken">The token cancelling the read.</param>
-    ///
-    /// <returns><c>true</c> when the leading bytes are a recognized image signature; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="file">The uploaded file to inspect.</param>
+    /// <param name="cancellationToken">The cancellation token for the read operation.</param>
+    /// <returns><c>true</c> if a recognized signature is found; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static async Task<bool> IsImageAsync(IFormFile file, CancellationToken cancellationToken)
@@ -110,13 +94,10 @@ internal static class ImageSignature
     }
 
     /// <summary>
-    /// Matches the leading bytes against every recognized signature.
+    /// Checks the header against all supported image signatures.
     /// </summary>
-    ///
-    /// <param name="header">The bytes read from the front of the file, which may be shorter than asked for.</param>
-    ///
-    /// <returns><c>true</c> when any signature matched; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="header">The file header bytes.</param>
+    /// <returns><c>true</c> if any signature matches; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsImage(ReadOnlySpan<byte> header)
@@ -130,77 +111,59 @@ internal static class ImageSignature
            || IsStillImageContainer(header);
 
     /// <summary>
-    /// Checks for the eight-byte PNG signature.
+    /// Checks for a PNG signature.
     /// </summary>
-    ///
-    /// <param name="header">The bytes read from the front of the file.</param>
-    ///
-    /// <returns><c>true</c> when the header is PNG; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="header">The file header bytes.</param>
+    /// <returns><c>true</c> if the signature matches; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsPng(ReadOnlySpan<byte> header)
         => header.Length >= 8 && header[..8].SequenceEqual(_pngSignature);
 
     /// <summary>
-    /// Checks for either GIF version marker.
+    /// Checks for a GIF87a or GIF89a signature.
     /// </summary>
-    ///
-    /// <param name="header">The bytes read from the front of the file.</param>
-    ///
-    /// <returns><c>true</c> when the header is GIF; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="header">The file header bytes.</param>
+    /// <returns><c>true</c> if either signature matches; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsGif(ReadOnlySpan<byte> header)
         => header.Length >= 6 && (header[..6].SequenceEqual("GIF87a"u8) || header[..6].SequenceEqual("GIF89a"u8));
 
     /// <summary>
-    /// Checks for the JPEG start-of-image marker and the marker byte that must follow it.
+    /// Checks for a JPEG start-of-image marker followed by another marker prefix.
     /// </summary>
-    ///
-    /// <param name="header">The bytes read from the front of the file.</param>
-    ///
-    /// <returns><c>true</c> when the header is JPEG; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="header">The file header bytes.</param>
+    /// <returns><c>true</c> if the signature matches; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsJpeg(ReadOnlySpan<byte> header)
         => header.Length >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
 
     /// <summary>
-    /// Checks for the RIFF container and its WebP form marker, which sit either side of the four-byte file length.
+    /// Checks for RIFF and WebP signatures.
     /// </summary>
-    ///
-    /// <param name="header">The bytes read from the front of the file.</param>
-    ///
-    /// <returns><c>true</c> when the header is WebP; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="header">The file header bytes.</param>
+    /// <returns><c>true</c> if both signatures match; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsWebP(ReadOnlySpan<byte> header)
         => header.Length >= 12 && header[..4].SequenceEqual("RIFF"u8) && header.Slice(8, 4).SequenceEqual("WEBP"u8);
 
     /// <summary>
-    /// Checks for the two-byte BMP marker, which is the whole of that format's signature.
+    /// Checks for a BMP signature.
     /// </summary>
-    ///
-    /// <param name="header">The bytes read from the front of the file.</param>
-    ///
-    /// <returns><c>true</c> when the header is BMP; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="header">The file header bytes.</param>
+    /// <returns><c>true</c> if the signature matches; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsBmp(ReadOnlySpan<byte> header) => header.Length >= 2 && header[..2].SequenceEqual("BM"u8);
 
     /// <summary>
-    /// Checks for either TIFF byte order, each of which carries the format's magic number in its own endianness.
+    /// Checks for a little-endian or big-endian TIFF signature.
     /// </summary>
-    ///
-    /// <param name="header">The bytes read from the front of the file.</param>
-    ///
-    /// <returns><c>true</c> when the header is TIFF; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="header">The file header bytes.</param>
+    /// <returns><c>true</c> if either signature matches; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsTiff(ReadOnlySpan<byte> header)
@@ -212,29 +175,23 @@ internal static class ImageSignature
     }
 
     /// <summary>
-    /// Checks for the Windows icon header, whose reserved word and type word together identify the format.
+    /// Checks for a Windows icon signature, excluding cursor files.
     /// </summary>
-    ///
-    /// <param name="header">The bytes read from the front of the file.</param>
-    ///
-    /// <returns><c>true</c> when the header is an icon; otherwise, <c>false</c>. A cursor shares the layout and is not accepted.</returns>
-    ///
+    /// <param name="header">The file header bytes.</param>
+    /// <returns><c>true</c> if the signature matches; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsIcon(ReadOnlySpan<byte> header)
         => header.Length >= 4 && header[..4].SequenceEqual(_iconSignature);
 
     /// <summary>
-    /// Checks for an ISO base-media container whose brand is a still-image one, which is how AVIF and HEIC are recognized.
+    /// Checks for a recognized image brand in an ISO base-media container.
     /// </summary>
-    ///
-    /// <param name="header">The bytes read from the front of the file.</param>
-    ///
-    /// <returns>
-    /// <c>true</c> when the container declares a still-image brand; otherwise, <c>false</c>. A film in the same container, such as an
-    /// MP4, declares a different brand and is refused.
-    /// </returns>
-    ///
+    /// <param name="header">The file header bytes.</param>
+    /// <returns><c>true</c> if a recognized image brand is found; otherwise, <c>false</c>.</returns>
+    /// <remarks>
+    /// Checks both the major brand and available compatible brands within the declared file type box.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsStillImageContainer(ReadOnlySpan<byte> header)
@@ -266,5 +223,4 @@ internal static class ImageSignature
 
         return false;
     }
-
 }

@@ -1,14 +1,14 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Restricts text to a character class, or requires it to already be in a given case.
-/// An absent or empty value passes without being checked, so the rule never implies the field is required.
+/// Validates text against the configured character class or case requirement.
+/// Null and empty values pass validation.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type; a non-empty value that cannot be read as text fails.</typeparam>
-/// <param name="mode">Which class or case the text must satisfy, which also decides the message a failure reports.</param>
-///
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type. Non-empty values must be readable as text.</typeparam>
+/// <param name="mode">The character or case validation mode.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class StringCharacterValidationRule<TRequest, TProperty>(
@@ -45,12 +45,11 @@ internal sealed class StringCharacterValidationRule<TRequest, TProperty>(
     }
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Resolves the validation message key for the configured mode.
     /// </summary>
-    ///
+    /// 
     /// <returns>The validation message key.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => mode switch
@@ -65,59 +64,58 @@ internal sealed class StringCharacterValidationRule<TRequest, TProperty>(
     };
 
     /// <summary>
-    /// Checks whether a character is allowed by the alpha-dash rule.
+    /// Determines whether a character is a letter, digit, hyphen, or underscore.
     /// </summary>
-    ///
-    /// <param name="character">One character of the value, tested on its own rather than through a culture-aware string comparison.</param>
-    ///
-    /// <returns><c>true</c> when the character is allowed; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
+    /// <param name="character">The character to evaluate.</param>
+    /// 
+    /// <returns><c>true</c> if the character is allowed; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsAlphaDashCharacter(char character) => char.IsLetterOrDigit(character) || character is '-' or '_';
 
     /// <summary>
-    /// Checks that text is lowercase, which takes both that nothing in it is uppercase and that something in it has a case at all.
+    /// Determines whether text contains at least one cased character and no uppercase characters.
     /// </summary>
-    ///
-    /// <param name="text">The value read as text.</param>
-    ///
+    /// 
+    /// <param name="text">The text to evaluate.</param>
+    /// 
     /// <returns>
-    /// <c>true</c> when every cased character is lowercase and at least one character is cased; otherwise, <c>false</c>. Digits and
-    /// punctuation neither pass nor fail it on their own, so <c>"abc-1"</c> passes while <c>"123"</c> does not.
+    /// <c>true</c> if the lowercase requirement is satisfied; otherwise, <c>false</c>.
+    /// For example, <c>"abc-1"</c> passes, while <c>"123"</c> fails.
     /// </returns>
-    ///
+    /// 
     /// <remarks>
-    /// The presence of a cased character is required deliberately. Testing only that lowercasing changes nothing lets a value with no
-    /// letters in it satisfy both this rule and the uppercase one, which is not what either rule's name promises.
+    /// Requires a cased character to prevent caseless text from satisfying both case rules.
     /// </remarks>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsLowercase(string text) => text.Any(IsCasedCharacter) && !text.Any(char.IsUpper);
 
     /// <summary>
-    /// Checks that text is uppercase, on the same terms as <see cref="IsLowercase"/>.
+    /// Determines whether text is uppercase using the same case requirements as <see cref="IsLowercase"/>.
     /// </summary>
-    ///
-    /// <param name="text">The value read as text.</param>
-    ///
+    /// 
+    /// <param name="text">The text to evaluate.</param>
+    /// 
     /// <returns>
-    /// <c>true</c> when every cased character is uppercase and at least one character is cased; otherwise, <c>false</c>.
+    /// <c>true</c> if at least one cased character and no lowercase characters are present; otherwise, <c>false</c>.
     /// </returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsUppercase(string text) => text.Any(IsCasedCharacter) && !text.Any(char.IsLower);
 
     /// <summary>
-    /// Reports whether a character has a case to be in, which a digit, a symbol, and a letter from a caseless script do not.
+    /// Determines whether a character has distinct uppercase and lowercase forms.
     /// </summary>
-    ///
-    /// <param name="character">One character of the value.</param>
-    ///
-    /// <returns><c>true</c> when the character's upper and lower forms differ; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
+    /// <param name="character">The character to evaluate.</param>
+    /// 
+    /// <returns><c>true</c> if its invariant uppercase and lowercase forms differ; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsCasedCharacter(char character) => char.ToLowerInvariant(character) != char.ToUpperInvariant(character);

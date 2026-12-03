@@ -3,12 +3,12 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires the field when every listed field holds a non-empty value.
-/// A listed field posted blank, as an empty collection, or as a zero-length upload does not trigger it.
+/// Requires the field when all specified fields contain non-empty values.
+/// Empty text, empty collections, and zero-length uploads do not satisfy the condition.
 /// </summary>
-///
-/// <param name="fields">The request fields the trigger is evaluated against.</param>
-///
+/// 
+/// <param name="fields">The request fields to check for non-empty values.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

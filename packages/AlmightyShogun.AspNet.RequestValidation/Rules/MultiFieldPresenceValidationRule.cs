@@ -3,25 +3,25 @@ using System.Linq.Expressions;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Applies a presence requirement to this field based on whether several other fields are present or missing.
-/// An empty value is not skipped: it is what the target mode tests once the trigger has fired.
+/// Validates field presence or absence based on the state of other request fields.
+/// Empty values are evaluated when the trigger condition is met.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on and reads the watched fields from.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, read as an object and tested for presence or emptiness alone.</typeparam>
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type, evaluated for presence or emptiness.</typeparam>
 /// <param name="targetMode">
-/// What this field must be once the trigger fires, which also decides whether a watched field counts as present or as non-empty.
+/// The target presence requirement, which also determines how trigger values are evaluated.
 /// </param>
-/// <param name="triggerMode">Which arrangement of the watched fields makes the requirement apply.</param>
+/// <param name="triggerMode">The condition that activates validation.</param>
 /// <param name="compareExpressions">
-/// Point at the watched fields, resolved once when the rule is built. An empty set passes every value under every trigger.
+/// The expressions selecting the watched fields, resolved during initialization.
+/// An empty set passes validation for all supported mode combinations.
 /// </param>
-///
+/// 
 /// <exception cref="ArgumentOutOfRangeException">
-/// One of <paramref name="compareExpressions"/> is not a property read directly off the request. Thrown as the rule is built rather than
-/// when a request arrives.
+/// An expression in <paramref name="compareExpressions"/> does not directly reference a request property.
 /// </exception>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class MultiFieldPresenceValidationRule<TRequest, TProperty>(
@@ -34,9 +34,9 @@ internal sealed class MultiFieldPresenceValidationRule<TRequest, TProperty>(
     public ValidationRulePriority Priority => ValidationRulePriority.Required;
 
     /// <summary>
-    /// The fields this rule watches, resolved once when the rule is built so each request only reads their values.
+    /// The watched fields, resolved during initialization.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly IReadOnlyList<ValidationField<TRequest>> _fields = ValidationField<TRequest>.FromMany(compareExpressions);
@@ -81,13 +81,13 @@ internal sealed class MultiFieldPresenceValidationRule<TRequest, TProperty>(
     }
 
     /// <summary>
-    /// Reports whether the watched fields are in the state that makes this rule apply at all.
+    /// Determines whether the watched fields satisfy the configured trigger condition.
     /// </summary>
-    ///
-    /// <param name="request">The request being validated, so a rule can read another field as well as its own.</param>
-    ///
-    /// <returns><c>true</c> when validation should run; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
+    /// <param name="request">The request being validated.</param>
+    /// 
+    /// <returns><c>true</c> if validation should run; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool ShouldValidate(TRequest request) => triggerMode switch
@@ -101,15 +101,15 @@ internal sealed class MultiFieldPresenceValidationRule<TRequest, TProperty>(
     };
 
     /// <summary>
-    /// Checks whether a trigger value counts as present for the configured target mode.
+    /// Checks trigger presence using non-emptiness for required mode and presence otherwise.
     /// </summary>
-    ///
+    /// 
     /// <param name="value">
-    /// The controlling field's value, tested for presence rather than compared against anything.
+    /// The watched field's value.
     /// </param>
-    ///
-    /// <returns><c>true</c> when the trigger is present; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
+    /// <returns><c>true</c> if the trigger value qualifies as present; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool IsTriggerPresent(object? value) => targetMode == MultiFieldPresenceTargetMode.Required
@@ -117,25 +117,23 @@ internal sealed class MultiFieldPresenceValidationRule<TRequest, TProperty>(
         : ValidationValue.IsPresent(value);
 
     /// <summary>
-    /// Reports whether the trigger needs every watched field rather than any one of them, which decides whether the explicit guard is
-    /// needed. An empty field list passes under every trigger; the <c>All</c> ones are the only ones that would be vacuously satisfied and
-    /// make the rule apply, so they are the only ones guarded.
+    /// Determines whether the trigger requires a non-empty field list.
+    /// Prevents <c>All</c> conditions from being vacuously satisfied.
     /// </summary>
-    ///
+    /// 
     /// <returns><c>true</c> for the <c>WithAll</c> and <c>WithoutAll</c> triggers; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool TriggerNeedsFields()
         => triggerMode is MultiFieldPresenceTriggerMode.WithAll or MultiFieldPresenceTriggerMode.WithoutAll;
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Resolves the validation message key for the configured target and trigger modes.
     /// </summary>
-    ///
+    /// 
     /// <returns>The validation message key.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => (targetMode, triggerMode) switch

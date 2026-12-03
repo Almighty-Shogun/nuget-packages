@@ -3,12 +3,13 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Validates a controller action's bound arguments before the action runs. Registered globally, so no controller opts in individually.
+/// Validates MVC action arguments before invoking the controller action.
 /// </summary>
-///
-/// <param name="requestValidator">The validator each bound argument is offered to.</param>
-/// <param name="responseWriter">The writer that shapes the gathered failures into the result sent in the action's place.</param>
-///
+/// <param name="requestValidator">The request validator.</param>
+/// <param name="responseWriter">The validation error response writer.</param>
+/// <remarks>
+/// Registered globally through the validation service registration.
+/// </remarks>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class RequestValidationFilter(
@@ -17,23 +18,11 @@ internal sealed class RequestValidationFilter(
 ) : IAsyncActionFilter
 {
     /// <summary>
-    /// Validates each bound argument, replacing the result with the standard error body rather than invoking the action when one fails.
+    /// Validates action arguments and short-circuits on the first invalid argument.
     /// </summary>
-    ///
-    /// <param name="context">The action about to run, whose bound arguments are validated and whose result is replaced on failure.</param>
-    /// <param name="next">The rest of the pipeline, invoked only when every argument passed.</param>
-    ///
-    /// <returns>A task that completes once the action has run, or once a failing argument has replaced the result instead.</returns>
-    ///
-    /// <exception cref="DirectoryNotFoundException">
-    /// A message directory was removed between being found and being enumerated while the failure messages were resolved. Nothing here
-    /// catches it, so it escapes in place of the error result this would have set.
-    /// </exception>
-    /// <exception cref="UnauthorizedAccessException">
-    /// A message directory became unreadable between being found and being enumerated while the failure messages were resolved, escaping
-    /// the same way.
-    /// </exception>
-    ///
+    /// <param name="context">The action execution context.</param>
+    /// <param name="next">The next delegate in the action filter pipeline.</param>
+    /// <returns>A task representing the filter operation.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)

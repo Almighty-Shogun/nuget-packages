@@ -3,58 +3,58 @@ using Microsoft.AspNetCore.Http;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Constrains an upload by its presence, its type, its extension, or the dimensions of the image it holds. An absent or empty value passes
-/// without being checked, and a single zero-length upload counts as empty, so even the uploaded mode lets one through.
+/// Validates file uploads by presence, image format, extension, MIME type, or image dimensions.
+/// Null and empty values, including single zero-length uploads, pass validation.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, read as one upload or as several rather than constrained here.</typeparam>
-///
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type. Supports single and multiple file uploads.</typeparam>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     : IPropertyValidationRule<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// Which file constraint this rule enforces, and with it which message key a failure reports.
+    /// The file constraint mode.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly FileConstraintMode _mode;
 
     /// <summary>
-    /// The configured values as written, kept for the failure message so a client is told what was accepted.
+    /// The original constraint values used in validation messages.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly IReadOnlyList<string> _values;
 
     /// <summary>
-    /// The same values prepared for comparison, so each file is matched without normalising the configured list again per request.
+    /// The normalized constraint values used for comparison.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly IReadOnlySet<string> _normalizedValues;
 
     /// <summary>
-    /// The width and height bounds, set only for the dimension modes and left null for every other constraint.
+    /// The image dimension constraints, used only in dimension modes.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly ImageDimensionConstraints? _dimensionConstraints;
 
     /// <summary>
-    /// Builds the upload rule from whichever constraint the caller supplied, since the families share one class.
+    /// Initializes a new instance of the file constraint validation rule.
     /// </summary>
-    ///
-    /// <param name="mode">Which property of the upload is constrained, which also picks the message the failure reports.</param>
-    /// <param name="values">The values compared against, absent for a rule whose constraint needs none.</param>
-    /// <param name="dimensionConstraints">The width and height to enforce, absent for a file rule that constrains something else.</param>
-    ///
+    /// 
+    /// <param name="mode">The file constraint mode.</param>
+    /// <param name="values">The optional extension or MIME type constraints.</param>
+    /// <param name="dimensionConstraints">The optional image dimension constraints.</param>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public FileConstraintValidationRule(
@@ -106,14 +106,14 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     }
 
     /// <summary>
-    /// Checks whether every upload really is an image, reading each one's leading bytes rather than trusting its name or content type.
+    /// Checks whether all uploaded files have recognized image signatures.
     /// </summary>
-    ///
+    /// 
     /// <param name="files">The uploaded files.</param>
-    /// <param name="cancellationToken">Cancels the work a rule does on its own, such as reading an uploaded file.</param>
-    ///
-    /// <returns><c>true</c> when every file opens with a recognized image signature; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// 
+    /// <returns><c>true</c> if all files have valid image signatures; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static async Task<bool> AreAllImagesAsync(IReadOnlyList<IFormFile> files, CancellationToken cancellationToken)
@@ -126,14 +126,14 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     }
 
     /// <summary>
-    /// Checks whether all uploaded files match the configured image dimension constraints.
+    /// Checks whether all uploaded files satisfy the configured image dimension constraints.
     /// </summary>
-    ///
+    /// 
     /// <param name="files">The uploaded files.</param>
-    /// <param name="cancellationToken">Cancels the work a rule does on its own, such as reading an uploaded file.</param>
-    ///
-    /// <returns><c>true</c> when all files have valid dimensions; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// 
+    /// <returns><c>true</c> if all dimensions are readable and satisfy the constraints; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private async Task<bool> HasValidDimensionsAsync(IReadOnlyList<IFormFile> files, CancellationToken cancellationToken)
@@ -153,14 +153,14 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     }
 
     /// <summary>
-    /// Applies the configured dimension comparison against dimensions already read from the file's bytes. Dimension checks
-    /// and the image check are the two that read bytes; every other mode reads metadata alone.
+    /// Checks image dimensions against the configured exact, minimum, or maximum constraints.
+    /// Only image and dimension modes read file contents; other modes use metadata.
     /// </summary>
-    ///
-    /// <param name="dimensions">The pair read from the header, compared against the constraint this rule holds.</param>
-    ///
-    /// <returns><c>true</c> when the dimensions match; otherwise, <c>false</c>.</returns>
-    ///
+    /// 
+    /// <param name="dimensions">The dimensions read from the image header.</param>
+    /// 
+    /// <returns><c>true</c> if the dimensions satisfy the constraints; otherwise, <c>false</c>.</returns>
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool MatchesDimensions(ImageDimensions dimensions) => _mode switch
@@ -172,12 +172,11 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     };
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Resolves the validation message key for the configured mode.
     /// </summary>
-    ///
+    /// 
     /// <returns>The validation message key.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => _mode switch
@@ -193,16 +192,16 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     };
 
     /// <summary>
-    /// Maps the configured mode onto the values a message template substitutes.
+    /// Resolves the validation message parameters for the configured mode.
     /// </summary>
-    ///
-    /// <param name="field">The field being validated, which is the argument the uploaded message names.</param>
-    ///
+    /// 
+    /// <param name="field">The validated field name.</param>
+    /// 
     /// <returns>
-    /// <paramref name="field"/> for the uploaded mode, the configured extensions or mime types joined for display for the three list
-    /// modes, and nothing for the image and dimension modes, whose messages take no argument.
+    /// <paramref name="field"/> for uploaded mode, joined constraint values for extension
+    /// and MIME type modes, or an empty array otherwise.
     /// </returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private object?[] GetMessageParameters(string field) => _mode switch

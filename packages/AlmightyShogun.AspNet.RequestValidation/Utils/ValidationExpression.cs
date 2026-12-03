@@ -4,42 +4,25 @@ using System.Linq.Expressions;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Reads the property a rule expression points at. A conversion wrapped around the read is unwrapped first, and what remains has to be a
-/// property read directly off the request parameter, so a rule cannot be declared against something the pipeline is unable to name or
-/// safely read.
+/// Resolves request properties and validation field names from expressions.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal static class ValidationExpression
 {
     /// <summary>
-    /// Reads the property an expression points at, unwrapping one unary node first and rejecting anything that does not then reduce to a
-    /// read off the lambda's own parameter.
+    /// Resolves a direct request property access, unwrapping a single conversion if present.
     /// </summary>
-    ///
-    /// <typeparam name="TRequest">The request type the expression reads from.</typeparam>
-    /// <typeparam name="TProperty">
-    /// The property type the expression yields, which is <see cref="object"/> for the untyped spellings the fluent multi-field builders
-    /// use.
-    /// </typeparam>
-    /// <param name="expression">
-    /// Points at the property, supplying both the name failures are reported under and the reader used to fetch its value. Only the
-    /// conversion the compiler inserts when a value-typed property is read as <see cref="object"/> is unwrapped; any other unary operator
-    /// is refused rather than resolved to its operand, so <c>request => !request.IsActive</c> does not quietly become a rule on
-    /// <c>IsActive</c>.
-    /// </param>
-    ///
-    /// <returns>The property the expression reads.</returns>
-    ///
+    /// <typeparam name="TRequest">The request type.</typeparam>
+    /// <typeparam name="TProperty">The expression result type.</typeparam>
+    /// <param name="expression">The expression identifying the property.</param>
+    /// <returns>The resolved property.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// The expression is not a direct property read: a method call, a literal, a field, a unary operator that is not a conversion such as
-    /// <c>request => !request.IsActive</c>, or a nested read such as
-    /// <c>request => request.User.Email</c>. A nested read is refused rather than supported, because the name derived from it would be the
-    /// leaf property's alone and the compiled reader would throw whenever an intermediate value is null. Thrown as the rule is built rather
-    /// than when a request arrives.
+    /// The expression does not access a property directly on the request parameter.
     /// </exception>
-    ///
+    /// <remarks>
+    /// Nested property accesses, fields, method calls and non-conversion unary operators are not supported.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static PropertyInfo GetProperty<TRequest, TProperty>(Expression<Func<TRequest, TProperty>> expression)
@@ -64,20 +47,15 @@ internal static class ValidationExpression
     }
 
     /// <summary>
-    /// Reads the field name an expression's property is reported under, which is the pairing every fluent rule needs.
+    /// Resolves the validation field name of a property expression.
     /// </summary>
-    ///
-    /// <typeparam name="TRequest">The request type the expression reads from.</typeparam>
-    /// <typeparam name="TProperty">The property type the expression yields.</typeparam>
-    /// <param name="expression">Points at the property whose public field name is wanted.</param>
-    ///
-    /// <returns>The field name, honoring an explicit serialization name over the declared one.</returns>
-    ///
+    /// <typeparam name="TRequest">The request type.</typeparam>
+    /// <typeparam name="TProperty">The expression result type.</typeparam>
+    /// <param name="expression">The expression identifying the property.</param>
+    /// <returns>The field name, honoring an explicit serialization name.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// The expression is not a direct property read, on the same terms as
-    /// <see cref="GetProperty{TRequest, TProperty}(Expression{Func{TRequest, TProperty}})"/>.
+    /// The expression does not access a property directly on the request parameter.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static string GetFieldName<TRequest, TProperty>(Expression<Func<TRequest, TProperty>> expression)

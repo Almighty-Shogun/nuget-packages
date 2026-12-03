@@ -1,46 +1,44 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Rejects text that contains, starts with, or ends with any of the configured values, sharing its mode set with the positive rule. An
-/// absent or empty value passes without being checked, so the rule never implies the field is required. Passing is not the default for
-/// everything else, though: a non-empty value that cannot be read as text fails, and only the contain mode has a second chance, reading
-/// the value as a collection instead.
+/// Validates that a value does not contain, start with, or end with any configured value.
+/// Null and empty values pass validation. Non-text values are supported only as collections in contain mode.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, read as text, or as a collection for the contain mode alone.</typeparam>
-///
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type. Supports text and collections in contain mode.</typeparam>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class DoesNotValidationRule<TRequest, TProperty> : IPropertyValidationRule<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// Which part of the text is forbidden from matching, which also decides the message a failure reports.
+    /// The string comparison mode.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly StringMatchMode _mode;
 
     /// <summary>
-    /// The values the text must not match, held as declared so the failure message can list them.
+    /// The forbidden values.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly IReadOnlyList<string> _values;
 
     /// <summary>
-    /// Builds the rule, refusing an empty set of values rather than accepting one the rule could not act on.
+    /// Initializes a new instance of the validation rule.
     /// </summary>
-    ///
-    /// <param name="mode">Which comparison to perform, which also decides the message a failure reports.</param>
-    /// <param name="values">The values compared against, of which there must be at least one.</param>
-    ///
+    /// 
+    /// <param name="mode">The string comparison mode.</param>
+    /// <param name="values">The non-empty collection of forbidden values.</param>
+    /// 
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="values"/> is empty, which would make the rule pass or fail every value regardless of what it holds.
+    /// <paramref name="values"/> is empty.
     /// </exception>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public DoesNotValidationRule(StringMatchMode mode, IReadOnlyList<string> values)
@@ -80,18 +78,17 @@ internal sealed class DoesNotValidationRule<TRequest, TProperty> : IPropertyVali
     }
 
     /// <summary>
-    /// Reports whether a collection value holds none of the configured values, which is how <c>DoesNotContain</c> reads a value that is
-    /// not text.
+    /// Determines whether a collection contains none of the forbidden values.
     /// </summary>
-    ///
-    /// <param name="value">The property value, already known not to be a string.</param>
-    ///
-    /// <returns><c>true</c> when the value is a collection and no element equals a configured value; otherwise <c>false</c>.</returns>
-    ///
+    /// 
+    /// <param name="value">The non-text property value.</param>
+    /// 
+    /// <returns><c>true</c> if the value is a readable collection without forbidden elements; otherwise, <c>false</c>.</returns>
+    /// 
     /// <remarks>
-    /// Membership rather than substring matching, mirroring <c>Contains</c>: an element counts when it equals a configured value in full.
+    /// Like <c>Contains</c>, uses exact ordinal matching of element string representations rather than substring matching.
     /// </remarks>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool CollectionHoldsNoneOf(TProperty? value)
@@ -99,11 +96,11 @@ internal sealed class DoesNotValidationRule<TRequest, TProperty> : IPropertyVali
            && _values.All(forbidden => elements.All(element => !string.Equals(element?.ToString(), forbidden, StringComparison.Ordinal)));
 
     /// <summary>
-    /// Picks the message key for the spelling this rule was built with, so a rejected value names the check it broke.
+    /// Resolves the validation message key for the configured mode.
     /// </summary>
-    ///
+    /// 
     /// <returns>The validation message key.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => _mode switch

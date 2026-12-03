@@ -1,10 +1,8 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Which character class a password must include. Each is a separate requirement so an application composes the policy it wants rather than
-/// accepting one fixed definition of strong.
+/// Defines password composition requirements.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum PasswordRequirement
@@ -12,7 +10,6 @@ internal enum PasswordRequirement
     /// <summary>
     /// Requires at least one letter.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Letters,
@@ -20,7 +17,6 @@ internal enum PasswordRequirement
     /// <summary>
     /// Requires both uppercase and lowercase letters.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Mixed,
@@ -28,7 +24,6 @@ internal enum PasswordRequirement
     /// <summary>
     /// Requires at least one number.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Numbers,
@@ -36,15 +31,13 @@ internal enum PasswordRequirement
     /// <summary>
     /// Requires at least one symbol.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Symbols,
 
     /// <summary>
-    /// Requires all built-in password strength requirements.
+    /// Requires uppercase and lowercase letters, at least one number, and at least one symbol.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Secure

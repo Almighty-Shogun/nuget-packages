@@ -4,14 +4,14 @@ using System.Net.Sockets;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires text to be an IP address, of either family or of one specifically.
-/// An absent or empty value passes without being checked, so the rule never implies the field is required.
+/// Validates an IP address against the configured address family.
+/// Null and empty values pass validation.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type; a non-empty value that cannot be read as text fails.</typeparam>
-/// <param name="mode">Which address family to insist on, which also decides the message a failure reports.</param>
-///
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type. Non-empty values must be readable as text.</typeparam>
+/// <param name="mode">The IP address family to validate against.</param>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class IpValidationRule<TRequest, TProperty>(
@@ -45,12 +45,11 @@ internal sealed class IpValidationRule<TRequest, TProperty>(
     }
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Resolves the validation message key for the configured mode.
     /// </summary>
-    ///
+    /// 
     /// <returns>The validation message key.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => mode switch

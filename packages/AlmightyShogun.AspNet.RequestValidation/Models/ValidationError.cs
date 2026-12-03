@@ -5,40 +5,34 @@ using System.Security.Cryptography;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// One failure as it is held while validating: a message key and its parameters, resolved into text only when the response is built.
+/// Represents a validation error before message localization.
 /// </summary>
-///
-/// <param name="Code">The numeric identifier, reaching the client unchanged.</param>
-/// <param name="Key">The message key the description is resolved from when the response is written.</param>
-/// <param name="Error">The machine-readable name a client matches on instead of the description.</param>
-/// <param name="Parameters">The values the message template substitutes by position, empty when it takes none.</param>
-///
+/// <param name="Code">The numeric error code.</param>
+/// <param name="Key">The validation message key.</param>
+/// <param name="Error">The machine-readable error name.</param>
+/// <param name="Parameters">The positional message template arguments.</param>
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed record ValidationError(long Code, string Key, string Error, object?[] Parameters)
 {
     /// <summary>
-    /// Records a failure by key rather than by text, so the language is chosen when the response is written and not when the rule ran.
+    /// Creates a validation error with identifiers derived from the message key.
     /// </summary>
-    ///
-    /// <param name="key">The message key the failure reports, resolved into a sentence only when the response is written.</param>
-    /// <param name="parameters">The values substituted into the message template by position, empty when the message takes none.</param>
-    ///
+    /// <param name="key">The validation message key.</param>
+    /// <param name="parameters">The positional message template arguments.</param>
     /// <returns>The validation error.</returns>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static ValidationError From(string key, object?[] parameters) => new(ToNumericCode(key), key, ToErrorName(key), parameters);
 
     /// <summary>
-    /// Derives the numeric code a client can branch on. It is computed from the key rather than assigned, so adding a rule cannot renumber
-    /// the existing ones.
+    /// Generates a deterministic numeric error code from the message key.
     /// </summary>
-    ///
-    /// <param name="key">The message key the failure reports, resolved into a sentence only when the response is written.</param>
-    ///
-    /// <returns>The numeric error code.</returns>
-    ///
+    /// <param name="key">The validation message key.</param>
+    /// <returns>The first 32 bits of the SHA-256 hash as an unsigned big-endian integer.</returns>
+    /// <remarks>
+    /// Different message keys may produce the same numeric code.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static long ToNumericCode(string key)
@@ -49,13 +43,14 @@ internal sealed record ValidationError(long Code, string Key, string Error, obje
     }
 
     /// <summary>
-    /// Derives the machine-readable name from the key, which is what a client matches on rather than the human sentence beside it.
+    /// Converts a message key into a machine-readable error name.
     /// </summary>
-    ///
-    /// <param name="key">The message key the failure reports, resolved into a sentence only when the response is written.</param>
-    ///
-    /// <returns>The public error name.</returns>
-    ///
+    /// <param name="key">The validation message key.</param>
+    /// <returns>The normalized error name, or <c>validation_error</c> if no alphanumeric characters remain.</returns>
+    /// <remarks>
+    /// Converts letters to lowercase and replaces sequences of non-alphanumeric
+    /// characters with underscores, excluding leading and trailing separators.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static string ToErrorName(string key)

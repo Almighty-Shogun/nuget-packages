@@ -4,57 +4,43 @@ using Microsoft.AspNetCore.Http;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Reads the pixel dimensions of an uploaded image from its header alone, without decoding the picture. Only PNG, GIF, JPEG and WebP are
-/// understood; anything else reports no dimensions rather than failing, so a dimension rule declines an unrecognized format instead of
-/// rejecting the upload outright.
+/// Reads PNG, GIF, JPEG and WebP image dimensions without decoding image data.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal static class ImageDimensionsReader
 {
     /// <summary>
-    /// The most of a file this reader will pull into memory. A header needs far less, but a JPEG's frame marker can sit behind a large
-    /// metadata segment, so the cap bounds a hostile file rather than the format.
+    /// The maximum number of bytes read from an image header.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private const int _maximumHeaderBytes = 1024 * 1024;
 
     /// <summary>
-    /// How far into a WebP chunk the dimension readers look. The extended and lossy forms read as far as the tenth byte and the lossless
-    /// form as far as the fifth, so a chunk longer than this is never read past here however large it declares itself.
+    /// The maximum number of chunk bytes required to read WebP dimensions.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
-    /// <since>Unreleased</since>
+    /// <since>unreleased</since>
     private const int _webPDimensionBytes = 10;
 
     /// <summary>
-    /// The eight bytes every PNG opens with. The non-ASCII first byte and the newline pair exist so a transfer that mangles line endings or
-    /// strips the high bit corrupts the signature visibly rather than silently.
+    /// The PNG file signature.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static readonly byte[] _pngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     /// <summary>
-    /// The individually listed JPEG markers that carry no length word, so the walk steps over them by two bytes instead of reading a
-    /// segment size that is not there. Not the whole set: the restart markers carry none either and are matched as a range by
-    /// <see cref="IsStandaloneJpegMarker"/> instead.
+    /// Standalone JPEG markers excluding restart markers.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static readonly byte[] _standaloneJpegMarkers = [0xD8, 0xD9, 0x01];
 
     /// <summary>
-    /// The start-of-frame markers whose segment carries the dimensions. The gaps in the run are the markers that share the numbering but
-    /// mean something else, so the set is listed rather than expressed as a range.
+    /// JPEG start-of-frame markers containing image dimensions.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static readonly byte[] _startOfFrameJpegMarkers =
@@ -66,16 +52,11 @@ internal static class ImageDimensionsReader
     ];
 
     /// <summary>
-    /// Reads the dimensions of an uploaded file from its header, taking the first megabyte of it, or the whole file when it is smaller.
+    /// Attempts to read image dimensions from the uploaded file's header.
     /// </summary>
-    ///
-    /// <param name="file">The upload to inspect. A zero-length file is refused before any stream is opened.</param>
-    /// <param name="cancellationToken">The token cancelling the header read.</param>
-    ///
-    /// <returns>
-    /// The dimensions, or <c>null</c> when the file is empty, its format is not one of the four understood, or its header is truncated.
-    /// </returns>
-    ///
+    /// <param name="file">The uploaded image file.</param>
+    /// <param name="cancellationToken">The cancellation token for the read operation.</param>
+    /// <returns>The image dimensions, or <c>null</c> if they cannot be determined.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static async Task<ImageDimensions?> TryReadAsync(IFormFile file, CancellationToken cancellationToken)
@@ -89,18 +70,11 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads the leading bytes of an upload, capped so a hostile file cannot pull its whole length into memory just by claiming to be an
-    /// image.
+    /// Reads the file header up to the configured size limit.
     /// </summary>
-    ///
-    /// <param name="file">The upload to read from.</param>
-    /// <param name="cancellationToken">The token cancelling the read.</param>
-    ///
-    /// <returns>
-    /// The bytes actually read, trimmed to that length when the stream ended early, so a truncated file yields a short buffer rather than
-    /// one padded with zeroes that a parser would misread as data.
-    /// </returns>
-    ///
+    /// <param name="file">The uploaded file.</param>
+    /// <param name="cancellationToken">The cancellation token for the read operation.</param>
+    /// <returns>The bytes successfully read from the file.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static async Task<byte[]> ReadHeaderAsync(IFormFile file, CancellationToken cancellationToken)
@@ -125,14 +99,10 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Tries each supported format in turn, stopping at the first whose signature matches, so a file is parsed once by the one reader that
-    /// recognizes it.
+    /// Attempts to read dimensions using the supported image format readers.
     /// </summary>
-    ///
-    /// <param name="header">The bytes read from the front of the file.</param>
-    ///
-    /// <returns>The dimensions from the first matching format, or <c>null</c> when none matched.</returns>
-    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <returns>The image dimensions, or <c>null</c> if no reader succeeds.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static ImageDimensions? TryRead(ReadOnlySpan<byte> header)
@@ -144,14 +114,11 @@ internal static class ImageDimensionsReader
             : null;
 
     /// <summary>
-    /// Reads PNG dimensions from the IHDR chunk, whose width and height sit at fixed offsets in big-endian order.
+    /// Reads PNG dimensions from the IHDR chunk.
     /// </summary>
-    ///
-    /// <param name="header">The leading bytes read from the file, which may be shorter than asked for when the file was truncated.</param>
-    /// <param name="dimensions">Receives the pair when one could be read; otherwise a value the caller must not read.</param>
-    ///
-    /// <returns><c>true</c> when PNG dimensions were read; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryReadPng(ReadOnlySpan<byte> header, out ImageDimensions dimensions)
@@ -168,14 +135,11 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads GIF dimensions from the logical screen descriptor, which stores them little-endian immediately after the signature.
+    /// Reads GIF dimensions from the logical screen descriptor.
     /// </summary>
-    ///
-    /// <param name="header">The leading bytes read from the file, which may be shorter than asked for when the file was truncated.</param>
-    /// <param name="dimensions">Receives the pair when one could be read; otherwise a value the caller must not read.</param>
-    ///
-    /// <returns><c>true</c> when GIF dimensions were read; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryReadGif(ReadOnlySpan<byte> header, out ImageDimensions dimensions)
@@ -192,15 +156,11 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads JPEG dimensions by walking the marker segments to the start-of-frame, since JPEG carries no fixed-offset size and the frame
-    /// may sit behind any number of metadata segments.
+    /// Reads JPEG dimensions by locating a start-of-frame segment.
     /// </summary>
-    ///
-    /// <param name="header">The leading bytes read from the file, which may be shorter than asked for when the file was truncated.</param>
-    /// <param name="dimensions">Receives the pair when one could be read; otherwise a value the caller must not read.</param>
-    ///
-    /// <returns><c>true</c> when JPEG dimensions were read; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryReadJpeg(ReadOnlySpan<byte> header, out ImageDimensions dimensions)
@@ -256,21 +216,14 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads WebP dimensions by locating the chunk that carries them, which differs between the lossy, lossless, and extended forms.
+    /// Reads WebP dimensions from a supported chunk within the RIFF container.
     /// </summary>
-    ///
-    /// <param name="header">The leading bytes read from the file, which may be shorter than asked for when the file was truncated.</param>
-    /// <param name="dimensions">Receives the pair when one could be read; otherwise a value the caller must not read.</param>
-    ///
-    /// <returns><c>true</c> when WebP dimensions were read; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
     /// <remarks>
-    /// A chunk is handed to its reader as the bytes actually read rather than as the length it declared, so the single chunk a plain lossy
-    /// or lossless file stores its whole image in is still read for its dimensions when the file is longer than
-    /// <see cref="_maximumHeaderBytes"/>. The walk stops at such a chunk instead of stepping over it, since the chunk that would follow was
-    /// never read.
+    /// Supports partial chunk payloads when sufficient dimension data is available.
     /// </remarks>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryReadWebP(ReadOnlySpan<byte> header, out ImageDimensions dimensions)
@@ -285,7 +238,7 @@ internal static class ImageDimensionsReader
 
         if (riffSize < 4)
             return false;
-        
+
         var offset = 12;
 
         while (offset + 8L <= header.Length && offset + 8L <= riffEnd)
@@ -322,14 +275,11 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads the extended WebP form, whose chunk stores each dimension minus one across three bytes.
+    /// Reads extended WebP dimensions from a VP8X chunk.
     /// </summary>
-    ///
-    /// <param name="chunk">The chunk to read, positioned at its header so the dimensions sit at the offsets this form uses.</param>
-    /// <param name="dimensions">Receives the pair when one could be read; otherwise a value the caller must not read.</param>
-    ///
-    /// <returns><c>true</c> when VP8X dimensions were read; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="chunk">The chunk payload bytes.</param>
+    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryReadVp8X(ReadOnlySpan<byte> chunk, out ImageDimensions dimensions)
@@ -346,14 +296,11 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads the lossless WebP form, whose dimensions are packed as fourteen bits each inside a single little-endian word.
+    /// Reads lossless WebP dimensions from a VP8L chunk.
     /// </summary>
-    ///
-    /// <param name="chunk">The chunk to read, positioned at its header so the dimensions sit at the offsets this form uses.</param>
-    /// <param name="dimensions">Receives the pair when one could be read; otherwise a value the caller must not read.</param>
-    ///
-    /// <returns><c>true</c> when VP8L dimensions were read; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="chunk">The chunk payload bytes.</param>
+    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryReadVp8L(ReadOnlySpan<byte> chunk, out ImageDimensions dimensions)
@@ -370,14 +317,11 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads the lossy WebP form, whose dimensions follow the start code as fourteen-bit values with two scaling bits above them.
+    /// Reads lossy WebP dimensions from a VP8 chunk.
     /// </summary>
-    ///
-    /// <param name="chunk">The chunk to read, positioned at its header so the dimensions sit at the offsets this form uses.</param>
-    /// <param name="dimensions">Receives the pair when one could be read; otherwise a value the caller must not read.</param>
-    ///
-    /// <returns><c>true</c> when VP8 dimensions were read; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="chunk">The chunk payload bytes.</param>
+    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryReadVp8(ReadOnlySpan<byte> chunk, out ImageDimensions dimensions)
@@ -394,16 +338,12 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Accepts a parsed pair only when both are positive, so a header that decoded to zero or a negative number is treated as unreadable
-    /// rather than as an image of no size.
+    /// Creates image dimensions and checks that both values are positive.
     /// </summary>
-    ///
-    /// <param name="width">The width read from the header.</param>
-    /// <param name="height">The height read from the header.</param>
-    /// <param name="dimensions">Receives the pair when both are positive; otherwise a value the caller must not read.</param>
-    ///
-    /// <returns><c>true</c> when both were positive; otherwise <c>false</c>.</returns>
-    ///
+    /// <param name="width">The image width in pixels.</param>
+    /// <param name="height">The image height in pixels.</param>
+    /// <param name="dimensions">The resulting image dimensions.</param>
+    /// <returns><c>true</c> if both dimensions are positive; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryCreateDimensions(int width, int height, out ImageDimensions dimensions)
@@ -417,14 +357,10 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Checks for the PNG signature and the IHDR chunk together, because the signature alone does not guarantee the size chunk is the one
-    /// at the offset this reader uses.
+    /// Checks for a PNG signature and sufficient IHDR dimension data.
     /// </summary>
-    ///
-    /// <param name="header">The leading bytes read from the file, which may be shorter than asked for when the file was truncated.</param>
-    ///
-    /// <returns><c>true</c> when the header is PNG; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <returns><c>true</c> if the header matches; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasPngHeader(ReadOnlySpan<byte> header)
@@ -436,13 +372,10 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Checks for either GIF version marker, both of which carry the screen descriptor at the same offset.
+    /// Checks for a GIF87a or GIF89a signature and sufficient dimension data.
     /// </summary>
-    ///
-    /// <param name="header">The leading bytes read from the file, which may be shorter than asked for when the file was truncated.</param>
-    ///
-    /// <returns><c>true</c> when the header is GIF; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <returns><c>true</c> if the header matches; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasGifHeader(ReadOnlySpan<byte> header)
@@ -454,13 +387,10 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Checks for the start-of-image marker every JPEG opens with, before any segment walking begins.
+    /// Checks for a JPEG start-of-image marker and minimum header length.
     /// </summary>
-    ///
-    /// <param name="header">The leading bytes read from the file, which may be shorter than asked for when the file was truncated.</param>
-    ///
-    /// <returns><c>true</c> when the header is JPEG; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <returns><c>true</c> if the header matches; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasJpegHeader(ReadOnlySpan<byte> header)
@@ -475,13 +405,10 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Checks whether a marker is one of the standalone ones, which the walk must step over by two bytes rather than by a segment length.
+    /// Checks whether a JPEG marker has no segment length field.
     /// </summary>
-    ///
     /// <param name="marker">The JPEG marker.</param>
-    ///
-    /// <returns><c>true</c> when the marker is standalone; otherwise, <c>false</c>.</returns>
-    ///
+    /// <returns><c>true</c> if the marker is standalone; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsStandaloneJpegMarker(byte marker)
@@ -493,15 +420,12 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Guards the segment walk against a length word that would step past the bytes read, which a truncated or hostile file can produce.
+    /// Checks whether a JPEG segment length fits within the available header bytes.
     /// </summary>
-    ///
-    /// <param name="header">The leading bytes read from the file, which may be shorter than asked for when the file was truncated.</param>
+    /// <param name="header">The image header bytes.</param>
     /// <param name="offset">The segment offset.</param>
-    /// <param name="segmentLength">The segment length.</param>
-    ///
-    /// <returns><c>true</c> when the segment length is valid; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="segmentLength">The declared segment length.</param>
+    /// <returns><c>true</c> if the segment length is valid; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasValidSegmentLength(ReadOnlySpan<byte> header, int offset, int segmentLength)
@@ -513,18 +437,10 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Checks for the RIFF container and its WebP form marker, which sit either side of the four-byte file length.
+    /// Checks for RIFF and WebP signatures and the minimum header length.
     /// </summary>
-    ///
-    /// <param name="header">The leading bytes read from the file, which may be shorter than asked for when the file was truncated.</param>
-    ///
-    /// <returns><c>true</c> when the header is WebP; otherwise, <c>false</c>.</returns>
-    ///
-    /// <remarks>
-    /// The length floor is the smallest complete WebP: twelve bytes of container, eight of chunk header, and the five a lossless chunk
-    /// packs its dimensions into. Nothing past it is read on the strength of this check alone, since the walk bounds every read of its own.
-    /// </remarks>
-    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <returns><c>true</c> if the header matches; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasWebPHeader(ReadOnlySpan<byte> header)
@@ -536,29 +452,15 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Guards the chunk walk against a size the bytes read cannot serve, asking only for the part of the chunk a dimension reader looks at
-    /// rather than for the whole payload a chunk declares.
+    /// Checks whether the required WebP chunk bytes are available.
     /// </summary>
-    ///
-    /// <param name="header">The leading bytes read from the file, which may be shorter than asked for when the file was truncated.</param>
-    /// <param name="dataOffset">Where the chunk payload starts, past the marker and size that precede it.</param>
-    /// <param name="chunkSize">
-    /// The size the chunk header declared, which is never used as a length to read: what is asked of the buffer is the smaller of it and
-    /// <see cref="_webPDimensionBytes"/>.
-    /// </param>
-    ///
-    /// <returns>
-    /// <c>true</c> when the smaller of <paramref name="chunkSize"/> and <see cref="_webPDimensionBytes"/> fits in the bytes left past
-    /// <paramref name="dataOffset"/>, which lets the walk slice the chunk. A chunk declaring fewer bytes than the dimension window can pass
-    /// on its own declared length alone, so a reader is left to check for the length its own layout needs; otherwise, <c>false</c>.
-    /// </returns>
-    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <param name="dataOffset">The chunk payload offset.</param>
+    /// <param name="chunkSize">The declared chunk size.</param>
+    /// <returns><c>true</c> if sufficient bytes are available; otherwise, <c>false</c>.</returns>
     /// <remarks>
-    /// The remaining length is subtracted rather than the offset added, because the declared size comes from the file and adding it can
-    /// overflow to a negative number that passes an addition-based check. A crafted size of <c>int.MaxValue</c> would then reach the slice
-    /// and throw.
+    /// Uses the remaining buffer length to avoid integer overflow from untrusted chunk sizes.
     /// </remarks>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasValidChunkSize(ReadOnlySpan<byte> header, int dataOffset, int chunkSize)
@@ -570,18 +472,12 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Dispatches a chunk to the reader for its form, since the three WebP encodings store dimensions in three different layouts.
+    /// Reads WebP dimensions using the reader corresponding to the chunk type.
     /// </summary>
-    ///
-    /// <param name="chunkType">The four-character chunk marker, which decides the layout its dimensions are stored in.</param>
-    /// <param name="chunk">
-    /// The chunk to read, positioned at its header so the dimensions sit at the offsets this form uses. It holds the bytes read rather
-    /// than the length the chunk declared, so each form's reader checks for the length its own layout needs.
-    /// </param>
-    /// <param name="dimensions">Receives the pair when one could be read; otherwise a value the caller must not read.</param>
-    ///
-    /// <returns><c>true</c> when a supported chunk type was read; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="chunkType">The four-byte chunk identifier.</param>
+    /// <param name="chunk">The available chunk payload bytes.</param>
+    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryReadWebPChunk(ReadOnlySpan<byte> chunkType, ReadOnlySpan<byte> chunk, out ImageDimensions dimensions)
@@ -598,14 +494,10 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Checks for the signature byte a lossless chunk opens with, and for the length the dimensions packed behind it need. The chunk type
-    /// itself was matched by the caller and is not part of the span this receives.
+    /// Checks the VP8L signature and minimum payload length.
     /// </summary>
-    ///
-    /// <param name="chunk">The chunk to read, positioned at its header so the dimensions sit at the offsets this form uses.</param>
-    ///
-    /// <returns><c>true</c> when the signature byte is present and the chunk is long enough; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="chunk">The chunk payload bytes.</param>
+    /// <returns><c>true</c> if the header matches; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasVp8LHeader(ReadOnlySpan<byte> chunk)
@@ -617,14 +509,10 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Checks for the three-byte start code that precedes a lossy chunk's dimensions, and for the length those dimensions need. The chunk
-    /// type itself was matched by the caller and is not part of the span this receives.
+    /// Checks the VP8 start code and minimum payload length.
     /// </summary>
-    ///
-    /// <param name="chunk">The chunk to read, positioned at its header so the dimensions sit at the offsets this form uses.</param>
-    ///
-    /// <returns><c>true</c> when the start code is present and the chunk is long enough; otherwise, <c>false</c>.</returns>
-    ///
+    /// <param name="chunk">The chunk payload bytes.</param>
+    /// <returns><c>true</c> if the header matches; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasVp8Header(ReadOnlySpan<byte> chunk)
@@ -642,25 +530,19 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads a three-byte little-endian value, a width the framework offers no primitive for and which the extended WebP form uses.
+    /// Reads an unsigned 24-bit little-endian integer.
     /// </summary>
-    ///
-    /// <param name="value">The bytes to read, positioned at the field this format stores its number in.</param>
-    ///
-    /// <returns>The integer value.</returns>
-    ///
+    /// <param name="value">The span containing at least three bytes.</param>
+    /// <returns>The decoded integer.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static int ReadUInt24LittleEndian(ReadOnlySpan<byte> value) => value[0] | (value[1] << 8) | (value[2] << 16);
 
     /// <summary>
-    /// Checks whether a marker begins the frame whose segment holds the dimensions, which is the point the walk is looking for.
+    /// Checks whether a JPEG marker identifies a start-of-frame segment.
     /// </summary>
-    ///
     /// <param name="marker">The JPEG marker.</param>
-    ///
-    /// <returns><c>true</c> when the marker contains dimensions; otherwise, <c>false</c>.</returns>
-    ///
+    /// <returns><c>true</c> if the marker identifies a start-of-frame segment; otherwise, <c>false</c>.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsStartOfFrameMarker(byte marker) => _startOfFrameJpegMarkers.Contains(marker);

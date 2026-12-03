@@ -1,21 +1,20 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// The attribute form of the state-conditional rule, reading its controlling field by name because an attribute cannot hold an expression.
-/// An empty value is not skipped: once the controlling field matches, emptiness is exactly what the requirement tests.
+/// Requires or prohibits a field based on the accepted or declined state of another field identified by name.
+/// Empty values are evaluated when the condition is met.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on and reads the controlling field from.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, read as an object and tested only for emptiness.</typeparam>
-/// <param name="targetMode">Whether the matched condition requires this field or prohibits it.</param>
-/// <param name="stateMode">Which reading of the controlling field, accepted or declined, makes the requirement apply.</param>
-/// <param name="comparePropertyName">Names the controlling field, resolved once when the rule is built.</param>
-///
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type, evaluated for emptiness.</typeparam>
+/// <param name="targetMode">Whether the field is required or prohibited.</param>
+/// <param name="stateMode">The controlling field state that activates validation.</param>
+/// <param name="comparePropertyName">The controlling property's name, resolved during initialization.</param>
+/// 
 /// <exception cref="InvalidOperationException">
-/// <paramref name="comparePropertyName"/> names no public instance property on the request type. Thrown as the rule is built rather than
-/// when a request arrives.
+/// <paramref name="comparePropertyName"/> does not identify a public instance property on the request type.
 /// </exception>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class NamedConditionalStateValidationRule<TRequest, TProperty>(
@@ -28,9 +27,9 @@ internal sealed class NamedConditionalStateValidationRule<TRequest, TProperty>(
     public ValidationRulePriority Priority => ValidationRulePriority.Required;
 
     /// <summary>
-    /// The controlling field this rule watches, resolved once when the rule is built so each request only reads its value.
+    /// The controlling field, resolved during initialization.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly ValidationField<TRequest> _field = ValidationField<TRequest>.FromPropertyName(comparePropertyName);
@@ -61,12 +60,11 @@ internal sealed class NamedConditionalStateValidationRule<TRequest, TProperty>(
     }
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Resolves the validation message key for the configured target and state modes.
     /// </summary>
-    ///
+    /// 
     /// <returns>The validation message key.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => (targetMode, stateMode) switch

@@ -1,21 +1,19 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Builds the rule set for one request property. Split across several partial files by rule family,
-/// so the fluent surface stays one type while each family's methods sit together.
+/// Provides fluent type and enum validation rules.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// Requires the value to be a string. Only text and an absent value pass, so unlike most rules here an empty collection or a
-    /// zero-length upload fails rather than counting as empty.
+    /// Requires a string or null value.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
+    /// <remarks>
+    /// Non-string values are rejected even when empty.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> String()
@@ -26,11 +24,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be an enumerable value that is not a string.
+    /// Requires an enumerable value other than a string.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Array()
@@ -41,11 +37,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be an array or list-like value.
+    /// Requires an array or list-like value.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> List()
@@ -56,12 +50,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be a boolean, or text that parses as one. An absent value, blank text and an empty collection pass, but unlike
-    /// most rules here a zero-length upload fails rather than counting as empty.
+    /// Requires a boolean value or text that parses as a boolean.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
+    /// <remarks>
+    /// Null values, empty strings, and empty collections are allowed.
+    /// Zero-length files are rejected.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Boolean()
@@ -72,12 +67,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be a member <typeparamref name="TProperty"/> defines, so the validated property's own type is what supplies
-    /// the member set.
+    /// Requires a defined enum value of <typeparamref name="TProperty"/>.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Enum()
@@ -88,13 +80,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be a member <typeparamref name="TEnum"/> defines, rather than any value its underlying type can hold.
+    /// Requires a defined enum value of <typeparamref name="TEnum"/>.
     /// </summary>
-    ///
     /// <typeparam name="TEnum">The enum type to validate against.</typeparam>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Enum<TEnum>() where TEnum : struct, Enum
@@ -105,15 +94,10 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the value to be a member the provided enum type defines, rather than any value its underlying type can hold.
+    /// Requires a defined value of the specified enum type.
     /// </summary>
-    ///
-    /// <param name="enumType">
-    /// The enum whose defined values the input must be one of, named at runtime rather than as a type argument.
-    /// </param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="enumType">The enum type to validate against.</param>
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Enum(Type enumType)

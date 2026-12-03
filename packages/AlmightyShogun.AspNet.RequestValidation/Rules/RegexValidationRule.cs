@@ -3,73 +3,66 @@ using System.Text.RegularExpressions;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Matches text against a caller-supplied pattern, in either direction, under a timeout so a pathological pattern cannot hang a request.
-/// Reaching that timeout is caught and reported as a failure rather than thrown. An absent or empty value passes without being checked, so
-/// the rule never implies the field is required.
+/// Validates whether text matches or does not match a regular expression.
+/// Match timeouts cause validation to fail. Null and empty values pass validation.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on, though only the bound value decides the outcome.</typeparam>
-/// <typeparam name="TProperty">The bound property's type; a non-empty value that cannot be read as text fails.</typeparam>
-///
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type. Non-empty values must be readable as text.</typeparam>
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class RegexValidationRule<TRequest, TProperty> : IPropertyValidationRule<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// The expression, built once when the rule is. Holding the instance keeps it out of the process-wide static cache, which holds fifteen
-    /// entries and starts discarding patterns once an application declares more than that.
+    /// The reusable regular expression, initialized once to avoid reliance on the static cache.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly Regex _regex;
 
     /// <summary>
-    /// Whether a match means success or failure. One rule class serves both the matching and the not-matching spellings, so this is what
-    /// inverts the outcome rather than a second class existing.
+    /// Whether a successful match passes or fails validation.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly bool _shouldMatch;
 
     /// <summary>
-    /// The optional human-readable description of the expected shape, surfaced as a message parameter.
+    /// The optional pattern description used as a validation message parameter.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly string? _description;
 
     /// <summary>
-    /// Builds the expression once, when the rule is built for its request type, so a request never pays to parse the pattern.
+    /// Initializes a new instance of the validation rule with a reusable regular expression.
     /// </summary>
-    ///
-    /// <param name="pattern">The pattern to match against. Supplied by the caller, so it is never validated for cost here.</param>
+    /// 
+    /// <param name="pattern">The regular expression pattern.</param>
     /// <param name="options">
-    /// The options to build with, passed through untouched. Notably <c>Compiled</c> is not added: it trades startup time and native memory
-    /// that never reverses for match speed, which only pays off on a pattern that runs often.
+    /// The regular expression options, passed unchanged. <c>Compiled</c> is not added automatically.
     /// </param>
-    /// <param name="shouldMatch">Whether matching means success, which is what separates this rule from its negated spelling.</param>
+    /// <param name="shouldMatch">Whether a successful match passes validation.</param>
     /// <param name="description">
-    /// A human-readable description of the expected shape, substituted into the failure message so a client is told what was wanted rather
-    /// than shown the pattern.
+    /// An optional human-readable pattern description included in the failure message.
     /// </param>
     /// <param name="matchTimeout">
-    /// How long one match may run before it is abandoned and the rule fails. Defaults to a second, which bounds a pattern that backtracks
-    /// catastrophically on hostile input.
+    /// The match timeout, defaulting to one second. Exceeding it causes validation to fail.
     /// </param>
-    ///
+    /// 
     /// <exception cref="ArgumentException">
-    /// <paramref name="pattern"/> does not parse as a regular expression. The <see cref="RegexParseException"/> raised for it derives from
-    /// this type. Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="pattern"/> is invalid, resulting in a <see cref="RegexParseException"/> during initialization.
     /// </exception>
-    ///
+    /// 
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="options"/> is not a combination of <see cref="RegexOptions"/> values, or <paramref name="matchTimeout"/> is outside
-    /// the range <see cref="Regex"/> permits.
+    /// <paramref name="options"/> contains invalid <see cref="RegexOptions"/> values, or
+    /// <paramref name="matchTimeout"/> is outside the range supported by <see cref="Regex"/>.
     /// </exception>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RegexValidationRule(
@@ -116,12 +109,11 @@ internal sealed class RegexValidationRule<TRequest, TProperty> : IPropertyValida
     }
 
     /// <summary>
-    /// Builds the failure result, passing the description as the message's only parameter when one was supplied and no parameters at all
-    /// when it was not.
+    /// Creates a validation failure result with the description as a message parameter, if provided.
     /// </summary>
-    ///
+    /// 
     /// <returns>The validation failure result.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private ValidationRuleResult Failure() => _description is null
@@ -129,12 +121,11 @@ internal sealed class RegexValidationRule<TRequest, TProperty> : IPropertyValida
         : ValidationRuleResult.Failure(GetMessageKey(), _description);
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Resolves the validation message key for the configured matching behavior.
     /// </summary>
-    ///
+    /// 
     /// <returns>The validation message key.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => _shouldMatch ? "validation.regex" : "validation.not.regex";

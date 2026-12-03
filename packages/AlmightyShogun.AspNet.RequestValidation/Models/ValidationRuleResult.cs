@@ -1,59 +1,46 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// What one rule reported: either success, or the message key describing why it failed.
+/// Represents the outcome of a validation rule.
 /// </summary>
-///
-/// <remarks>
-/// Built through <see cref="Success"/> and <see cref="Failure"/> rather than by construction, so a pass carrying a failure message cannot
-/// be written: every success is the one shared instance. A failure is not guarded the same way, since <see cref="Failure"/> takes whatever
-/// key it is given, an empty one included.
-/// </remarks>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed record ValidationRuleResult
 {
     /// <summary>
-    /// Whether the validation rule passed.
+    /// Indicates whether the validation rule passed.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public bool IsValid { get; }
 
     /// <summary>
-    /// The validation message key returned when the rule fails, and empty when it passed.
+    /// The validation message key, empty for a successful result.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public string Key { get; }
 
     /// <summary>
-    /// The validation message parameters returned when the rule fails, and empty when it passed.
+    /// The positional message template arguments, empty for a successful result.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public object?[] Parameters { get; }
 
     /// <summary>
-    /// The one success value, shared because a passing rule carries no message and every success is therefore identical.
+    /// The shared successful validation result.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static readonly ValidationRuleResult _successful = new(true, string.Empty, []);
 
     /// <summary>
-    /// Builds a result. Private so the only results that exist are the ones the two factories below produce.
+    /// Initializes a validation rule result.
     /// </summary>
-    ///
     /// <param name="isValid">Whether the rule passed.</param>
-    /// <param name="key">The message key, empty for a pass.</param>
-    /// <param name="parameters">The message parameters, empty for a pass and for a message that takes none.</param>
-    ///
+    /// <param name="key">The validation message key.</param>
+    /// <param name="parameters">The positional message template arguments.</param>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private ValidationRuleResult(bool isValid, string key, object?[] parameters)
@@ -64,24 +51,22 @@ public sealed record ValidationRuleResult
     }
 
     /// <summary>
-    /// Reports that the rule passed, carrying no message since none is needed.
+    /// Returns a successful validation result.
     /// </summary>
-    ///
-    /// <returns>The successful validation rule result, which is one shared instance rather than a new one per call.</returns>
-    ///
+    /// <returns>The shared successful result.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static ValidationRuleResult Success() => _successful;
 
     /// <summary>
-    /// Reports a failure by message key and parameters, leaving the wording to be resolved when the response is written.
+    /// Creates a failed validation result.
     /// </summary>
-    ///
-    /// <param name="key">The message key the failure reports, resolved into a sentence only when the response is written.</param>
-    /// <param name="parameters">The values substituted into the message template by position, empty when the message takes none.</param>
-    ///
-    /// <returns>The failed validation rule result.</returns>
-    ///
+    /// <param name="key">The validation message key.</param>
+    /// <param name="parameters">The positional message template arguments.</param>
+    /// <returns>The failed validation result.</returns>
+    /// <remarks>
+    /// The message key is stored without validation and resolved during error response creation.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static ValidationRuleResult Failure(string key, params object?[] parameters) => new(false, key, parameters);

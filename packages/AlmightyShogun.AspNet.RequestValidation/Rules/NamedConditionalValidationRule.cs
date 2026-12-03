@@ -1,23 +1,22 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// The attribute form of the value-conditional rule, reading its controlling field by name because an attribute cannot hold an expression.
+/// Applies a conditional validation requirement using a controlling field identified by name.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on and reads the controlling field from.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, read as an object and tested against the target mode.</typeparam>
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type.</typeparam>
 /// <param name="targetMode">
-/// What this field must be once the condition holds: required, present, missing, prohibited, accepted, or declined.
+/// The target requirement: required, present, missing, prohibited, accepted, or declined.
 /// </param>
-/// <param name="conditionMode">Whether the requirement applies when the condition matches or when it does not.</param>
-/// <param name="comparePropertyName">Names the controlling field, resolved once when the rule is built.</param>
-/// <param name="values">The values the controlling field is compared against, matched as objects.</param>
-///
+/// <param name="conditionMode">Whether validation applies when the condition matches or does not match.</param>
+/// <param name="comparePropertyName">The controlling property's name, resolved during initialization.</param>
+/// <param name="values">The values compared against the controlling field as objects.</param>
+/// 
 /// <exception cref="InvalidOperationException">
-/// <paramref name="comparePropertyName"/> names no public instance property on the request type. Thrown as the rule is built rather than
-/// when a request arrives.
+/// <paramref name="comparePropertyName"/> does not identify a public instance property on the request type.
 /// </exception>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class NamedConditionalValidationRule<TRequest, TProperty>(
@@ -31,9 +30,9 @@ internal sealed class NamedConditionalValidationRule<TRequest, TProperty>(
     public ValidationRulePriority Priority => ValidationRulePriority.Required;
 
     /// <summary>
-    /// The condition deciding whether this rule applies, built once from the controlling field and the values it is matched against.
+    /// The controlling field condition, resolved during initialization.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly NamedValidationFieldCondition<TRequest> _condition = new(comparePropertyName, values);
@@ -59,17 +58,16 @@ internal sealed class NamedConditionalValidationRule<TRequest, TProperty>(
     }
 
     /// <summary>
-    /// Checks whether the target value satisfies the configured conditional target mode, once the condition has already matched.
+    /// Checks whether the value satisfies the configured target mode.
+    /// Null and empty values are evaluated rather than skipped.
     /// </summary>
-    ///
-    /// <param name="value">The value read from the property this rule guards.</param>
-    ///
+    /// 
+    /// <param name="value">The property value.</param>
+    /// 
     /// <returns>
-    /// <c>true</c> when the value satisfies the mode; otherwise, <c>false</c>. An absent value is not skipped: once the condition
-    /// matches, an accepted or declined requirement is a requirement, and a field left out is exactly the case it has to catch. That
-    /// matches the unconditional accepted and declined rules, which do not skip an empty value either.
+    /// <c>true</c> if the value satisfies the target requirement; otherwise, <c>false</c>.
     /// </returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool IsValid(TProperty? value) => targetMode switch
@@ -84,12 +82,11 @@ internal sealed class NamedConditionalValidationRule<TRequest, TProperty>(
     };
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Resolves the validation message key for the configured target and condition modes.
     /// </summary>
-    ///
+    /// 
     /// <returns>The validation message key.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => (targetMode, conditionMode) switch

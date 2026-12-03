@@ -3,17 +3,15 @@ using AlmightyShogun.AspNet.Core;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// The body a failed validation returns. It extends the shared error shape, so a client parses one envelope for every kind of failure.
+/// Represents an HTTP error response containing validation errors.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed record ValidationErrorResponse : HttpErrorResponse
 {
     /// <summary>
-    /// The failures, keyed by field, with one entry per field that failed rather than one per rule that broke.
+    /// The validation errors keyed by field name, with one error per field.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public required IReadOnlyDictionary<string, ValidationRuleError> Errors { get; init; }

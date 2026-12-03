@@ -1,41 +1,36 @@
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Which quantity a size comparison measured, which is what lets one size rule report four different sentences.
+/// Identifies the value type used in size comparisons.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum ValidationValueType
 {
     /// <summary>
-    /// The value's length in characters.
+    /// The string length in UTF-16 code units.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     String,
 
     /// <summary>
-    /// The value itself.
+    /// The numeric value itself.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Numeric,
 
     /// <summary>
-    /// The number of entries it holds.
+    /// The number of elements in a collection.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Array,
 
     /// <summary>
-    /// Its size in kilobytes.
+    /// The file size in kilobytes (1024 bytes each).
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     File

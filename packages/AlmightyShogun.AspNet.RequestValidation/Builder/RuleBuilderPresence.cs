@@ -3,21 +3,19 @@ using System.Linq.Expressions;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Builds the rule set for one request property. Split across several partial files by rule family,
-/// so the fluent surface stays one type while each family's methods sit together.
+/// Provides fluent presence and conditional presence validation rules.
 /// </summary>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// Requires the field to be present and contain a non-empty value. It fails for missing values, <c>null</c>, empty text, empty
-    /// collections, and empty uploaded files.
+    /// Requires a non-empty value.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
+    /// <remarks>
+    /// Null values, empty strings, empty collections, and zero-length files are rejected.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Required()
@@ -28,23 +26,16 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field when another field equals one of the provided values.
+    /// Requires a non-empty value when another property equals any specified value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The controlling field's type, which fixes the type of <paramref name="values"/>. The match is object equality, so a number does
-    /// not equal its text spelling.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field whose value decides whether this rule applies at all.</param>
+    /// <typeparam name="TCompare">The controlling property type.</typeparam>
+    /// <param name="compareExpression">The controlling property expression.</param>
     /// <param name="values">The values that trigger the requirement.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct property of the request.
     /// </exception>
-    ///
+    /// <remarks>Uses object equality.</remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> RequiredIf<TCompare>(
@@ -63,23 +54,16 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field unless another field equals one of the provided values.
+    /// Requires a non-empty value unless another property equals any specified value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The controlling field's type, which fixes the type of <paramref name="values"/>. The match is object equality, so a number does
-    /// not equal its text spelling.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field whose value decides whether this rule applies at all.</param>
+    /// <typeparam name="TCompare">The controlling property type.</typeparam>
+    /// <param name="compareExpression">The controlling property expression.</param>
     /// <param name="values">The values that skip the requirement.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct property of the request.
     /// </exception>
-    ///
+    /// <remarks>Uses object equality.</remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> RequiredUnless<TCompare>(
@@ -98,22 +82,17 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field when another field contains an accepted value such as <c>true</c>, <c>yes</c>, <c>on</c>, or <c>1</c>.
+    /// Requires a non-empty value when another property contains an accepted value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The controlling field's type. Its value is read as an object and tested for an accepted spelling, so a bool, text, and a number all
-    /// serve.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field whose truthiness decides whether this rule applies.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The controlling property type.</typeparam>
+    /// <param name="compareExpression">The controlling property expression.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct property of the request.
     /// </exception>
-    ///
+    /// <remarks>
+    /// Accepted values include <c>true</c>, <c>yes</c>, <c>on</c>, and <c>1</c>.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> RequiredIfAccepted<TCompare>(Expression<Func<TRequest, TCompare>> compareExpression)
@@ -128,22 +107,17 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field when another field contains a declined value such as <c>false</c>, <c>no</c>, <c>off</c>, or <c>0</c>.
+    /// Requires a non-empty value when another property contains a declined value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The controlling field's type. Its value is read as an object and tested for a declined spelling, so a bool, text, and a number all
-    /// serve.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field whose falseness decides whether this rule applies.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The controlling property type.</typeparam>
+    /// <param name="compareExpression">The controlling property expression.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct property of the request.
     /// </exception>
-    ///
+    /// <remarks>
+    /// Declined values include <c>false</c>, <c>no</c>, <c>off</c>, and <c>0</c>.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> RequiredIfDeclined<TCompare>(Expression<Func<TRequest, TCompare>> compareExpression)
@@ -158,21 +132,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field when any listed field holds a non-empty value. An empty string or an empty collection counts as empty, so
-    /// such a field does not trigger the requirement even though it was supplied.
+    /// Requires a non-empty value when any specified property is non-empty.
     /// </summary>
-    ///
-    /// <param name="compareExpressions">
-    /// Point at the fields watched for a non-empty value, all of which the trigger is evaluated against.
-    /// </param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="compareExpressions">The controlling property expressions.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// One of <paramref name="compareExpressions"/> is not a property read directly off the request, such as a nested read or a method
-    /// call. Thrown as the rule is built rather than when a request arrives.
+    /// An expression in <paramref name="compareExpressions"/> does not reference a direct property of the request.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> RequiredWith(params Expression<Func<TRequest, object?>>[] compareExpressions)
@@ -187,21 +153,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field when every listed field holds a non-empty value. An empty string or an empty collection counts as empty, so
-    /// one such field is enough to leave the trigger unsatisfied.
+    /// Requires a non-empty value when all specified properties are non-empty.
     /// </summary>
-    ///
-    /// <param name="compareExpressions">
-    /// Point at the fields watched for a non-empty value, all of which the trigger is evaluated against.
-    /// </param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="compareExpressions">The controlling property expressions.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// One of <paramref name="compareExpressions"/> is not a property read directly off the request, such as a nested read or a method
-    /// call. Thrown as the rule is built rather than when a request arrives.
+    /// An expression in <paramref name="compareExpressions"/> does not reference a direct property of the request.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> RequiredWithAll(params Expression<Func<TRequest, object?>>[] compareExpressions)
@@ -216,21 +174,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field when any listed field is empty. An empty string or an empty collection counts as empty, so such a field
-    /// triggers the requirement even though it was supplied.
+    /// Requires a non-empty value when any specified property is empty.
     /// </summary>
-    ///
-    /// <param name="compareExpressions">
-    /// Point at the fields watched for a non-empty value, all of which the trigger is evaluated against.
-    /// </param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="compareExpressions">The controlling property expressions.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// One of <paramref name="compareExpressions"/> is not a property read directly off the request, such as a nested read or a method
-    /// call. Thrown as the rule is built rather than when a request arrives.
+    /// An expression in <paramref name="compareExpressions"/> does not reference a direct property of the request.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> RequiredWithout(params Expression<Func<TRequest, object?>>[] compareExpressions)
@@ -245,21 +195,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field when every listed field is empty. An empty string or an empty collection counts as empty, so such a field
-    /// counts toward the trigger even though it was supplied.
+    /// Requires a non-empty value when all specified properties are empty.
     /// </summary>
-    ///
-    /// <param name="compareExpressions">
-    /// Point at the fields watched for a non-empty value, all of which the trigger is evaluated against.
-    /// </param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="compareExpressions">The controlling property expressions.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// One of <paramref name="compareExpressions"/> is not a property read directly off the request, such as a nested read or a method
-    /// call. Thrown as the rule is built rather than when a request arrives.
+    /// An expression in <paramref name="compareExpressions"/> does not reference a direct property of the request.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> RequiredWithoutAll(params Expression<Func<TRequest, object?>>[] compareExpressions)
@@ -274,12 +216,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to contain a value when the client sends it. Missing values are allowed, but present empty values fail
-    /// validation.
+    /// Requires a non-empty value when the property is not null.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Filled()
@@ -290,12 +229,12 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to exist in the request even when the value is allowed to be empty. Use it when the API must distinguish omitted
-    /// fields from explicitly provided empty values.
+    /// Requires a non-null value, allowing empty values.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
+    /// <remarks>
+    /// Evaluates the bound property value rather than whether the client submitted the field.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Present()
@@ -306,24 +245,16 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to be present when another field equals one of the provided values. The field may still be empty unless another
-    /// rule rejects empty values.
+    /// Requires a non-null value when another property equals any specified value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The controlling field's type, which fixes the type of <paramref name="values"/>. The match is object equality, so a number does
-    /// not equal its text spelling.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field whose value decides whether this rule applies at all.</param>
-    /// <param name="values">The values that trigger presence.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The controlling property type.</typeparam>
+    /// <param name="compareExpression">The controlling property expression.</param>
+    /// <param name="values">The values that trigger the requirement.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct property of the request.
     /// </exception>
-    ///
+    /// <remarks>Uses object equality.</remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> PresentIf<TCompare>(
@@ -342,23 +273,16 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to be present unless another field equals one of the provided values.
+    /// Requires a non-null value unless another property equals any specified value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The controlling field's type, which fixes the type of <paramref name="values"/>. The match is object equality, so a number does
-    /// not equal its text spelling.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field whose value decides whether this rule applies at all.</param>
-    /// <param name="values">The values that skip presence.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The controlling property type.</typeparam>
+    /// <param name="compareExpression">The controlling property expression.</param>
+    /// <param name="values">The values that skip the requirement.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct property of the request.
     /// </exception>
-    ///
+    /// <remarks>Uses object equality.</remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> PresentUnless<TCompare>(
@@ -377,18 +301,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to be present when any listed field is present.
+    /// Requires a non-null value when any specified property is non-null.
     /// </summary>
-    ///
-    /// <param name="compareExpressions">Point at the fields watched for presence, all of which the trigger is evaluated against.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="compareExpressions">The controlling property expressions.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// One of <paramref name="compareExpressions"/> is not a property read directly off the request, such as a nested read or a method
-    /// call. Thrown as the rule is built rather than when a request arrives.
+    /// An expression in <paramref name="compareExpressions"/> does not reference a direct property of the request.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> PresentWith(params Expression<Func<TRequest, object?>>[] compareExpressions)
@@ -403,18 +322,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to be present when all listed fields are present.
+    /// Requires a non-null value when all specified properties are non-null.
     /// </summary>
-    ///
-    /// <param name="compareExpressions">Point at the fields watched for presence, all of which the trigger is evaluated against.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="compareExpressions">The controlling property expressions.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// One of <paramref name="compareExpressions"/> is not a property read directly off the request, such as a nested read or a method
-    /// call. Thrown as the rule is built rather than when a request arrives.
+    /// An expression in <paramref name="compareExpressions"/> does not reference a direct property of the request.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> PresentWithAll(params Expression<Func<TRequest, object?>>[] compareExpressions)
@@ -429,11 +343,12 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to be absent from the request. Use it for server-controlled values that clients must never send.
+    /// Requires a null value.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
+    /// <remarks>
+    /// Does not distinguish omitted fields from explicitly submitted null values.
+    /// </remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Missing()
@@ -444,23 +359,16 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to be missing when another field equals one of the provided values.
+    /// Requires a null value when another property equals any specified value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The controlling field's type, which fixes the type of <paramref name="values"/>. The match is object equality, so a number does
-    /// not equal its text spelling.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field whose value decides whether this rule applies at all.</param>
-    /// <param name="values">The values that trigger missing validation.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The controlling property type.</typeparam>
+    /// <param name="compareExpression">The controlling property expression.</param>
+    /// <param name="values">The values that trigger the requirement.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct property of the request.
     /// </exception>
-    ///
+    /// <remarks>Uses object equality.</remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> MissingIf<TCompare>(
@@ -479,23 +387,16 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to be missing unless another field equals one of the provided values.
+    /// Requires a null value unless another property equals any specified value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The controlling field's type, which fixes the type of <paramref name="values"/>. The match is object equality, so a number does
-    /// not equal its text spelling.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field whose value decides whether this rule applies at all.</param>
-    /// <param name="values">The values that skip missing validation.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The controlling property type.</typeparam>
+    /// <param name="compareExpression">The controlling property expression.</param>
+    /// <param name="values">The values that skip the requirement.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct property of the request.
     /// </exception>
-    ///
+    /// <remarks>Uses object equality.</remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> MissingUnless<TCompare>(
@@ -514,18 +415,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to be missing when any listed field is present.
+    /// Requires a null value when any specified property is non-null.
     /// </summary>
-    ///
-    /// <param name="compareExpressions">Point at the fields watched for presence, all of which the trigger is evaluated against.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="compareExpressions">The controlling property expressions.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// One of <paramref name="compareExpressions"/> is not a property read directly off the request, such as a nested read or a method
-    /// call. Thrown as the rule is built rather than when a request arrives.
+    /// An expression in <paramref name="compareExpressions"/> does not reference a direct property of the request.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> MissingWith(params Expression<Func<TRequest, object?>>[] compareExpressions)
@@ -540,18 +436,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Requires the field to be missing when all listed fields are present.
+    /// Requires a null value when all specified properties are non-null.
     /// </summary>
-    ///
-    /// <param name="compareExpressions">Point at the fields watched for presence, all of which the trigger is evaluated against.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="compareExpressions">The controlling property expressions.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// One of <paramref name="compareExpressions"/> is not a property read directly off the request, such as a nested read or a method
-    /// call. Thrown as the rule is built rather than when a request arrives.
+    /// An expression in <paramref name="compareExpressions"/> does not reference a direct property of the request.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> MissingWithAll(params Expression<Func<TRequest, object?>>[] compareExpressions)
@@ -566,11 +457,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Rejects the field when the client sends it with a non-empty value. Empty or missing values are allowed.
+    /// Requires an empty or null value.
     /// </summary>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Prohibited()
@@ -581,23 +470,16 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Prohibits the field when another field equals one of the provided values.
+    /// Requires an empty or null value when another property equals any specified value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The controlling field's type, which fixes the type of <paramref name="values"/>. The match is object equality, so a number does
-    /// not equal its text spelling.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field whose value decides whether this rule applies at all.</param>
+    /// <typeparam name="TCompare">The controlling property type.</typeparam>
+    /// <param name="compareExpression">The controlling property expression.</param>
     /// <param name="values">The values that trigger prohibition.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct property of the request.
     /// </exception>
-    ///
+    /// <remarks>Uses object equality.</remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> ProhibitedIf<TCompare>(
@@ -616,23 +498,16 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Prohibits the field unless another field equals one of the provided values.
+    /// Requires an empty or null value unless another property equals any specified value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The controlling field's type, which fixes the type of <paramref name="values"/>. The match is object equality, so a number does
-    /// not equal its text spelling.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field whose value decides whether this rule applies at all.</param>
+    /// <typeparam name="TCompare">The controlling property type.</typeparam>
+    /// <param name="compareExpression">The controlling property expression.</param>
     /// <param name="values">The values that skip prohibition.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct property of the request.
     /// </exception>
-    ///
+    /// <remarks>Uses object equality.</remarks>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> ProhibitedUnless<TCompare>(
@@ -651,22 +526,14 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Prohibits the field when another field contains an accepted value.
+    /// Requires an empty or null value when another property contains an accepted value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The controlling field's type. Its value is read as an object and tested for an accepted spelling, so a bool, text, and a number all
-    /// serve.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field whose truthiness decides whether this rule applies.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The controlling property type.</typeparam>
+    /// <param name="compareExpression">The controlling property expression.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct property of the request.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> ProhibitedIfAccepted<TCompare>(Expression<Func<TRequest, TCompare>> compareExpression)
@@ -681,22 +548,14 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Prohibits the field when another field contains a declined value.
+    /// Requires an empty or null value when another property contains a declined value.
     /// </summary>
-    ///
-    /// <typeparam name="TCompare">
-    /// The controlling field's type. Its value is read as an object and tested for a declined spelling, so a bool, text, and a number all
-    /// serve.
-    /// </typeparam>
-    /// <param name="compareExpression">Points at the field whose falseness decides whether this rule applies.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <typeparam name="TCompare">The controlling property type.</typeparam>
+    /// <param name="compareExpression">The controlling property expression.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request, such as a nested read or a method call.
-    /// Thrown as the rule is built rather than when a request arrives.
+    /// <paramref name="compareExpression"/> does not reference a direct property of the request.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> ProhibitedIfDeclined<TCompare>(Expression<Func<TRequest, TCompare>> compareExpression)
@@ -711,18 +570,13 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     }
 
     /// <summary>
-    /// Makes this field prohibit the listed fields from being present with a value. Use it for mutually exclusive request options.
+    /// Requires all specified properties to be empty when this property is non-empty.
     /// </summary>
-    ///
-    /// <param name="compareExpressions">Point at the fields watched for presence, all of which the trigger is evaluated against.</param>
-    ///
-    /// <returns>The same builder, so rules chain.</returns>
-    ///
+    /// <param name="compareExpressions">The prohibited property expressions.</param>
+    /// <returns>The current builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// One of <paramref name="compareExpressions"/> is not a property read directly off the request, such as a nested read or a method
-    /// call. Thrown as the rule is built rather than when a request arrives.
+    /// An expression in <paramref name="compareExpressions"/> does not reference a direct property of the request.
     /// </exception>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Prohibits(params Expression<Func<TRequest, object?>>[] compareExpressions)

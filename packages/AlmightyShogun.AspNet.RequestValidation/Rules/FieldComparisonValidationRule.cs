@@ -4,60 +4,57 @@ using System.Linq.Expressions;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Compares this field against another on the same request, for confirmation pairings and must-differ pairings. An empty value is not
-/// skipped: it is compared like any other, so a blank field satisfies a confirmation only when its partner is blank too.
+/// Validates equality, inequality, or confirmation between two fields of the same request.
+/// Empty values are compared rather than skipped.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on and reads the compared field from.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, whose value is compared against the other field's.</typeparam>
+/// 
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type.</typeparam>
 /// <typeparam name="TCompare">
-/// The compared field's type, named only by the expression constructor. <see cref="ValidationComparison.AreEqual"/> decides the match from
-/// the two runtime values, so this argument does not change how the two are matched.
+/// The compared property type used by the expression constructor.
+/// <see cref="ValidationComparison.AreEqual"/> compares the runtime values.
 /// </typeparam>
-///
+/// 
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class FieldComparisonValidationRule<TRequest, TProperty, TCompare>
     : IPropertyValidationRule<TRequest, TProperty> where TRequest : class
 {
     /// <summary>
-    /// Which comparison this rule performs, and with it which message key a failure reports.
+    /// The field comparison mode.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly FieldComparisonMode _mode;
 
     /// <summary>
-    /// The field being compared against, by the name a client sees, so a must-differ failure can name the other field in its message.
-    /// Always set, the confirmation convention included, since that target is resolved when the rule is built.
+    /// The public name of the compared field, resolved during initialization.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly string _compareFieldName;
 
     /// <summary>
-    /// Reads the compared field's value. Always set, including for the confirmation convention, whose target is resolved when the rule is
-    /// built rather than per request.
+    /// The accessor for the compared property, resolved during initialization.
     /// </summary>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly Func<TRequest, object?> _compareGetter;
 
     /// <summary>
-    /// Builds the rule against another property named by expression, which is the fluent spelling the compiler checks.
+    /// Initializes the rule using a property expression.
     /// </summary>
-    ///
-    /// <param name="mode">How this field must relate to the other one, which also decides the message the failure reports.</param>
-    /// <param name="compareExpression">Points at the field this one is compared against, so both are read from the same request.</param>
-    ///
+    /// 
+    /// <param name="mode">The field comparison mode.</param>
+    /// <param name="compareExpression">The expression selecting the compared property.</param>
+    /// 
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="compareExpression"/> is not a property read directly off the request. Thrown as the rule is built rather than when
-    /// a request arrives.
+    /// <paramref name="compareExpression"/> does not directly reference a request property.
     /// </exception>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public FieldComparisonValidationRule(FieldComparisonMode mode, Expression<Func<TRequest, TCompare>> compareExpression)
@@ -71,19 +68,18 @@ internal sealed class FieldComparisonValidationRule<TRequest, TProperty, TCompar
     }
 
     /// <summary>
-    /// Builds the rule against another property named as a string, which is the attribute spelling.
+    /// Initializes the rule using a property name.
     /// </summary>
-    ///
-    /// <param name="mode">How this field must relate to the other one, which also decides the message the failure reports.</param>
+    /// 
+    /// <param name="mode">The field comparison mode.</param>
     /// <param name="comparePropertyName">
-    /// Names the field this one is compared against, which is the attribute spelling of the expression form.
+    /// The declared name of the compared property.
     /// </param>
-    ///
+    /// 
     /// <exception cref="InvalidOperationException">
-    /// <paramref name="comparePropertyName"/> names no public instance property on the request type. Thrown as the rule is built rather
-    /// than when a request arrives.
+    /// <paramref name="comparePropertyName"/> does not identify a public instance property on the request type.
     /// </exception>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public FieldComparisonValidationRule(FieldComparisonMode mode, string comparePropertyName)
@@ -96,20 +92,17 @@ internal sealed class FieldComparisonValidationRule<TRequest, TProperty, TCompar
     }
 
     /// <summary>
-    /// Builds the confirmation rule against the property the convention names, which is the declared name with <c>Confirmation</c>
-    /// appended or <c>Confirm</c> prefixed.
+    /// Initializes the confirmation rule using the <c>Confirmation</c> suffix or <c>Confirm</c> prefix.
     /// </summary>
-    ///
+    /// 
     /// <param name="declaredPropertyName">
-    /// The validated property's name as the type declares it, rather than the name a client sees, since the sibling being looked for is a
-    /// property and not a payload field.
+    /// The declared name of the validated property, not its public field name.
     /// </param>
-    ///
+    /// 
     /// <exception cref="ArgumentOutOfRangeException">
-    /// Neither conventional property exists on the request type, so the rule could only ever compare against nothing. Thrown as the rule
-    /// is built rather than passing silently whenever the validated value happens to be null too.
+    /// Neither conventional confirmation property exists on the request type.
     /// </exception>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public FieldComparisonValidationRule(string declaredPropertyName)
@@ -146,12 +139,11 @@ internal sealed class FieldComparisonValidationRule<TRequest, TProperty, TCompar
     }
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Resolves the validation message key for the configured mode.
     /// </summary>
-    ///
+    /// 
     /// <returns>The validation message key.</returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => _mode switch
@@ -163,33 +155,30 @@ internal sealed class FieldComparisonValidationRule<TRequest, TProperty, TCompar
     };
 
     /// <summary>
-    /// Maps the configured mode onto the values a message template substitutes.
+    /// Resolves the validation message parameters for the configured mode.
     /// </summary>
-    ///
+    /// 
     /// <returns>
-    /// The compared field's public name for the same and different modes, so the failure can name it, and nothing at all for the
-    /// confirmed mode, whose message speaks only of the field it sits on.
+    /// The compared field's public name for same and different modes; otherwise, an empty array.
     /// </returns>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private object?[] GetMessageParameters() => _mode == FieldComparisonMode.Confirmed ? [] : [_compareFieldName];
 
     /// <summary>
-    /// Finds the property the confirmation convention names, so the rule holds a reader rather than searching per request. The convention
-    /// is <c>{Name}Confirmation</c> first and <c>Confirm{Name}</c> as the fallback, each matched case-sensitively against the declared
-    /// name rather than the name a client sees.
+    /// Resolves the confirmation property by case-sensitive matching of
+    /// <c>{Name}Confirmation</c> or <c>Confirm{Name}</c>.
     /// </summary>
-    ///
-    /// <param name="declaredPropertyName">The validated property's declared name, which both conventional spellings are built from.</param>
-    ///
-    /// <returns>Whichever of the two conventional properties is declared, the <c>Confirmation</c> suffix taking precedence.</returns>
-    ///
+    /// 
+    /// <param name="declaredPropertyName">The declared name of the validated property.</param>
+    /// 
+    /// <returns>The confirmation property, with the <c>Confirmation</c> suffix taking precedence.</returns>
+    /// 
     /// <exception cref="ArgumentOutOfRangeException">
-    /// Neither <c>{Name}Confirmation</c> nor <c>Confirm{Name}</c> exists on the request type. Refused here rather than treated as an
-    /// absent value, since a rule comparing against a property that does not exist passes whenever the validated value is null.
+    /// Neither <c>{Name}Confirmation</c> nor <c>Confirm{Name}</c> exists on the request type.
     /// </exception>
-    ///
+    /// 
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static PropertyInfo ResolveConfirmationProperty(string declaredPropertyName)

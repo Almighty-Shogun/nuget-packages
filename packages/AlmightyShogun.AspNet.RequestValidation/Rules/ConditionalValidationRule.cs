@@ -3,24 +3,22 @@ using System.Linq.Expressions;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Applies a presence requirement to this field only when a controlling field equals one of the configured values.
+/// Applies a target field requirement based on another field's value.
 /// </summary>
-///
-/// <typeparam name="TRequest">The request type the rule is declared on and reads the controlling field from.</typeparam>
-/// <typeparam name="TProperty">The bound property's type, read as an object and tested against the target mode.</typeparam>
-/// <typeparam name="TCompare">The controlling field's type, which also types the values it is matched against.</typeparam>
-/// <param name="targetMode">
-/// What this field must be once the condition holds: required, present, missing, prohibited, accepted, or declined.
-/// </param>
-/// <param name="conditionMode">Whether the requirement applies when the condition matches or when it does not.</param>
-/// <param name="compareExpression">Points at the controlling field, resolved once when the rule is built.</param>
-/// <param name="values">The values the controlling field is compared against, matched as objects.</param>
-///
+/// <remarks>
+/// Uses object equality to evaluate the condition.
+/// Null and empty values are evaluated when the requirement applies.
+/// </remarks>
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type.</typeparam>
+/// <typeparam name="TCompare">The controlling property type.</typeparam>
+/// <param name="targetMode">The target field requirement.</param>
+/// <param name="conditionMode">Whether the requirement applies when the condition matches or does not match.</param>
+/// <param name="compareExpression">The controlling property expression.</param>
+/// <param name="values">The values compared against the controlling field.</param>
 /// <exception cref="ArgumentOutOfRangeException">
-/// <paramref name="compareExpression"/> is not a property read directly off the request. Thrown as the rule is built rather than when a
-/// request arrives.
+/// <paramref name="compareExpression"/> does not reference a direct request property.
 /// </exception>
-///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class ConditionalValidationRule<TRequest, TProperty, TCompare>(
@@ -34,9 +32,8 @@ internal sealed class ConditionalValidationRule<TRequest, TProperty, TCompare>(
     public ValidationRulePriority Priority => ValidationRulePriority.Required;
 
     /// <summary>
-    /// The condition deciding whether this rule applies, built once from the controlling field and the values it is matched against.
+    /// The controlling field condition.
     /// </summary>
-    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly ValidationFieldCondition<TRequest, TCompare> _condition = new(compareExpression, values);
@@ -62,17 +59,11 @@ internal sealed class ConditionalValidationRule<TRequest, TProperty, TCompare>(
     }
 
     /// <summary>
-    /// Checks whether the target value satisfies the configured conditional target mode, once the condition has already matched.
+    /// Checks whether the value satisfies the configured target requirement.
     /// </summary>
-    ///
-    /// <param name="value">The value read from the property this rule guards.</param>
-    ///
-    /// <returns>
-    /// <c>true</c> when the value satisfies the mode; otherwise, <c>false</c>. An absent value is not skipped: once the condition
-    /// matches, an accepted or declined requirement is a requirement, and a field left out is exactly the case it has to catch. That
-    /// matches the unconditional accepted and declined rules, which do not skip an empty value either.
-    /// </returns>
-    ///
+    /// <param name="value">The property value.</param>
+    /// <returns><c>true</c> if the value satisfies the requirement; otherwise, <c>false</c>.</returns>
+    /// <exception cref="InvalidOperationException">The configured target mode is unsupported.</exception>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool IsValid(TProperty? value) => targetMode switch
@@ -87,12 +78,10 @@ internal sealed class ConditionalValidationRule<TRequest, TProperty, TCompare>(
     };
 
     /// <summary>
-    /// Maps the configured mode onto the message key its failure reports, so one rule class serves every spelling of its family without
-    /// each needing a class of its own.
+    /// Gets the validation message key for the configured modes.
     /// </summary>
-    ///
     /// <returns>The validation message key.</returns>
-    ///
+    /// <exception cref="InvalidOperationException">The configured mode combination is unsupported.</exception>
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => (targetMode, conditionMode) switch
