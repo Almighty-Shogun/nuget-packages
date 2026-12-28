@@ -6,6 +6,7 @@ end_of_line = lf
 indent_size = 4
 indent_style = space
 insert_final_newline = true
+trim_trailing_whitespace = true
 max_line_length = 140
 tab_width = 4
 ij_continuation_indent_size = 4
@@ -41,8 +42,6 @@ ij_json_wrap_long_lines = false
 resharper_check_namespace_highlighting = none
 resharper_class_never_instantiated_global_highlighting = none
 resharper_unused_type_global_highlighting = none
-resharper_enforce_if_statement_braces_highlighting = warning
-resharper_remove_redundant_braces_highlighting = warning
 resharper_class_can_be_sealed_global_highlighting = warning
 
 csharp_style_namespace_declarations = file_scoped:suggestion
@@ -60,6 +59,14 @@ csharp_style_expression_bodied_properties = true:warning
 resharper_csharp_empty_block_style = together_same_line
 resharper_arrange_accessor_owner_body_highlighting = warning
 resharper_arrange_method_or_operator_body_highlighting = warning
+
+# Logging and ceremony rules that do not earn their noise here.
+# CA1873 expensive log arguments, CA1848 LoggerMessage delegates,
+# CA1062 public argument validation, CA2007 ConfigureAwait.
+dotnet_diagnostic.CA1873.severity = none
+dotnet_diagnostic.CA1848.severity = none
+dotnet_diagnostic.CA1062.severity = none
+dotnet_diagnostic.CA2007.severity = none
 
 dotnet_naming_rule.private_fields_should_be_camel_case.severity = warning
 dotnet_naming_rule.private_fields_should_be_camel_case.symbols = private_fields
