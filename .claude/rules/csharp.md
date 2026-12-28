@@ -182,6 +182,8 @@ the feature or fix does not touch, report the code instead of changing it.
 - Each package has its own test project, `tests/<package>/<package>.Tests.csproj`, with its test files next to it.
   Each test makes clear what it tests and how, and its failure states clearly what went wrong.
 - Tests may use the internals of their package: `InternalsVisibleTo` is set for `<package>.Tests`.
+- A test fixture may nest a type when the nesting itself is what the test checks (for example a type nested in a
+  generic type).
 - Use xunit.v3 on Microsoft.Testing.Platform; run a package's tests with `dotnet test --project tests/<package>`.
 - Follow the standard .NET conventions:
   - Generally one test class (and file) per production class, not one file per test.
