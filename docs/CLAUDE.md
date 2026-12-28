@@ -2,6 +2,8 @@
 
 Applies to all VitePress documentation under `docs/`. Read the current package source and the existing pages before editing; the source is authoritative.
 
+The site is public at [nuget.docs.shogun.ms](https://nuget.docs.shogun.ms). Never put a key, a token, a connection string, or a real person's name or email address on a page.
+
 ## Workflow
 
 - Work package by package in the order under `packages/`. Write every page by hand after inspecting the source; never generate documentation with a script.
@@ -14,29 +16,34 @@ Applies to all VitePress documentation under `docs/`. Read the current package s
 
 ## Structure
 
-Pages live directly under `docs/{package-slug}/`, never under `docs/packages/`. Slugs are lowercase kebab case: `AlmightyShogun.AspNet.Auth.Credentials` becomes `asp-net-auth-credentials`, `AlmightyShogun.EntityFrameworkCore.ModelBuilding` becomes `ef-core-model-building`, `AlmightyShogun.Mail.Resend` becomes `mail-resend`.
+Pages live directly under `docs/{package-slug}/`, never under `docs/packages/`. Slugs are lowercase kebab case without the `AlmightyShogun.` prefix: `AlmightyShogun.AspNet.Auth.Credentials` becomes `asp-net-auth-credentials`, `AlmightyShogun.EntityFrameworkCore.ModelBuilding` becomes `ef-core-model-building`, `AlmightyShogun.Mail.Resend` becomes `mail-resend`.
 
 ```text
 docs/{package}/
-  index.md
-  installation.md
-  configuration.md
   attributes/{attribute-name}.md
-  validation-rules/{rule-family}.md
   constants/{constant-name}.md
   extensions/{api-name}.md
   handlers/{handler-name}.md
   records/{record-name}.md
+  requests/{request-name}.md
+  results/{result-name}.md
   services/{service-name}.md
-  utilities/{utility-name}.md
   types/{type-name}.md
+  utilities/{utility-name}.md
+  validation-rules/{rule-family}.md
+  configuration.md
+  exceptions.md
+  index.md
+  installation.md
+  {guide-page}.md
 ```
 
-Categories are `attributes`, `constants`, `extensions`, `handlers`, `records`, `services`, `types`, `utilities`, and package-specific ones such as `validation-rules`.
+Categories are `attributes`, `constants`, `extensions`, `handlers`, `records`, `requests`, `results`, `services`, `types`, `utilities`, and package-specific ones such as `validation-rules`. A package has only the categories it needs.
 
 - `configuration` is not a category: a package's configuration is one page, never a directory.
 - An `IExceptionHandler` implementation belongs under `handlers`, not `types`.
-- `utilities` is for a static helper class that exposes only static members, is never instantiated, and is never injected, such as `ApplicationUtils`. `types` is for something a consumer holds an instance of, inherits from, or catches, and is the fallback for a public non-DI class, struct, record, or value that fits no more specific category.
+- `utilities` is for a static helper class that exposes only static members, is never instantiated, and is never injected, such as `ConsoleUtils`. `types` is for something a consumer holds an instance of, inherits from, or catches, such as `ConsoleCommandBase`, and is the fallback for a public enum, delegate, or non-DI class or struct that fits no more specific category.
+- `records` is for a public record or record struct, such as `UserAgent`. A package whose request models or service results are records may group them as `requests` and `results` instead, as `asp-net-auth-credentials` does with `LoginRequest` and `AuthLoginResult`.
 - Never introduce `classes` or `interfaces` groups unless the user explicitly asks.
 - Avoid duplicate pages for the same API.
 
@@ -47,15 +54,16 @@ Extension methods use one page per public extension method at `extensions/{exten
 - **Same call shape, only the receiver changes.** One `## Usage` holding a `::: code-group` with a file per receiver, and one `## Type signature` listing every overload. `AddCustomLogging` is the model.
 - **Genuinely different usage paths.** One `##` per overload family, named for the receiver or the family, each with its usage and `### Type signature`. `UseAspNetValidation` is the model, its `IApplicationBuilder`, `RouteHandlerBuilder`, and `RouteGroupBuilder` overloads being reached from different places.
 
-A package exposing a very large set of closely related validation-rule APIs may use grouped family pages instead of one page per rule attribute or fluent rule method. Each public rule API is still documented exactly once, with usage, behavior notes, and type signatures. Use this only where separate pages would create repetitive, low-value navigation.
+A package exposing a very large set of closely related validation-rule APIs may use grouped family pages instead of one page per rule attribute or fluent rule method. Each public rule API is still documented exactly once, with usage, behavior notes, and type signatures. Use this only where separate pages would create repetitive, low-value navigation; see **Validation Rule Documentation**.
 
 ## Navigation
 
 - Update the matching file in `docs/.vitepress/config/menu/`. Every package is reachable from the top navigation dropdown, and every API page from its package sidebar.
-- Introduction, installation, `Configuration`, and package-specific guide pages such as Logging's `Formatter` stay in the first non-collapsible group, in that order. There is no collapsible `Configuration` category group.
-- Group order after it: `Extensions`, package-specific groups such as `Validation Rules`, `Attributes`, `Handlers`, `Services`, `Utilities`, `Types`, `Records`, `Constants`.
+- Introduction, installation, `Configuration`, and package-specific guide pages such as Serilog's `Formatter` stay in the first non-collapsible group, in that order. There is no collapsible `Configuration` category group.
+- Group order after it: `Extensions`, package-specific groups such as `Validation Rules`, `Requests`, and `Results`, `Attributes`, `Handlers`, `Services`, `Utilities`, `Types`, `Records`, `Constants`.
 - Category and API groups use `collapsed: false`, so they are collapsible and initially open.
-- Use human-readable labels and slugified links. Attribute labels drop the `Attribute` suffix, so `AuthPermissionAttribute` appears as `AuthPermission`. DI service labels and routes drop the leading `I`, so `IAppHostResolver` appears as `AppHostResolver` at `services/app-host-resolver`.
+- Use human-readable labels and slugified links. A sidebar label drops the suffix that names its group: `Attribute` in Attributes, `Request` in Requests, `Result` in Results, `Service` in Services, so `AuthPermissionAttribute` appears as `AuthPermission` and `AuthLoginResult` as `AuthLogin`. Two groups may then show the same label, such as `AuthSession` for `AuthSessionResult` and `IAuthSessionService`; the group headings tell them apart. Page H1 titles and URLs keep the group suffix: `# ConsoleCommandAttribute` at `attributes/console-command-attribute`.
+- DI service labels, H1 titles, and routes drop the leading `I`, so `IAuthUserService` appears as `AuthUser` in the sidebar, under `# AuthUserService` at `services/auth-user-service`.
 - A service page is one sidebar item. Do not nest its methods as children unless the page has been intentionally split.
 
 ## Page Budgets
@@ -95,7 +103,8 @@ Hard limits. A page that exceeds one is wrong, not a judgement call.
 | `installation.md` | `Dependencies`, then `Startup Registration` **or** `Usage`, then at most one install-specific section |
 | `extensions/*.md` | `Usage`, `Type signature`, with at most one behavior section between them. Overloads with genuinely different usage paths use one `##` per family instead, each holding its usage and `### Type signature` |
 | `records/*.md`, `requests/*.md`, `results/*.md` | one `##` per public method, then `Type signature` last. No `Usage`, and no `##` per field: `<FrontmatterDocs/>` renders them |
-| `services/*.md`, `types/*.md`, `utilities/*.md`, `handlers/*.md`, `attributes/*.md`, `constants/*.md` | one `##` per public member, preceded by `Usage` only when it shows something no member section does |
+| `types/*.md` for an enum | `Usage`, `Members`, `Type signature`. `Members` is one table with a row per member, in source order: `Member`, `Value` when the enum sets its values, and `Description`. Never one `##` per member |
+| `services/*.md`, `types/*.md`, `utilities/*.md`, `handlers/*.md`, `attributes/*.md`, `constants/*.md` | one `##` per public member, preceded by `Usage` only when it shows something no member section does. Related constants that only have a name and a value share one `##` with a table |
 | `validation-rules/*.md` | one `##` per rule |
 | `exceptions.md` | the summary table, then one `##` per exception. No `Usage` |
 | package guide pages | free, but every other rule still applies |
@@ -119,6 +128,7 @@ A page describes what the API is and does now.
 - No filler sections such as `Overview`, `Details`, or generic next steps. No `Importing` or namespace section. Do not start a page with package or category metadata.
 - Use current C# terminology and syntax. Nullable types use `string?`, not `string | null`.
 - Put a blank line after every heading.
+- Write each paragraph and list entry on one line. The 140 columns of `.editorconfig` apply to the code blocks.
 - Wrap a literal keystroke, signal, or terminal token in backticks in prose: `Ctrl+C`, `SIGTERM`, `NO_COLOR`. Never `<kbd>` markup. A table cell may carry the bare token when every cell in that column does.
 - A field or parameter description never says only "Required" or "Optional". Say when a value becomes required, as in "Must be set when `Hosts` is empty", or say nothing.
 - Every fenced block declares a language. A `csharp` block holding a bare member declaration is not highlighted, so write the complete declaration including the access modifier: `public IReadOnlyList<Job> Jobs { get; }`.
@@ -128,19 +138,22 @@ A page describes what the API is and does now.
 - Chain extension-method registrations when the APIs return the same builder or service collection and chaining is applicable.
 - Link references to documented APIs in prose: relative links within the same package, absolute docs-root links for other packages, and never a link from an API to its own page.
 - Use `::: code-group` when an example needs multiple files, configuration plus code, or multiple valid setup forms, and give each file a meaningful name such as `[Program.cs]`, `[appsettings.json]`, or `[ExampleSettings.cs]`.
+- Give a command that differs per platform one tab for each platform: `[Windows]`, `[Linux]` and `[macOS]`, in that order and with those exact names, because the tab icons depend on them. Never combine two platforms in one tab, also when their commands are the same.
+- In a project tree, list directories before files at every level.
 - Do not place unrelated classes in one code block. An interface and its implementation may share one only when that makes the specific example clearer.
 - Examples must compile against themselves. Every member, enum member, navigation, and property used on a type shown in a code group must be declared on it: a group showing an `Order` class and then binding `order.Stage` is wrong even though each block reads correctly alone. Re-check the whole group after editing any block in it.
 - Do not put blank lines between consecutive property or field declarations in an example type. Keep them between types, and between members that have bodies.
 - Do not add a null-forgiving operator that is not needed; a `string?` passed where `object?` is expected converts cleanly. Equally, do not reshape a model to avoid a `!` that is genuinely needed: model the entity the way a consumer would really write it and suppress where the compiler requires it.
 - Nullable flow analysis does not cross lambda boundaries, so a preceding `Where` never makes a later `Select` non-null and a filtering clause added only to try is wrong. Inside a single lambda a `!= null &&` guard does work. In an expression tree `is not null` does not compile, so use `!= null` in LINQ queries.
-- Name an argument only when it skips an earlier optional parameter, or when a bare literal such as a `bool` would be unreadable at the call site. Write a call carrying named arguments one argument per line with the closing parenthesis on its own line, unless the whole call still fits comfortably on one.
+- Follow the code style in `.claude/rules/csharp.md`: pattern matching, descriptive names, braces, and arguments without their parameter names. Name an argument only when it skips an earlier optional parameter.
+- Keep a signature, a call, an argument list or an expression body on one line when that line has at most 140 columns. The pages use the whole width of the screen, so never wrap code to make a block narrower. Write a longer call with one argument per line and the closing parenthesis on its own line. A chain of calls such as `builder.Services` with several registrations keeps one call per line.
 
 ## Package Pages
 
 The H1 is the package name. The page must leave the reader knowing what the package does, what is in it, and what it costs them to adopt; a link list with a two-line intro is not sufficient. **The order is fixed: description, `## Categories`, `## Quick Example`,** with nothing between them and anything additional after.
 
 - A description of two or three paragraphs: what the package does, the problem it is aimed at, and the shape of using it. Do not open with the package name.
-- `## Categories`: category links followed by `&mdash;` and a concise description, in package sidebar order, which is `Configuration`, package-specific guide pages such as Logging's `Formatter`, `Extensions`, package-specific groups such as `Validation Rules`, `Attributes`, `Handlers`, `Services`, `Utilities`, `Types`, `Records`, `Constants`.
+- `## Categories`: category links followed by `&mdash;` and a concise description, in package sidebar order, which is `Configuration`, package-specific guide pages such as Serilog's `Formatter`, `Extensions`, package-specific groups such as `Validation Rules`, `Requests`, and `Results`, `Attributes`, `Handlers`, `Services`, `Utilities`, `Types`, `Records`, `Constants`.
 - `## Quick Example` that is realistic rather than minimal, using a code group when registration, application code, and configuration are all part of using the package.
 
 **The introduction ends at the quick example.** No behavior section, operational notes, or surface map. Do not restate the sidebar as page content either.
@@ -159,7 +172,7 @@ Installation pages have a fixed order too: **description, `## Dependencies`, the
 
 ## Configuration
 
-A package that binds configuration from `appsettings.json` gets `docs/{package}/configuration.md`, the only configuration page it has. **There is no `configuration/` directory**: a configuration record is documented as a group on that page, never on its own.
+A package with settings that come from `appsettings.json` gets `docs/{package}/configuration.md`, the only configuration page it has. **There is no `configuration/` directory**: a configuration type is documented as a group on that page, never on its own page under `types/` or `records/`. This also applies when the application binds the section itself: the page's one cross-cutting section then shows the binding.
 
 - Show the complete JSON shape directly under the description, before anything else on the page.
 - **One `fields` group per configuration record, named after the record.** A group is a `name`, a `description`, and its own nested `fields`. `Fields.vue` renders each group as `## GroupName`, the description, then `### Fields` and the group's entries, so the page needs no hand-written headings. A package binding a single record still uses one group. Document a nested record as its own group and include the property that holds it as a field on the parent group, so the JSON nesting and the field list agree.
@@ -170,7 +183,7 @@ A package that binds configuration from `appsettings.json` gets `docs/{package}/
 - Never point the reader at another page for fields, defaults, or the JSON shape.
 - Link the package introduction to `./configuration`; do not add separate "Configuration" and "Configuration types" categories.
 - **Only an `extensions/` page says how something is registered.** A service, type, handler, or record page never carries "registered by `AddX`".
-- If a startup method accepts `builder.Configuration`, explain which section it requires and include the warning above.
+- If a startup method accepts `builder.Configuration`, explain which section it binds.
 
 ```yaml
 fields:
@@ -180,7 +193,11 @@ fields:
           - name: PasswordResetLifetime
             description: How long a password reset token stays usable after it is issued.
             type: TimeSpan
-            default: 01:00:00
+            default: '01:00:00'
+
+          - name: Lockout
+            description: The lockout policy of repeated login failures.
+            type: LockoutPolicy
 
     - name: LockoutPolicy
       description: The nested `AuthCredentials:Lockout` section.
@@ -231,7 +248,7 @@ public string ApiName(string value);
 - Omit `params` when the API has no parameters; omit `returns` only when the API truly returns `void`; always include `<FrontmatterDocs/>` when `params`, `returns`, or `fields` exists.
 - Never write manual `## Parameters`, `## Returns`, or `## Fields` sections. `returns` stays a single descriptive string, not an object with name and type fields.
 - An API whose consequences reach beyond the call site may add one behavior section between `## Usage` and `<FrontmatterDocs/>`, named for what it covers, such as `## Querying` on an API that changes how later queries behave. Use it when the reader has to know how the configured API behaves afterwards, not to restate a parameter. One per page.
-- `default` carries actual C# default values. Quote `'null'`, `'true'`, `'false'`, `'[]'`, and `'0'` where YAML parsing requires it. Nullable does not automatically mean optional: document the actual method default.
+- `default` carries actual C# default values. Quote `'null'`, `'true'`, `'false'`, `'[]'`, and `'0'` where YAML parsing requires it. Always quote a time such as `'01:00:00'`, because YAML can read digits separated by colons as a number. Nullable does not automatically mean optional: document the actual method default.
 - Write generic types literally in a quoted scalar: `type: 'IReadOnlyList<string>'`, `type: 'Expression<Func<TEntity, object?>>'`, keeping the commas in `Dictionary<TKey, TValue>`. Never HTML entities such as `&lt;` and `&gt;`; `type` is interpolated as text, so the entity is displayed to the reader literally.
 - Descriptions render through the shared `renderInlineCode` utility, so inline backticks and markdown links work and nothing else does. Emphasis, lists, and raw HTML are escaped and shown literally. Link an API from a description the same way prose does.
 - Quote any `description` containing a colon followed by a space. YAML reads `deliberately: locking` as a mapping and the build fails on the whole page.
@@ -239,31 +256,19 @@ public string ApiName(string value);
 
 ## Service, Type, And Utility Page Schema
 
-`services/`, `types/`, and `utilities/` pages share one shape, covering DI contracts with their registered implementation behavior, public non-DI classes, structs, records, and static helper classes. They use no frontmatter-driven parameter or return tables: parameters, return behavior, defaults, failure cases, and constraints are explained in each method's prose.
+`services/`, `types/`, and `utilities/` pages share one shape, covering DI contracts with their registered implementation behavior, public non-DI classes and structs, and static helper classes. They use no frontmatter-driven parameter or return tables: parameters, return behavior, defaults, failure cases, and constraints are explained in each method's prose.
 
 ````md
 # AppHostResolver
 
 Clear description of the service, what it resolves or controls, and where the package uses it.
 
-## Usage
-
-```csharp
-using Company.Package;
-
-public sealed class CurrentAppService(IAppHostResolver appHostResolver)
-{
-    public string GetCurrentApp(string host)
-        => appHostResolver.ResolveAppFromHost(host);
-}
-```
-
 ## ResolveAppFromHost
 
 Explain what the method does, when to use it, what it returns, and what it throws or rejects.
 
 ```csharp
-using Company.Package;
+using AlmightyShogun.AspNet.Auth;
 
 public sealed class AppScopedService(IAppHostResolver appHostResolver)
 {
@@ -287,32 +292,22 @@ public string ResolveAppFromHost(string? host);
 
 ## Type Signatures
 
-- End signatures with `;`. Keep short signatures on one line and wrap long ones only to avoid horizontal scrolling.
-- When a parameter or argument list is wrapped, the closing parenthesis goes on its own line, indented to match the line that opened it, never with the parameters. Anything that follows the list, such as a base list or generic constraints, stays on that closing line. This matches the C# source style enforced by `.editorconfig`.
+- End signatures with `;`. A signature of at most 140 columns stays on one line, as every [code line](#writing-requirements) does.
+- When a parameter or argument list is wrapped, the closing parenthesis goes on its own line, indented to match the line that opened it, never with the parameters. Anything that follows the list, such as a base list or generic constraints, stays on that closing line. This matches the C# source style of the packages.
 
 ```csharp
-public AuthenticationBuilder AddJwtBearerAuthentication(
-    IConfiguration configuration
-);
+public AuthenticationBuilder AddJwtBearerAuthentication(IConfiguration configuration);
 ```
 
 ```csharp
-public sealed class AppDbContext(
-    DbContextOptions<AppDbContext> options
-) : DbContext(options)
+public ModelBuilder ApplyAutoInclude<TEntity>(Expression<Func<TEntity, object?>> navigation) where TEntity : class;
 ```
 
 ```csharp
-modelBuilder.ApplyOneToOne<Account, Profile>(
-    account => account.Profile,
-    profile => profile.AccountId
-);
-```
-
-```csharp
-public ModelBuilder ApplyAutoInclude<TEntity>(
-    Expression<Func<TEntity, object?>> navigation
-) where TEntity : class;
+public IServiceCollection AddAuthCredentials<TDbContext, TUser>(
+    IConfiguration configuration,
+    bool registerExceptionHandler = true
+) where TDbContext : AuthDbContext<TUser> where TUser : AuthUser;
 ```
 
 - Do not add type declarations to overview pages. On service pages, method signatures live in the relevant method's `### Type signature`.
@@ -355,20 +350,20 @@ RuleFor(x => x.Value)
 
 ## Special Package Conventions
 
-- **Logging.** Formatter documentation stays on its own page, with formatter colors in a table. Installation startup registration uses a code group for `[IServiceCollection.cs]` and `[IHostBuilder.cs]`.
+- **Serilog.** Formatter documentation stays on its own page, `serilog/formatter.md`, with formatter colors in a table. Installation startup registration uses a code group for `[IServiceCollection.cs]` and `[IHostBuilder.cs]`.
 - **Mail Resend.** The DI contract is `IResendMailService`. Examples commonly need separate template and caller files, so use code groups. The required `mail` template files are documented on the `AddResendEmail` page, which is what throws when they are missing, not on the installation page.
 - **Remote Commands.** Command message and response records belong in separately named code-group blocks. `RemoteCommand<T>` exposes `HandleCommandAsync(T, ICommandResponse, CancellationToken)` and a protected `CommandName`; a command writes its reply through `ICommandResponse.WriteAsync`, never to a `NetworkStream`.
-- **Console Commands.** Commands are class-based: a command class has `ConsoleCommandAttribute` and exactly one public `ExecuteAsync` method returning `Task`, defining a command with zero parameters or parameters. Examples reflect the current class-based runtime.
+- **Console Commands.** Commands are class-based: a command class inherits `ConsoleCommandBase`, carries `ConsoleCommandAttribute`, and defines exactly one public, non-generic `ExecuteAsync` returning `Task` or `ValueTask`, with zero or more parameters, no `ref`, `out`, or `in` parameters, arrays only as a trailing `params`, and an optional `CancellationToken` only in last position. `ConsoleCommandAttribute.ArgumentParsing` selects `ArgumentParsingMode.Spaces` (the default) or `ArgumentParsingMode.Quotes`. `ExampleAttribute` takes one value per argument, as in `[Example("production", true)]` and never `[Example("production true")]`, and the example must be representable in the command's parsing mode. Examples reflect the current class-based runtime.
 
 ## Validation
 
 After documentation changes:
 
-1. Run `bun run docs:build` from the repository root, and `dotnet build packages.sln` when source or project files changed.
+1. Run `bun run docs:build` from the repository root, and `dotnet build packages.slnx` when source or project files changed.
 2. Confirm every sidebar link resolves and every API page is reachable.
 3. Diff the page list against the one before the rewrite and confirm nothing was dropped.
 4. Compare the documented API list against the current consumer-facing source APIs, and confirm no internal or private implementation API is documented.
-5. Search the authored docs, excluding `docs/node_modules`, for violations of the rules above. Every rule in this file is a check the build cannot run; these four are stated nowhere else:
+5. Search the authored docs, excluding `docs/node_modules`, for violations of the rules above. Every rule in this file is a check the build cannot run; check these too:
    - frontmatter links that do not resolve, including a `link:` on the home page's features, since VitePress dead-link checking only inspects markdown bodies and reports a build as clean with those broken;
    - old type names and namespaces;
    - broken or stale slugs;

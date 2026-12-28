@@ -1,25 +1,25 @@
 import type { DefaultTheme } from 'vitepress'
 import { guide } from './guide'
-import { aspNetCore } from './asp-net-core'
-import { aspNetAuthCredentials } from './asp-net-auth-credentials'
-import { aspNetAuth } from './asp-net-auth'
-import { aspNetLocalization } from './asp-net-localization'
-import { aspNetMaintenanceMode } from './asp-net-maintenance-mode'
-import { aspNetRequestValidation } from './asp-net-request-validation'
-import { consoleCommands } from './console-commands'
 import { utils } from './utils'
+import { serilog } from './serilog'
+import { mailResend } from './mail-resend'
+import { aspNetAuth } from './asp-net-auth'
+import { aspNetCore } from './asp-net-core'
+import { remoteCommands } from './remote-commands'
+import { consoleCommands } from './console-commands'
+import { aspNetLocalization } from './asp-net-localization'
 import { efCoreModelBuilding } from './ef-core-model-building'
 import { hangfireRecurringJobs } from './hangfire-recurring-jobs'
+import { aspNetAuthCredentials } from './asp-net-auth-credentials'
+import { aspNetMaintenanceMode } from './asp-net-maintenance-mode'
 import { hostingConsoleLifetime } from './hosting-console-lifetime'
-import { mailResend } from './mail-resend'
-import { remoteCommands } from './remote-commands'
-import { serilog } from './serilog'
+import { aspNetRequestValidation } from './asp-net-request-validation'
 
 export const nav: DefaultTheme.NavItem[] = [
     {
         text: 'Guide',
         link: '/guide/',
-        activeMatch: '^/guide/',
+        activeMatch: '^/guide/'
     },
     {
         text: 'ASP.NET',
@@ -64,20 +64,20 @@ export const nav: DefaultTheme.NavItem[] = [
     }
 ];
 
-export const sidebar = {
-    "/guide/": guide,
-    "/asp-net-core/": aspNetCore,
-    "/asp-net-auth-credentials/": aspNetAuthCredentials,
-    "/asp-net-auth/": aspNetAuth,
-    "/asp-net-localization/": aspNetLocalization,
-    "/asp-net-maintenance-mode/": aspNetMaintenanceMode,
-    "/asp-net-request-validation/": aspNetRequestValidation,
-    "/console-commands/": consoleCommands,
-    "/utils/": utils,
-    "/ef-core-model-building/": efCoreModelBuilding,
-    "/hangfire-recurring-jobs/": hangfireRecurringJobs,
-    "/hosting-console-lifetime/": hostingConsoleLifetime,
-    "/mail-resend/": mailResend,
-    "/remote-commands/": remoteCommands,
-    "/serilog/": serilog,
-};
+export const sidebar: DefaultTheme.Sidebar = {
+    '/guide/': guide,
+    '/asp-net-core/': aspNetCore,
+    '/asp-net-auth-credentials/': aspNetAuthCredentials,
+    '/asp-net-auth/': aspNetAuth,
+    '/asp-net-localization/': aspNetLocalization,
+    '/asp-net-maintenance-mode/': aspNetMaintenanceMode,
+    '/asp-net-request-validation/': aspNetRequestValidation,
+    '/console-commands/': consoleCommands,
+    '/utils/': utils,
+    '/ef-core-model-building/': efCoreModelBuilding,
+    '/hangfire-recurring-jobs/': hangfireRecurringJobs,
+    '/hosting-console-lifetime/': hostingConsoleLifetime,
+    '/mail-resend/': mailResend,
+    '/remote-commands/': remoteCommands,
+    '/serilog/': serilog
+}

@@ -8,7 +8,7 @@ export default defineConfig({
     description: 'Documentation for all C#/NuGet packages in the AlmightyShogun.* monorepo.',
     cleanUrls: true,
     lastUpdated: true,
-    srcExclude: ['guide-node/**', 'CLAUDE.md'],
+    srcExclude: ['CLAUDE.md'],
     sitemap: {
         hostname: 'https://nuget.docs.shogun.ms'
     },
@@ -20,16 +20,24 @@ export default defineConfig({
     ],
     markdown: {
         config(md) {
-            md.use(groupIconMdPlugin)
+            md.use(groupIconMdPlugin as any)
         }
     },
     vite: {
         plugins: [
-            groupIconVitePlugin() as any
+            groupIconVitePlugin({
+                customIcon: {
+                    windows: 'logos:microsoft-windows-icon',
+                    linux: 'logos:linux-tux',
+                    macos: 'logos:apple',
+                    '.csproj': 'vscode-icons:file-type-csproj'
+                }
+            }) as any
         ]
     },
     themeConfig: {
         logo: '/logo.svg',
+        aside: false,
         nav,
         sidebar,
         search: {

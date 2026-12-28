@@ -1,4 +1,7 @@
 :root {
+    /* The pages use the whole width of the screen, for long lines of code. */
+    --vp-layout-max-width: 100vw;
+
     --vp-font-family-base: inter-variable, system-ui, -apple-system, sans-serif;
     --vp-font-family-mono: jetbrains-mono, ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -12,16 +15,32 @@
     --vp-home-hero-image-filter: blur(62px);
 }
 
+/* The menu does not fit next to the full search button here; show only its icon, as on a phone. */
+@media (min-width: 768px) and (max-width: 879px) {
+    .VPNavBarSearch .DocSearch-Button-Placeholder,
+    .VPNavBarSearch .DocSearch-Button-Keys {
+        display: none !important;
+    }
+}
+
 .VPHome .image-bg {
     opacity: 0.52;
     transform: translate(-50%, -50%) scale(1.07);
 }
 
 .VPHome .image-src {
-    width: 200px;
-    height: 200px;
-    max-width: 200px !important;
-    max-height: 200px !important;
+    width: 256px;
+    height: 256px;
+    max-width: 256px !important;
+    max-height: 256px !important;
+}
+
+/* The default spacing on a phone fits a 192px image; a larger one covers the title. */
+@media (max-width: 639px) {
+    .VPHome .VPHero .image {
+        margin-top: -60px;
+        margin-bottom: -16px;
+    }
 }
 
 .VPFeature {
@@ -38,36 +57,18 @@
     vertical-align: top;
 }
 
-.frontmatter-docs__section {
-    margin-top: 32px;
+/* The Apple logo is black, which is invisible on a dark tab. */
+.dark .vp-code-group [data-title='macOS']::before {
+    filter: invert(1);
 }
 
-.frontmatter-docs__table-wrap {
-    overflow-x: auto;
-}
+/* At full width, the theme subtracts half the scrollbar from the sidebar and the site title. */
+@media (min-width: 1440px) {
+    .VPSidebar {
+        width: var(--vp-sidebar-width) !important;
+    }
 
-.frontmatter-docs__table {
-    display: table;
-    width: 100%;
-}
-
-.frontmatter-docs__table th,
-.frontmatter-docs__table td {
-    vertical-align: top;
-}
-
-.frontmatter-docs__table td:first-child,
-.frontmatter-docs__table th:first-child {
-    width: 1%;
-    white-space: nowrap;
-}
-
-.frontmatter-docs__table td:nth-child(2):not(:last-child),
-.frontmatter-docs__table th:nth-child(2):not(:last-child) {
-    width: 1%;
-    white-space: nowrap;
-}
-
-.frontmatter-docs__description {
-    margin: 16px 0 0;
+    .VPNavBar.has-sidebar .title {
+        width: calc(var(--vp-sidebar-width) - 64px) !important;
+    }
 }
