@@ -23,6 +23,8 @@ node_modules/
 # Language specific settings: C#
 packages/*/bin/
 packages/*/obj/
+tests/*/bin/
+tests/*/obj/
 
 /bin/
 */bin/
