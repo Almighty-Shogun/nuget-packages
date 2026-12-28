@@ -52,7 +52,7 @@ the change made wrong. When that skill is not installed, stop: `CLAUDE.md` has t
 - Keep every XML documentation line at most 140 columns, indentation and `///` included:
 
   ```sh
-  awk 'length($0)>140 && /^[ \t]*\/\/\//' packages/<package>/*.cs
+  awk 'length>140 && /^[ \t]*\/\/\//' packages/<package>/*.cs
   ```
 
 Build afterwards with `dotnet build packages.slnx`. The build fails on missing documentation and broken `cref`s.
