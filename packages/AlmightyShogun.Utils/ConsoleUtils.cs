@@ -16,6 +16,12 @@ public static class ConsoleUtils
     /// <since>4.0.0</since>
     private static bool _cancellationPrevented;
 
+    /// <summary>
+    /// The lock that makes enabling cancellation prevention happen once.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
     private static readonly Lock _cancellationLock = new();
 
     /// <summary>
@@ -47,8 +53,7 @@ public static class ConsoleUtils
 
         try
         {
-            if (Console.CursorTop <= 0)
-                return;
+            if (Console.CursorTop <= 0) return;
 
             int line = Console.CursorTop - 1;
 
@@ -93,7 +98,8 @@ public static class ConsoleUtils
     {
         while (true)
         {
-            await Console.Out.WriteAsync($"[QUESTION] {question}: ");
+            await Console.Out.WriteAsync($"[QUESTION] {question}: ", cancellationToken);
+
             Console.ForegroundColor = ConsoleColor.Blue;
 
             try
@@ -116,7 +122,7 @@ public static class ConsoleUtils
                     Console.ResetColor();
                 }
                 catch (Exception exception) when (exception is IOException or InvalidOperationException) { }
-                
+
                 RemoveLastLine();
             }
         }
@@ -137,10 +143,10 @@ public static class ConsoleUtils
     {
         lock (_cancellationLock)
         {
-            if (_cancellationPrevented)
-                return;
+            if (_cancellationPrevented) return;
 
-            Console.CancelKeyPress += (_, e) => e.Cancel = true;
+            Console.CancelKeyPress += (_, eventArgs) => eventArgs.Cancel = true;
+
             _cancellationPrevented = true;
         }
     }
