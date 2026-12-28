@@ -19,7 +19,7 @@ returns: The same `IServiceCollection` instance with the options binding configu
 
 Binds a strongly typed options class to a configuration section, validating it against its data annotations at startup so a missing or malformed setting stops the application with a message naming the property.
 
-Resolve the result through `IOptions<T>` as usual. Set `validateDataAnnotations` to `false` for a settings type that is legitimately partial, and `validateOnStart` to `false` to defer validation to first resolution.
+Resolve the result through `IOptions<T>` as usual. Set `validateDataAnnotations` to `false` for an options type that is legitimately partial, and `validateOnStart` to `false` to defer validation to first resolution.
 
 ## Usage
 
@@ -29,15 +29,13 @@ Resolve the result through `IOptions<T>` as usual. Set `validateDataAnnotations`
 using AlmightyShogun.Utils;
 using Microsoft.Extensions.DependencyInjection;
 
-builder.Services.AddConfiguration<MailSettings>(
-    builder.Configuration.GetSection("Mail")
-);
+builder.Services.AddConfiguration<MailOptions>(builder.Configuration.GetSection("Mail"));
 ```
 
-```csharp [MailSettings.cs]
+```csharp [MailOptions.cs]
 using System.ComponentModel.DataAnnotations;
 
-public sealed class MailSettings
+public sealed class MailOptions
 {
     [Required]
     [EmailAddress]
