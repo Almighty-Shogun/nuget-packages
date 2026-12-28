@@ -10,9 +10,9 @@ All commit messages, branches, issues and pull requests are in English.
   [nuget.org](https://www.nuget.org/) when a GitHub release is published, so `main` can be ahead
   of the latest release.
 - **Work branches**: every change to the code in `packages/` or `tests/` goes on its own branch and reaches `main`
-  through a pull request, together with the tests and documentation that belong to it. Any other change is committed
-  to `main` directly: instructions, configuration, the documentation site, and text inside a package, such as its
-  README, its `CLAUDE.md` or XML documentation.
+  through a pull request, together with the tests, documentation pages, README, `CLAUDE.md` and XML documentation
+  that belong to it. Any other change is committed to `main` directly: instructions, configuration, the documentation
+  site, and a change that is only text inside a package (its README, its `CLAUDE.md` or XML documentation).
 
 The prefix of a work branch says what kind of change it holds:
 
@@ -43,8 +43,8 @@ the message starts in lowercase: `fix: correct cycle detection in validation rul
   `Chore`, `Docs` or `Test`.
 - The tests run on Linux and Windows for every pull request that is not a draft and changes `packages/`, `tests/`, the
   test workflow `.github/workflows/ci.yml`, its actions in `.github/actions/` or one of the shared build files in the
-  root: `Directory.Build.props`,
-  `Directory.Packages.props`, `global.json`, `packages.slnx` and `nuget.config`. Both must pass before it is merged.
+  root: `Directory.Build.props`, `Directory.Packages.props`, `global.json`, `packages.slnx` and `nuget.config`. Both
+  must pass before it is merged.
 
 ## 🔨 Building and testing
 

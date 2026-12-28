@@ -122,9 +122,10 @@ validation rules: read it before you write a page. High-level:
 - Do not commit, push or open a pull request unless the user asks.
 - Run the `check-code` skill before every commit, push and pull request with C# code.
 - Open a pull request only for a change to the code in `packages/` or `tests/`, one per package, with its tests and
-  the documentation that belongs to it. Commit any other change to `main` directly, without a branch or a pull request:
-  configuration, instructions, the documentation site, and text inside a package, such as its README.md, its CLAUDE.md
-  or XML documentation.
+  everything else that belongs to that package's change: its documentation pages, its README.md, its CLAUDE.md and XML
+  documentation. Commit any other change to `main` directly, without a branch or a pull request: configuration,
+  instructions, the documentation site, and a change that is only text inside a package (its README.md, its CLAUDE.md
+  or XML documentation).
 - `.github/CONTRIBUTING.md` owns the rules for branch names, commit messages and pull requests.
 
 ## Releasing
