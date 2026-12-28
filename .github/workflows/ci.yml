@@ -1,0 +1,71 @@
+name: 🧪 Run tests
+
+on:
+    pull_request:
+        types: [ opened, reopened, synchronize, ready_for_review ]
+        paths:
+            - packages/**
+            - tests/**
+            - Directory.Build.props
+            - Directory.Packages.props
+            - global.json
+            - nuget.config
+            - packages.slnx
+            - .github/workflows/ci.yml
+            - .github/actions/**
+
+concurrency:
+    group: ci-${{ github.event.pull_request.number }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    test:
+        runs-on: ${{ matrix.os }}
+        name: 🧪 Test packages (${{ matrix.os }})
+        # A draft is not tested; "Ready for review" starts the run.
+        if: ${{ !github.event.pull_request.draft }}
+
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ ubuntu-latest, windows-latest ]
+
+        defaults:
+            run:
+                shell: bash
+
+        steps:
+            -   name: 👀 Checkout
+                uses: actions/checkout@v6
+
+            -   name: ⚙️ Setup .NET SDK
+                uses: actions/setup-dotnet@v5
+                with:
+                    dotnet-version: 11.0.x
+
+            -   name: 🔍 Collect test projects
+                id: collect
+                uses: ./.github/actions/collect-projects
+                with:
+                    pattern: tests/*/*.Tests.csproj
+                    allow-empty: 'true'
+
+            -   name: 🧪 Run tests
+                env:
+                    TEST_PROJECTS: ${{ steps.collect.outputs.projects }}
+                run: |
+                    failed=()
+
+                    for project in $TEST_PROJECTS; do
+                        echo "::group::$project"
+                        dotnet test --project tests/$project || failed+=("$project")
+                        echo "::endgroup::"
+                    done
+
+                    if (( ${#failed[@]} )); then
+                        echo "::error::Tests failed in ${failed[*]}"
+                        exit 1
+                    fi

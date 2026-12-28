@@ -1,0 +1,46 @@
+name: 🔍 Collect projects
+description: Collects the folder names of the projects whose project file matches a pattern.
+
+inputs:
+    pattern:
+        description: The glob of the project files, for example tests/*/*.Tests.csproj
+        required: true
+    allow-empty:
+        description: Whether no match is allowed; the output is then empty instead of the step failing
+        default: 'false'
+
+outputs:
+    projects:
+        description: The folder names of the matching projects, separated by spaces
+        value: ${{ steps.collect.outputs.projects }}
+
+runs:
+    using: composite
+
+    steps:
+        -   id: collect
+            shell: bash
+            env:
+                PATTERN: ${{ inputs.pattern }}
+                ALLOW_EMPTY: ${{ inputs.allow-empty }}
+            run: |
+                shopt -s nullglob
+                projects=()
+
+                for project in $PATTERN; do
+                    projects+=("$(basename "$(dirname "$project")")")
+                done
+
+                if (( ! ${#projects[@]} )); then
+                    if [[ "$ALLOW_EMPTY" == "true" ]]; then
+                        echo "::notice::No project file matches '$PATTERN'."
+                        echo "projects=" >> "$GITHUB_OUTPUT"
+                        exit 0
+                    fi
+
+                    echo "::error::No project file matches '$PATTERN'."
+                    exit 1
+                fi
+
+                echo "::notice::Found ${projects[*]}"
+                echo "projects=${projects[*]}" >> "$GITHUB_OUTPUT"
