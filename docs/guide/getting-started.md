@@ -4,7 +4,7 @@ This guide shows how to install one or more `AlmightyShogun.*` packages and use 
 
 ## Prerequisites
 
-- .NET 10 SDK.
+- .NET 11 SDK.
 - ASP.NET Core when using any `AlmightyShogun.AspNet.*` package.
 - Entity Framework Core when using `AlmightyShogun.EntityFrameworkCore.ModelBuilding` or `AlmightyShogun.AspNet.Auth.Credentials`.
 - Hangfire when using `AlmightyShogun.Hangfire.RecurringJobs`.

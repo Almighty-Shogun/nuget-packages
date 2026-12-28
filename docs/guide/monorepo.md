@@ -1,6 +1,6 @@
 # Monorepo
 
-This repository contains the `AlmightyShogun.*` NuGet packages and the VitePress documentation site that describes them. Package source lives under `packages/`, documentation under `docs/`, and `packages.sln` is the solution that builds every package together.
+This repository contains the `AlmightyShogun.*` NuGet packages, their tests, and the VitePress documentation site that describes them. Package source lives under `packages/`, the test projects under `tests/`, documentation under `docs/`, and `packages.slnx` is the solution that contains every package and test project.
 
 ```text
 nuget-packages/
@@ -19,14 +19,28 @@ nuget-packages/
         AlmightyShogun.RemoteCommands/
         AlmightyShogun.Serilog/
         AlmightyShogun.Utils/
+    tests/
+        AlmightyShogun.*/
+        Directory.Build.props
+        Directory.Packages.props
     docs/
         .vitepress/
         guide/
         index.md
-    .github/workflows/release.yml
+    .github/
+        actions/
+            collect-projects/
+        workflows/
+            ci.yml
+            docs.yml
+            release.yml
+        CONTRIBUTING.md
+    Directory.Build.props
     Directory.Packages.props
+    global.json
+    nuget.config
     package.json
-    packages.sln
+    packages.slnx
     wrangler.toml
 ```
 
@@ -88,25 +102,28 @@ AlmightyShogun.RemoteCommands
 
 `AlmightyShogun.Utils`, `AlmightyShogun.EntityFrameworkCore.ModelBuilding`, and `AlmightyShogun.Serilog` reference no other package here; they depend only on framework and NuGet references.
 
-## Building
+## Building and testing
 
-Build the full package solution from the repository root:
+Build the full solution from the repository root:
 
 ```sh
-dotnet build packages.sln
+dotnet build packages.slnx
 ```
 
-Build one package when working inside it:
+Build and test one package when working inside it:
 
 ```sh
 dotnet build packages/AlmightyShogun.Utils/AlmightyShogun.Utils.csproj
+dotnet test --project tests/AlmightyShogun.Utils
 ```
 
-NuGet package versions are declared centrally in `Directory.Packages.props`, so a `.csproj` lists a `PackageReference` without a version. The release workflow builds and packs in dependency order before publishing to NuGet; local work should build and validate, never publish.
+The tests of a package are in `tests/<package>/<package>.Tests.csproj` and use xUnit v3. `.github/workflows/ci.yml` runs every test project on Linux and Windows for each pull request that changes the packages, the tests, or the shared build files.
+
+`Directory.Build.props` sets the target framework (`net11.0`), nullable reference types, implicit usings, the XML documentation file, and the shared package metadata for every package. NuGet package versions are declared centrally in `Directory.Packages.props`, so a `.csproj` lists a `PackageReference` without a version. The release workflow builds and packs every project under `packages/` before publishing to NuGet; local work should build and validate, never publish.
 
 ## Documentation
 
-The documentation site is a Bun workspace under `docs/`. Install dependencies from the repository root and run the docs scripts through the root package scripts. The root `wrangler.toml` holds the Cloudflare deployment configuration the release workflow uses.
+The documentation site is a Bun workspace under `docs/`. Install dependencies from the repository root and run the docs scripts through the root package scripts. The root `wrangler.toml` holds the Cloudflare deployment configuration that `.github/workflows/docs.yml` uses.
 
 ```sh
 bun install
@@ -118,4 +135,4 @@ Package documentation lives directly under `docs/{package-slug}/`. For example, 
 
 ## Versioning
 
-Packages are versioned together. A GitHub release tag becomes the package version CI uses when it builds, packs, and publishes every package. New XML documentation added during normal development uses `<since>Unreleased</since>` until the release process replaces it with the release version.
+Packages are versioned together. A GitHub release tag becomes the package version `.github/workflows/release.yml` uses when it builds, packs, and publishes every package. New XML documentation added during normal development uses `<since>Unreleased</since>` until the release process replaces it with the release version.
