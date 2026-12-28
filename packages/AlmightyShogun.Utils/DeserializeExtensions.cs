@@ -20,21 +20,6 @@ public static class DeserializeExtensions
     private static JsonSerializerOptions DefaultOptions { get; } = CreateDefaultOptions();
 
     /// <summary>
-    /// Creates the default read-only JSON serializer options.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private static JsonSerializerOptions CreateDefaultOptions()
-    {
-        JsonSerializerOptions options = new(JsonSerializerDefaults.Web);
-
-        options.MakeReadOnly(true);
-
-        return options;
-    }
-
-    /// <summary>
     /// Provides JSON deserialization for strings.
     /// </summary>
     ///
@@ -127,5 +112,20 @@ public static class DeserializeExtensions
             JsonSerializerOptions? options = null,
             CancellationToken cancellationToken = default
         ) => JsonSerializer.DeserializeAsync<T>(stream, options ?? DefaultOptions, cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates the default read-only JSON serializer options.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    private static JsonSerializerOptions CreateDefaultOptions()
+    {
+        JsonSerializerOptions options = new(JsonSerializerDefaults.Web);
+
+        options.MakeReadOnly(true);
+
+        return options;
     }
 }
