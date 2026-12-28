@@ -4,9 +4,7 @@ Console primitives for a command-line application: naming the window, prompting 
 
 ## Title
 
-Sets the console window title. A thin wrapper over `Console.Title`, provided so startup code reads consistently alongside the other helpers.
-
-Setting the title is not supported on every platform and terminal. Where it is unsupported the value is ignored rather than throwing.
+Sets the console window title through `Console.Title`, catching nothing. A Unix terminal without title support ignores the value, Windows throws `IOException` when setting it fails, and Android, iOS, tvOS, and browser throw `PlatformNotSupportedException`.
 
 ```csharp
 using AlmightyShogun.Utils;
@@ -42,23 +40,17 @@ public static void RemoveLastLine();
 
 ## AskQuestionAsync
 
-Prompts on the console and waits for an answer, repeating the prompt until one is available. The typed input is coloured, and the prompt line is erased once answered, so a sequence of questions does not fill the screen with what was already asked.
+Prompts on the console and waits for an answer, repeating the prompt until one is available. The typed input is colored, and the prompt line is erased once answered, so a sequence of questions does not fill the screen with what was already asked.
 
 Passing no `defaultValue` makes the question mandatory: an empty line re-asks rather than returning, and only a typed answer or a closed input stream ends the loop. The result is null only for a mandatory question whose input stream ended.
 
-`Console.In` reads synchronously whatever is asked of it, so awaiting this yields no thread back while a reader is typing. The asynchronous shape is for composing with asynchronous callers, not for scaling. The cancellation token is observed between reads, so it takes effect once the pending line is submitted rather than interrupting someone part way through typing one.
+`Console.In` reads synchronously whatever is asked of it, so awaiting this yields no thread back while a reader is typing. The asynchronous shape is for composing with asynchronous callers, not for scaling. The cancellation token is checked only when a read starts, so it never interrupts a line part way through typing: a submitted answer is still returned, and the token throws `OperationCanceledException` at the next read.
 
 ```csharp
 using AlmightyShogun.Utils;
 
-string? environment = await ConsoleUtils.AskQuestionAsync(
-    "What is the environment?",
-    "staging"
-);
-string? name = await ConsoleUtils.AskQuestionAsync(
-    "Service name",
-    cancellationToken: cancellationToken
-);
+string? environment = await ConsoleUtils.AskQuestionAsync("What is the environment?", "staging");
+string? name = await ConsoleUtils.AskQuestionAsync("Service name", cancellationToken: cancellationToken);
 ```
 
 ::: tip
@@ -68,11 +60,7 @@ A redirected or closed input stream ends the prompt rather than looping on it. W
 ### Type signature
 
 ```csharp
-public static Task<string?> AskQuestionAsync(
-    string question,
-    string? defaultValue = null,
-    CancellationToken cancellationToken = default
-);
+public static Task<string?> AskQuestionAsync(string question, string? defaultValue = null, CancellationToken cancellationToken = default);
 ```
 
 ## PreventCancellation

@@ -1,6 +1,6 @@
 # Installation
 
-Install `AlmightyShogun.Utils` in applications or packages that need the shared helper APIs directly. The package targets `net10.0` and depends on the Microsoft configuration, options, and dependency-injection abstractions.
+Install `AlmightyShogun.Utils` in applications or packages that need the shared helper APIs directly. The package targets `net11.0` and depends on the Microsoft configuration, options, and dependency-injection abstractions.
 
 ```sh
 dotnet add package AlmightyShogun.Utils
@@ -10,12 +10,9 @@ dotnet add package AlmightyShogun.Utils
 
 ### Package references
 
-- `Microsoft.Extensions.Configuration.Abstractions` `10.0.11` &mdash; provides `IConfigurationSection` for options binding.
-- `Microsoft.Extensions.Configuration.Binder` `10.0.11` &mdash; binds configuration sections to strongly typed options.
-- `Microsoft.Extensions.DependencyInjection.Abstractions` `10.0.11` &mdash; provides `IServiceCollection` and service lifetime types.
-- `Microsoft.Extensions.Options` `10.0.11` &mdash; provides the options infrastructure.
-- `Microsoft.Extensions.Options.ConfigurationExtensions` `10.0.11` &mdash; connects options to configuration binding.
-- `Microsoft.Extensions.Options.DataAnnotations` `10.0.11` &mdash; enables data-annotation validation for configured options.
+- `Microsoft.Extensions.Configuration.Binder` `11.0.1` &mdash; binds configuration sections to strongly typed options.
+- `Microsoft.Extensions.Options.ConfigurationExtensions` `11.0.1` &mdash; connects options to configuration binding.
+- `Microsoft.Extensions.Options.DataAnnotations` `11.0.1` &mdash; enables data-annotation validation for configured options.
 
 ## Usage
 
@@ -28,9 +25,7 @@ using Microsoft.Extensions.DependencyInjection;
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Services
-    .AddConfiguration<ImportSettings>(
-        builder.Configuration.GetSection("Import")
-    )
+    .AddConfiguration<ImportOptions>(builder.Configuration.GetSection("Import"))
     .RegisterOnInherit<IImportStep>(ServiceLifetime.Transient)
     .AddService<NotificationsRegistry>();
 ```

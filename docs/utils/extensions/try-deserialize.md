@@ -15,7 +15,7 @@ returns: '`true` when a non-null value was read; otherwise `false`.'
 
 Deserializes a JSON string into `T` without throwing on invalid input, for a request body, queue message, or user-supplied file where malformed JSON is an expected outcome.
 
-Returns `false` for a malformed payload and for the JSON literal `null`, so a `true` result always yields something usable; any other failure still throws, so a genuine programming error is not swallowed. `result` comes first because an `out` parameter cannot follow an optional one, and there is no stream equivalent because `out` is not allowed on async methods, so a stream uses [`DeserializeAsync`](./deserialize-async).
+Returns `false` for a malformed payload, for a `NotSupportedException` such as a target type the serializer cannot handle, and for the JSON literal `null`, so a `true` result always yields something usable; any other exception still throws. A stream uses [`DeserializeAsync`](./deserialize-async) instead.
 
 ## Usage
 
@@ -57,8 +57,5 @@ public sealed record Order(int OrderId, string CustomerName);
 ## Type signature
 
 ```csharp
-public bool TryDeserialize<T>(
-    [NotNullWhen(true)] out T? result,
-    JsonSerializerOptions? options = null
-);
+public bool TryDeserialize<T>([NotNullWhen(true)] out T? result, JsonSerializerOptions? options = null);
 ```

@@ -9,14 +9,14 @@ params:
       type: CancellationToken
       default: default
 
-returns: A task containing the deserialized value, or `null` when the JSON payload resolves to null.
+returns: A `ValueTask<T?>` containing the deserialized value, or `null` when the JSON payload resolves to null.
 ---
 
 # DeserializeAsync
 
 Deserializes a readable stream into `T` without buffering it into a string first, for file and network streams. Use [`TryDeserialize`](./try-deserialize) when the JSON is already in memory.
 
-The stream is read from its current position and is not disposed, and a malformed payload throws `JsonException`, which must be caught at the call site because `out` parameters are not allowed on async methods.
+The stream is read from its current position and is not disposed; a malformed payload throws `JsonException` and a `T` the serializer cannot handle throws `NotSupportedException`, which the caller must catch.
 
 ## Usage
 
@@ -27,9 +27,7 @@ using AlmightyShogun.Utils;
 
 await using FileStream stream = File.OpenRead("orders.json");
 
-Order[]? orders = await stream.DeserializeAsync<Order[]>(
-    cancellationToken: cancellationToken
-);
+Order[]? orders = await stream.DeserializeAsync<Order[]>(cancellationToken: cancellationToken);
 ```
 
 ```csharp [ExplicitOptions.cs]
@@ -55,8 +53,5 @@ public sealed record Order(int OrderId, string CustomerName);
 ## Type signature
 
 ```csharp
-public Task<T?> DeserializeAsync<T>(
-    JsonSerializerOptions? options = null,
-    CancellationToken cancellationToken = default
-);
+public ValueTask<T?> DeserializeAsync<T>(JsonSerializerOptions? options = null, CancellationToken cancellationToken = default);
 ```

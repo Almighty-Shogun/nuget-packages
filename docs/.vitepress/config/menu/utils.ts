@@ -24,7 +24,7 @@ export const utils: DefaultTheme.SidebarItem[] = [
         text: 'Attributes',
         collapsed: false,
         items: [
-            { text: 'SkipAutoRegistration', link: '/utils/attributes/skip-auto-registration' }
+            { text: 'SkipAutoRegistration', link: '/utils/attributes/skip-auto-registration-attribute' }
         ]
     },
     {

@@ -34,7 +34,7 @@ public sealed class HelpCommand : ConsoleCommandBase
 ```
 
 ::: warning
-This does not apply [`SkipAutoRegistrationAttribute`](/utils/attributes/skip-auto-registration), which registration does. A command carrying that attribute appears in a listing built from here while being unreachable at the prompt.
+This does not apply [`SkipAutoRegistrationAttribute`](/utils/attributes/skip-auto-registration-attribute), which registration does. A command carrying that attribute appears in a listing built from here while being unreachable at the prompt.
 :::
 
 ### Type signature
