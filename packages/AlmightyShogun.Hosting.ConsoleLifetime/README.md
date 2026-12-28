@@ -3,7 +3,7 @@
 A C# library that adds hosting helpers for custom console lifetime behavior.
 
 ## 📃 Prerequisites
-- **[.NET](https://dotnet.microsoft.com/)**: >= 10
+- **[.NET](https://dotnet.microsoft.com/)**: >= 11
 
 ## 📦 Building
 

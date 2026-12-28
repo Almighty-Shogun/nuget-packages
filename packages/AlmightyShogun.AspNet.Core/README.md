@@ -3,7 +3,7 @@
 A C# library that adds standardized HTTP error responses, exception handling, and request helpers to ASP.NET Core.
 
 ## 📃 Prerequisites
-- **[.NET](https://dotnet.microsoft.com/)**: >= 10
+- **[.NET](https://dotnet.microsoft.com/)**: >= 11
 
 ## 📦 Building
 

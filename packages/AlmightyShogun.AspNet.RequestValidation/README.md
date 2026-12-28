@@ -4,7 +4,7 @@ A C# library that adds attribute and fluent request validation with standardized
 
 ## 📃 Prerequisites
 
-- **[.NET](https://dotnet.microsoft.com/)**: >= 10
+- **[.NET](https://dotnet.microsoft.com/)**: >= 11
 
 ## 📦 Building
 

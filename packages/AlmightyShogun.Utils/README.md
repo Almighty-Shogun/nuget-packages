@@ -3,7 +3,7 @@
 A C# library that adds assembly-scanning service registration, validated configuration binding, JSON deserialization, and console helpers.
 
 ## 📃 Prerequisites
-- **[.NET](https://dotnet.microsoft.com/)**: >= 10
+- **[.NET](https://dotnet.microsoft.com/)**: >= 11
 
 ## 📦 Building
 

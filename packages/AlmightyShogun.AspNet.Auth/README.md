@@ -3,7 +3,7 @@
 A C# library that adds JWT bearer authentication, refresh-token cookie helpers, and app-scoped permission authorization to ASP.NET Core APIs.
 
 ## 📃 Prerequisites
-- **[.NET](https://dotnet.microsoft.com/)**: >= 10
+- **[.NET](https://dotnet.microsoft.com/)**: >= 11
 
 ## 📦 Building
 

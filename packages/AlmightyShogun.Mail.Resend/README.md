@@ -3,7 +3,7 @@
 A C# library that sends branded templated emails through Resend.
 
 ## 📃 Prerequisites
-- **[.NET](https://dotnet.microsoft.com/)**: >= 10
+- **[.NET](https://dotnet.microsoft.com/)**: >= 11
 
 ## 📦 Building
 

@@ -24,7 +24,7 @@ A collection of NuGet packages I use in (personal) projects.
 - **[Utils](packages/AlmightyShogun.Utils)**: `AlmightyShogun.Utils`
 
 ## 📃 Prerequisites
-- **[.NET](https://dotnet.microsoft.com/)**: >= 10
+- **[.NET](https://dotnet.microsoft.com/)**: >= 11
 
 ## ℹ️ Package versioning
 This repository contains multiple **NuGet** packages maintained together as a single workspace.

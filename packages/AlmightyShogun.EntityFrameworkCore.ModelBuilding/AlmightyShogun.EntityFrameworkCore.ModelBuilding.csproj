@@ -1,29 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <Nullable>enable</Nullable>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <TargetFramework>net10.0</TargetFramework>
-
-        <Authors>Almighty-Shogun</Authors>
         <PackageId>AlmightyShogun.EntityFrameworkCore.ModelBuilding</PackageId>
         <RootNamespace>AlmightyShogun.EntityFrameworkCore.ModelBuilding</RootNamespace>
-        <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
-        <PackageIcon>icon.png</PackageIcon>
-        <PackageReadmeFile>README.md</PackageReadmeFile>
-        <PackageLicenseExpression>MIT</PackageLicenseExpression>
         <Description>A C# library that adds Entity Framework Core model-building helpers for relationships, indexes, enum storage, and eager loading.</Description>
 
-        <RepositoryType>git</RepositoryType>
-        <RepositoryUrl>https://github.com/Almighty-Shogun/nuget-packages</RepositoryUrl>
         <PackageProjectUrl>https://github.com/Almighty-Shogun/nuget-packages/tree/main/packages/AlmightyShogun.EntityFrameworkCore.ModelBuilding</PackageProjectUrl>
     </PropertyGroup>
-
-    <ItemGroup>
-        <None Include="icon.png" Pack="true" PackagePath=""/>
-        <None Update="README.md" Pack="true" PackagePath=""/>
-    </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="Microsoft.EntityFrameworkCore"/>

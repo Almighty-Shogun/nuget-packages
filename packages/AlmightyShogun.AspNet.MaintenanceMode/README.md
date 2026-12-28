@@ -4,7 +4,7 @@ A C# library that adds file-backed maintenance mode middleware and services to A
 
 ## 📃 Prerequisites
 
-- **[.NET](https://dotnet.microsoft.com/)**: >= 10
+- **[.NET](https://dotnet.microsoft.com/)**: >= 11
 
 ## 📦 Building
 

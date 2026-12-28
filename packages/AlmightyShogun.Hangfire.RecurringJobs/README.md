@@ -3,7 +3,7 @@
 A C# library that adds attribute-based recurring job registration for Hangfire.
 
 ## 📃 Prerequisites
-- **[.NET](https://dotnet.microsoft.com/)**: >= 10
+- **[.NET](https://dotnet.microsoft.com/)**: >= 11
 
 ## 📦 Building
 

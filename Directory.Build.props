@@ -1,0 +1,26 @@
+<Project>
+    <PropertyGroup>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <TargetFramework>net11.0</TargetFramework>
+
+        <Authors>Almighty-Shogun</Authors>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+        <PackageIcon>icon.png</PackageIcon>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+
+        <RepositoryType>git</RepositoryType>
+        <RepositoryUrl>https://github.com/Almighty-Shogun/nuget-packages</RepositoryUrl>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(IsPackable)' != 'false'">
+        <None Include="$(MSBuildThisFileDirectory)icon.png" Pack="true" PackagePath=""/>
+        <None Include="$(MSBuildProjectDirectory)/README.md" Pack="true" PackagePath=""/>
+    </ItemGroup>
+</Project>
