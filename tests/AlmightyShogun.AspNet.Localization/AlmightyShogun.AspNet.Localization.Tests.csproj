@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <RootNamespace>AlmightyShogun.AspNet.Localization.Tests</RootNamespace>
+
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+
+        <!-- Unknown cultures fail as in invariant-globalization hosts, so the invariant fallback can be tested. -->
+        <PredefinedCulturesOnly>true</PredefinedCulturesOnly>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Using Include="Xunit"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Include="xunit.v3"/>
+        <PackageReference Include="Microsoft.AspNetCore.TestHost"/>
+        <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../../packages/AlmightyShogun.AspNet.Localization/AlmightyShogun.AspNet.Localization.csproj"/>
+    </ItemGroup>
+
+</Project>
