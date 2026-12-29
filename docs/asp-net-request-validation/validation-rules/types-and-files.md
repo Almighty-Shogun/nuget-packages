@@ -208,7 +208,7 @@ Dimensions are read from the header of a PNG, GIF, JPEG, WebP, BMP, TIFF, ICO, A
 
 An ICO is read from the PNG or BMP header of each image, and fails when one of those headers does not match the icon directory. A TIFF is read from each of its pages, and fails with more than 64 pages or with sub-image directories.
 
-An AVIF or HEIC file is read from its container without decoding the image. It reports the size of its primary item, which for a grid or overlay is the output size, cropped by the primary item's `clap` property and with width and height swapped when its `irot` property rotates it by 90 or 270 degrees, in the order the file lists them. An image sequence, a file with a movie box or a second metadata box, a primary item that is scaled by `iscl` or is not an AV1, HEVC, grid or overlay image, and a grid or overlay whose data lies past the bytes read report no dimensions, so they fail.
+An AVIF or HEIC file is read from its container without decoding the image. It reports the size of its primary item, which for a grid or overlay is the output size, cropped by the primary item's `clap` property and with width and height swapped when its `irot` property rotates it by 90 or 270 degrees, in the order the file lists them; with a crop, the largest size is the uncropped image and the smallest the cropped one. An image sequence, a file with a movie box or a second metadata box, a primary item that is scaled by `iscl` or is not an AV1, HEVC, grid or overlay image, and a grid or overlay whose data lies past the bytes read report no dimensions, so they fail.
 
 A TIFF larger than 1 MiB whose image file directories come after the image data, and an AVIF or HEIC file whose metadata box ends past that first 1 MiB, report no dimensions, so they fail.
 
