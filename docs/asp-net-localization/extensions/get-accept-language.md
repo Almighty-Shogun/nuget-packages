@@ -1,10 +1,10 @@
 ---
-returns: The preferred language when the header contains a well-formed language tag; otherwise `null`.
+returns: The preferred language, always matching the language-tag shape; `null` when the header is absent or leaves no usable entry.
 ---
 
 # GetAcceptLanguage
 
-Reads the highest-ranked language from the request `Accept-Language` header. The header is a ranked list, and this returns the top of it after the quality values are applied, so `nl;q=0.2,fr;q=0.9` yields `fr` rather than `nl`. Malformed tags and the `*` wildcard are discarded first, so it returns the best *valid* entry, and `null` only when the header is absent or holds no valid tag at all.
+Reads the highest-ranked language from the request `Accept-Language` header after the quality values are applied, so `nl;q=0.2,fr;q=0.9` yields `fr` rather than `nl`. It returns the first entry of [`GetAcceptLanguages`](./get-accept-languages), so the `*` wildcard, entries weighted `0`, and anything that does not match the language-tag shape are skipped first.
 
 ## Usage
 
@@ -22,7 +22,7 @@ public sealed class PreferencesController : ControllerBase
 ```
 
 ::: warning
-Rejecting a malformed tag is a security boundary, not a formatting nicety. The returned value is used to build a filesystem path when message files are resolved, so an unvalidated header would allow directory traversal out of the messages directory.
+The returned value is used as a directory name when message files are resolved, so only a value matching the language-tag shape is returned: two or three letters, then `-` separated parts of two to eight letters or digits. An entry the ASP.NET Core header parser reads only partly contributes the part it read, so `../en` yields `en`, never a path.
 :::
 
 <FrontmatterDocs/>

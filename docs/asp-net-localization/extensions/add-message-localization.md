@@ -1,7 +1,7 @@
 ---
 params:
     - name: configuration
-      description: Application configuration, read for the optional `Localization` section.
+      description: Application configuration. The optional `Localization` section is bound to [`LocalizationOptions`](../configuration) and validated at startup.
       type: IConfiguration
 
 returns: The same `IServiceCollection` instance with message localization registered.
@@ -9,9 +9,7 @@ returns: The same `IServiceCollection` instance with message localization regist
 
 # AddMessageLocalization
 
-Registers message resolution: the language provider that negotiates a language from the request, the message provider that reads the `messages/` directory, and the resolver that turns a message key into localized text.
-
-Anything that produces localized text depends on it, including the error responses, validation messages, and maintenance notices of the other ASP.NET packages. None of them register it, so an application that uses any of those calls this once itself.
+Registers message resolution: the [language provider](../services/language-provider) that negotiates a language from the request, the message provider that reads the `messages/` directories, and the [resolver](../services/message-resolver) that turns a message key into localized text. An `ILanguageProvider` or `IMessageResolver` registered before this call is kept, so registering a custom implementation first replaces the default. The ASP.NET Core, Auth, Auth Credentials, and Request Validation packages resolve their messages through it but never register it, so an application using any of them calls this once itself.
 
 ## Usage
 
@@ -30,7 +28,5 @@ app.UseMessageLocalization();
 ## Type signature
 
 ```csharp
-public IServiceCollection AddMessageLocalization(
-    IConfiguration configuration
-);
+public IServiceCollection AddMessageLocalization(IConfiguration configuration);
 ```

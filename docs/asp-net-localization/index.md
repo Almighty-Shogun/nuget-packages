@@ -33,13 +33,10 @@ using AlmightyShogun.AspNet.Localization;
 
 [ApiController]
 [Route("sessions")]
-public sealed class SessionsController(
-    IMessageResolver messageResolver
-) : ControllerBase
+public sealed class SessionsController(IMessageResolver messageResolver) : ControllerBase
 {
     [HttpGet]
-    public IActionResult Get()
-        => Ok(messageResolver.Resolve("auth.failed"));
+    public IActionResult Get() => Ok(messageResolver.Resolve("auth.failed"));
 }
 ```
 

@@ -1,4 +1,9 @@
 ---
+params:
+    - name: language
+      description: Value written to the `Content-Language` header. A blank value or one carrying a control character is refused.
+      type: string
+
 returns: '`true` when the header was set; `false` when the response had already started, or the value was blank or carried a control character, and nothing was written.'
 ---
 
@@ -17,11 +22,11 @@ using AlmightyShogun.AspNet.Localization;
 public sealed class LegalController : ControllerBase
 {
     [HttpGet("terms")]
-    public IActionResult GetTerms()
+    public async Task<IActionResult> GetTerms()
     {
         Response.TrySetContentLanguage("en");
 
-        return Ok(LoadCanonicalEnglishTerms());
+        return Content(await System.IO.File.ReadAllTextAsync("legal/terms.en.md"), "text/markdown");
     }
 }
 ```
