@@ -5,7 +5,9 @@ namespace AlmightyShogun.AspNet.Auth;
 /// <summary>
 /// Represents a required authorization permission.
 /// </summary>
+///
 /// <param name="permission">The required permission.</param>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>2.3.0</since>
 internal sealed class PermissionRequirement(string permission) : IAuthorizationRequirement
@@ -13,6 +15,7 @@ internal sealed class PermissionRequirement(string permission) : IAuthorizationR
     /// <summary>
     /// The permission required for authorization.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>2.3.0</since>
     public string Permission { get; } = permission;

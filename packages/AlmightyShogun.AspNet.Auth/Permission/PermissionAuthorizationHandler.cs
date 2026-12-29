@@ -5,6 +5,7 @@ namespace AlmightyShogun.AspNet.Auth;
 /// <summary>
 /// Authorizes users based on their granted permissions.
 /// </summary>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>2.3.0</since>
 internal sealed class PermissionAuthorizationHandler : AuthorizationHandler<PermissionRequirement>
@@ -16,7 +17,9 @@ internal sealed class PermissionAuthorizationHandler : AuthorizationHandler<Perm
             .Any(claim => Satisfies(claim.Value, requirement.Permission));
 
         if (hasPermission)
+        {
             context.Succeed(requirement);
+        }
 
         return Task.CompletedTask;
     }
@@ -24,12 +27,16 @@ internal sealed class PermissionAuthorizationHandler : AuthorizationHandler<Perm
     /// <summary>
     /// Checks whether a granted permission satisfies a requirement, including wildcard grants.
     /// </summary>
+    ///
     /// <param name="granted">The granted permission.</param>
     /// <param name="required">The required permission.</param>
+    ///
     /// <returns>Whether the permission requirement is satisfied.</returns>
+    ///
     /// <remarks>
     /// Wildcards use the <c>.*</c> suffix and apply only to granted permissions.
     /// </remarks>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool Satisfies(string granted, string required)

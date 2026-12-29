@@ -35,7 +35,7 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 /// <since>4.0.0</since>
 internal sealed class AuthSessionService<TUser>(
     AuthDbContext<TUser> databaseContext,
-    IOptions<AuthSettings> authOptions,
+    IOptions<AuthOptions> authOptions,
     IOptions<AuthCredentialsSettings> credentialOptions,
     IAppHostResolver appHostResolver,
     AuthLockoutGuard<TUser> lockoutGuard,

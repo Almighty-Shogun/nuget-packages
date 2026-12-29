@@ -1,12 +1,12 @@
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
-using System.ComponentModel.DataAnnotations;
 
 namespace AlmightyShogun.AspNet.Auth;
 
 /// <summary>
 /// Creates symmetric signing keys from configured secrets.
 /// </summary>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal static class AuthSigningKey
@@ -14,6 +14,7 @@ internal static class AuthSigningKey
     /// <summary>
     /// The minimum signing key length in bytes.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     internal const int MinimumSecretBytes = 32;
@@ -21,11 +22,15 @@ internal static class AuthSigningKey
     /// <summary>
     /// Creates a symmetric signing key from a UTF-8 encoded secret.
     /// </summary>
+    ///
     /// <param name="secret">The signing secret.</param>
+    ///
     /// <returns>The symmetric security key.</returns>
+    ///
     /// <exception cref="InvalidOperationException">
     /// Thrown when the encoded secret is shorter than the required minimum.
     /// </exception>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     internal static SymmetricSecurityKey Create(string secret)
