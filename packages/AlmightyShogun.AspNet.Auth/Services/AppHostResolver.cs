@@ -1,4 +1,3 @@
-
 using System.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Options;
@@ -8,32 +7,37 @@ namespace AlmightyShogun.AspNet.Auth;
 /// <summary>
 /// Resolves applications from request hosts using configured mappings and localhost fallback.
 /// </summary>
-/// <param name="authSettings">The authentication settings.</param>
+///
+/// <param name="authOptions">The authentication options.</param>
 /// <param name="httpContextAccessor">The HTTP context accessor.</param>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>2.3.0</since>
-internal sealed class AppHostResolver(IOptions<AuthSettings> authSettings, IHttpContextAccessor httpContextAccessor) : IAppHostResolver
+internal sealed class AppHostResolver(IOptions<AuthOptions> authOptions, IHttpContextAccessor httpContextAccessor) : IAppHostResolver
 {
     /// <summary>
     /// The key used to cache the resolved application in the HTTP context.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static readonly object _resolvedAppKey = new();
 
     /// <summary>
-    /// The configured authentication settings.
+    /// The configured authentication options.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>2.3.0</since>
-    private readonly AuthSettings _authSettings = authSettings.Value;
+    private readonly AuthOptions _authOptions = authOptions.Value;
 
     /// <summary>
     /// The case-insensitive host-to-application mappings.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>2.3.0</since>
-    private readonly Dictionary<string, string> _hosts = authSettings.Value.Hosts
+    private readonly Dictionary<string, string> _hosts = authOptions.Value.Hosts
         .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
 
     /// <inheritdoc />
@@ -41,7 +45,7 @@ internal sealed class AppHostResolver(IOptions<AuthSettings> authSettings, IHttp
     {
         app = null;
 
-        if (!_authSettings.IsScoped())
+        if (!_authOptions.IsScoped())
             return true;
 
         HttpContext? httpContext = httpContextAccessor.HttpContext;
@@ -60,6 +64,7 @@ internal sealed class AppHostResolver(IOptions<AuthSettings> authSettings, IHttp
             return false;
 
         httpContext.Items[_resolvedAppKey] = resolvedApp;
+
         app = resolvedApp;
 
         return true;
@@ -85,10 +90,10 @@ internal sealed class AppHostResolver(IOptions<AuthSettings> authSettings, IHttp
             return true;
         }
 
-        if (!IsLocalhost(host) || string.IsNullOrWhiteSpace(_authSettings.LocalhostApp))
+        if (!IsLocalhost(host) || string.IsNullOrWhiteSpace(_authOptions.LocalhostApp))
             return false;
 
-        app = _authSettings.LocalhostApp;
+        app = _authOptions.LocalhostApp;
 
         return true;
     }
@@ -101,8 +106,11 @@ internal sealed class AppHostResolver(IOptions<AuthSettings> authSettings, IHttp
     /// <summary>
     /// Checks whether the host is localhost or a loopback IP address.
     /// </summary>
+    ///
     /// <param name="host">The host to check.</param>
+    ///
     /// <returns>Whether the host represents a loopback address.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsLocalhost(string host)

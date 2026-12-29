@@ -20,7 +20,7 @@ dotnet add package AlmightyShogun.AspNet.Auth.Credentials
 
 ### Project references
 
-- `AlmightyShogun.AspNet.Auth` &mdash; supplies [`AuthSettings`](/asp-net-auth/configuration), [`IAppHostResolver`](/asp-net-auth/services/app-host-resolver), the token generator, and the refresh-token cookie helpers.
+- `AlmightyShogun.AspNet.Auth` &mdash; supplies [`AuthOptions`](/asp-net-auth/configuration), [`IAppHostResolver`](/asp-net-auth/services/app-host-resolver), the token generator, and the refresh-token cookie helpers.
 - `AlmightyShogun.AspNet.Core` &mdash; supplies [`ClientContext`](/asp-net-core/records/client-context), User-Agent parsing, and the [`IExceptionMapper`](/asp-net-core/types/exception-mapper) contract this package's exceptions map through.
 - `AlmightyShogun.AspNet.Localization` &mdash; resolves the message on each failure from the `auth` and `passwords` files described in [Localization](./localization).
 - `AlmightyShogun.AspNet.RequestValidation` &mdash; supplies the `[Required]`, `[Email]`, `[Min]`, and `[PasswordSecure]` rules carried by the [request models](./requests/login-request).
@@ -30,7 +30,7 @@ dotnet add package AlmightyShogun.AspNet.Auth.Credentials
 [`AddAuth`](/asp-net-auth/extensions/add-auth) binds the token settings and the app resolver that credential flows read; [`AddAuthCredentials`](./extensions/add-auth-credentials) maps your context onto the package base context and registers the credential services against your user entity.
 
 ::: warning
-Register JWT auth first. Credential auth resolves [`AuthSettings`](/asp-net-auth/configuration) and [`IAppHostResolver`](/asp-net-auth/services/app-host-resolver) at construction, so a container missing them fails when the first credential service is resolved, not at startup.
+Register JWT auth first. Credential auth resolves [`AuthOptions`](/asp-net-auth/configuration) and [`IAppHostResolver`](/asp-net-auth/services/app-host-resolver) at construction, so a container missing them fails when the first credential service is resolved, not at startup.
 :::
 
 ::: code-group

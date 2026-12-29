@@ -6,6 +6,7 @@ namespace AlmightyShogun.AspNet.Auth;
 /// <summary>
 /// Maps authentication exceptions to standardized HTTP errors.
 /// </summary>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class JwtAuthExceptionMapper : IExceptionMapper

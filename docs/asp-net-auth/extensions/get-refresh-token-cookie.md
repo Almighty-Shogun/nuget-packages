@@ -1,12 +1,10 @@
 ---
-returns: The refresh-token cookie value.
+returns: The refresh-token cookie value, never blank.
 ---
 
 # GetRefreshTokenCookie
 
-Reads the refresh-token cookie named by [`CookieNames.RefreshToken`](../constants/cookie-names), the same one [`SetRefreshTokenCookie`](./set-refresh-token-cookie) writes, for a path that cannot proceed without it.
-
-A missing or empty cookie throws [`MissingRefreshTokenException`](../exceptions) rather than returning `null`, which reaches the client as `401`. Use [`TryGetRefreshTokenCookie`](./try-get-refresh-token-cookie) where its absence is ordinary.
+Reads the refresh-token cookie named by [`CookieNames.RefreshToken`](../constants/cookie-names), the same one [`SetRefreshTokenCookie`](./set-refresh-token-cookie) writes, for a path that cannot proceed without it. A missing, empty, or whitespace cookie throws [`MissingRefreshTokenException`](../exceptions#missingrefreshtokenexception) rather than returning `null`, which reaches the client as `401`. Use [`TryGetRefreshTokenCookie`](./try-get-refresh-token-cookie) where its absence is ordinary.
 
 ## Usage
 
