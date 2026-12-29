@@ -639,6 +639,36 @@ public sealed class RuleBuilderFilesTests
         Assert.Equal(passes ? null : "validation.dimensions", error);
     }
 
+    // A decoder decodes the whole 20000 x 20000 coded image before it crops it to 100 x 100.
+    [Theory]
+    [InlineData("max", "validation.dimensions")]
+    [InlineData("min", null)]
+    [InlineData("exact", "validation.dimensions")]
+    public async Task DimensionRules_WhenAHeifIsCroppedFromALargeImage_CheckBothSizes(string ruleName, string? expected)
+    {
+        byte[] content = ImageBytes.Concat(
+            ImageBytes.Ftyp("avif"),
+            ImageBytes.Meta(
+                ImageBytes.Pitm(1),
+                ImageBytes.Iinf(ImageBytes.Infe(1, "av01")),
+                ImageBytes.Box(
+                    "iprp",
+                    ImageBytes.Box("ipco", ImageBytes.Ispe(20_000, 20_000), ImageBytes.Clap(100, 1, 100, 1)),
+                    ImageBytes.Ipma(ImageBytes.IpmaEntry(1, 0x81, 0x82))
+                )
+            )
+        );
+
+        Action<RuleBuilder<Field<IFormFile>, IFormFile?>> rule = ruleName switch
+        {
+            "max" => builder => builder.MaxDimensions(1000, 1000),
+            "min" => builder => builder.MinDimensions(100, 100),
+            _ => builder => builder.Dimensions(100, 100)
+        };
+
+        Assert.Equal(expected, await FileErrorAsync(FileUpload.Create(content), rule));
+    }
+
     // RV-1: a 64-bit box size near long.MaxValue made offset + size overflow and the slice throw, so the request ended in a 500.
     [Theory]
     [MemberData(nameof(DimensionRules))]

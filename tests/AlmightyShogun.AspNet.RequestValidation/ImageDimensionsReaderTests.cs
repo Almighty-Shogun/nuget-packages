@@ -1227,7 +1227,7 @@ public sealed class ImageDimensionsReaderTests
     [InlineData(80u, 1u, 40u, 1u, 80, 40)]
     [InlineData(160u, 2u, 120u, 3u, 80, 40)]
     [InlineData(100u, 1u, 50u, 1u, 100, 50)]
-    public async Task TryReadAsync_WhenTheHeifPrimaryItemHasACleanAperture_CropsToIt(
+    public async Task TryReadAsync_WhenTheHeifPrimaryItemHasACleanAperture_ReturnsTheCroppedAndTheUncroppedSize(
         uint widthN,
         uint widthD,
         uint heightN,
@@ -1242,10 +1242,11 @@ public sealed class ImageDimensionsReaderTests
             ImageBytes.Ipma(ImageBytes.IpmaEntry(1, 0x81, 0x82))
         );
 
-        Assert.Equal(Size(width, height), await ReadAsync(content));
+        Assert.Equal(new ImageDimensionRange(width, height, 100, 50), await ReadAsync(content));
     }
 
     // The transforms apply in association order: a crop before the turn is checked against 100 x 50, one after it against 50 x 100.
+    // Either way the uncropped 100 x 50 extent is turned too, so the largest size is 50 x 100.
     [Theory]
     [InlineData(80u, 40u, true, 40, 80)]
     [InlineData(80u, 40u, false, 0, 0)]
@@ -1264,7 +1265,7 @@ public sealed class ImageDimensionsReaderTests
             ImageBytes.Ipma(isCropFirst ? ImageBytes.IpmaEntry(1, 0x81, 0x82, 0x83) : ImageBytes.IpmaEntry(1, 0x81, 0x83, 0x82))
         );
 
-        Assert.Equal(width is 0 ? null : Size(width, height), await ReadAsync(content));
+        Assert.Equal(width is 0 ? null : new ImageDimensionRange(width, height, 50, 100), await ReadAsync(content));
     }
 
     [Theory]
@@ -1310,7 +1311,7 @@ public sealed class ImageDimensionsReaderTests
         byte[] associations = ImageBytes.Ipma(ImageBytes.IpmaEntry(1, 0x81, 0x82));
         byte[] content = Heif("av01", ImageBytes.Concat(ImageBytes.Ispe(100, 50), clap), associations);
 
-        Assert.Equal(hasDimensions ? Size(80, 40) : null, await ReadAsync(content));
+        Assert.Equal(hasDimensions ? new ImageDimensionRange(80, 40, 100, 50) : null, await ReadAsync(content));
     }
 
     [Fact]

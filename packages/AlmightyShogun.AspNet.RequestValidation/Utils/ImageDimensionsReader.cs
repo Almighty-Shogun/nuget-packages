@@ -195,8 +195,8 @@ internal static class ImageDimensionsReader
         if (TryReadTiff(header, out ImageDimensionRange pages))
             return pages;
 
-        if (TryReadIsoBmff(header, isWholeFile, out dimensions))
-            return new ImageDimensionRange(dimensions);
+        if (TryReadIsoBmff(header, isWholeFile, out ImageDimensionRange primaryItem))
+            return primaryItem;
 
         return TryReadIcon(header, out ImageDimensionRange images) ? images : null;
     }
@@ -721,21 +721,22 @@ internal static class ImageDimensionsReader
     ///
     /// <param name="header">The image header bytes.</param>
     /// <param name="isWholeFile">Whether <paramref name="header"/> holds the whole file, so a top-level size 0 may run to the end.</param>
-    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    /// <param name="dimensions">The smallest and largest size of the primary item when successful.</param>
     ///
     /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
     ///
     /// <remarks>
     /// Uses the <c>ispe</c> property of an <c>av01</c>, <c>hvc1</c>, <c>grid</c> or <c>iovl</c> primary item, which a derived
-    /// item's output size must match, after its associated <c>clap</c> and <c>irot</c>. Reads no dimensions for a sequence
-    /// brand, another item type, a <c>moov</c> box, or a repeated <c>meta</c>, <c>iprp</c> or <c>ipco</c> box.
+    /// item's output size must match, after its associated <c>clap</c> and <c>irot</c>; with a <c>clap</c>, the largest size is
+    /// the rotated uncropped extent and the smallest the cropped output. Reads no dimensions for a sequence brand, another item
+    /// type, a <c>moov</c> box, or a repeated <c>meta</c>, <c>iprp</c> or <c>ipco</c> box.
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>Unreleased</since>
-    private static bool TryReadIsoBmff(ReadOnlySpan<byte> header, bool isWholeFile, out ImageDimensions dimensions)
+    private static bool TryReadIsoBmff(ReadOnlySpan<byte> header, bool isWholeFile, out ImageDimensionRange dimensions)
     {
-        dimensions = new ImageDimensions(0, 0);
+        dimensions = new ImageDimensionRange(0, 0, 0, 0);
 
         if (header.Length < 16 || !header.Slice(4, 4).SequenceEqual("ftyp"u8))
             return false;
@@ -772,7 +773,7 @@ internal static class ImageDimensionsReader
             associations,
             primaryItemId,
             out ImageDimensions extent,
-            out ImageDimensions output
+            out ImageDimensionRange output
         );
 
         if (!hasItemProperties)
@@ -955,7 +956,10 @@ internal static class ImageDimensionsReader
     /// <param name="associations">The <c>ipma</c> box payload.</param>
     /// <param name="itemId">The item identifier.</param>
     /// <param name="extent">The item's spatial extent when successful.</param>
-    /// <param name="output">The item's size after its <c>clap</c> and <c>irot</c> transforms when successful.</param>
+    /// <param name="output">
+    /// The per-axis smaller and larger of the item's size after its <c>clap</c> and <c>irot</c> transforms and its extent after
+    /// the same <c>irot</c> only, when successful.
+    /// </param>
     ///
     /// <returns>
     /// <c>true</c> if the item's associations point at existing properties, exactly one <c>ispe</c>, no <c>iscl</c>, and at
@@ -974,11 +978,11 @@ internal static class ImageDimensionsReader
         ReadOnlySpan<byte> associations,
         uint itemId,
         out ImageDimensions extent,
-        out ImageDimensions output
+        out ImageDimensionRange output
     )
     {
         extent = new ImageDimensions(0, 0);
-        output = extent;
+        output = new ImageDimensionRange(extent);
 
         if (!TryFindItemAssociations(associations, itemId, out ReadOnlySpan<byte> indices, out int indexSize))
             return false;
@@ -1016,6 +1020,8 @@ internal static class ImageDimensionsReader
 
         int width = extent.Width;
         int height = extent.Height;
+        int uncroppedWidth = extent.Width;
+        int uncroppedHeight = extent.Height;
 
         var hasRotation = false;
         var hasCrop = false;
@@ -1035,6 +1041,7 @@ internal static class ImageDimensionsReader
                 if ((property[0] & 0x01) is 1)
                 {
                     (width, height) = (height, width);
+                    (uncroppedWidth, uncroppedHeight) = (uncroppedHeight, uncroppedWidth);
                 }
 
                 hasRotation = true;
@@ -1048,7 +1055,13 @@ internal static class ImageDimensionsReader
             }
         }
 
-        output = new ImageDimensions(width, height);
+        // A decoder decodes the whole coded image before it crops, so the uncropped extent bounds the largest size.
+        output = new ImageDimensionRange(
+            Math.Min(width, uncroppedWidth),
+            Math.Min(height, uncroppedHeight),
+            Math.Max(width, uncroppedWidth),
+            Math.Max(height, uncroppedHeight)
+        );
 
         return true;
     }
