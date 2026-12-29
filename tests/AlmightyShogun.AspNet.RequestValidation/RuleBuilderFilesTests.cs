@@ -594,6 +594,51 @@ public sealed class RuleBuilderFilesTests
         Assert.Null(await ErrorAsync(files, rule => rule.Dimensions(2, 3)));
     }
 
+    [Fact]
+    public async Task Dimensions_WhenTheIconImagesHaveDifferentSizes_Fails()
+    {
+        byte[] icon = ImageBytes.Icon(new IconImage(16, 16, ImageBytes.Png(16, 16)), new IconImage(32, 32, ImageBytes.Png(32, 32)));
+
+        Assert.Equal("validation.dimensions", await FileErrorAsync(FileUpload.Create(icon), rule => rule.Dimensions(32, 32)));
+    }
+
+    [Fact]
+    public async Task Dimensions_WhenEveryIconImageHasTheSize_Passes()
+    {
+        byte[] icon = ImageBytes.Icon(new IconImage(32, 32, ImageBytes.Png(32, 32)), new IconImage(32, 32, ImageBytes.IconBitmap(32, 64)));
+
+        Assert.Null(await FileErrorAsync(FileUpload.Create(icon), rule => rule.Dimensions(32, 32)));
+    }
+
+    [Fact]
+    public async Task MinDimensions_WhenOneTiffPageIsSmaller_Fails()
+    {
+        byte[] tiff = ImageBytes.TiffPages(true, new(8, 8), new(100, 100));
+
+        Assert.Equal("validation.dimensions", await FileErrorAsync(FileUpload.Create(tiff), rule => rule.MinDimensions(50, 50)));
+    }
+
+    [Fact]
+    public async Task MinDimensions_WhenOneIconImageIsSmaller_Fails()
+    {
+        byte[] icon = ImageBytes.Icon(new IconImage(16, 16, ImageBytes.Png(16, 16)), new IconImage(32, 32, ImageBytes.Png(32, 32)));
+
+        Assert.Equal("validation.dimensions", await FileErrorAsync(FileUpload.Create(icon), rule => rule.MinDimensions(20, 20)));
+    }
+
+    [Theory]
+    [InlineData(100, 100, true)]
+    [InlineData(99, 100, false)]
+    [InlineData(100, 99, false)]
+    public async Task MaxDimensions_WhenTheTiffHasSeveralPages_ComparesTheLargest(int width, int height, bool passes)
+    {
+        byte[] tiff = ImageBytes.TiffPages(false, new(8, 100), new(100, 8));
+
+        string? error = await FileErrorAsync(FileUpload.Create(tiff), rule => rule.MaxDimensions(width, height));
+
+        Assert.Equal(passes ? null : "validation.dimensions", error);
+    }
+
     // RV-1: a 64-bit box size near long.MaxValue made offset + size overflow and the slice throw, so the request ended in a 500.
     [Theory]
     [MemberData(nameof(DimensionRules))]

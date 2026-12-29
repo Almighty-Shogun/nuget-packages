@@ -43,9 +43,10 @@ Validates ASP.NET Core requests with attribute and fluent rules, and writes ever
   - `ValidationErrorResponseFactory` and `ValidationBag.ToErrorDictionary` are static and take an `IMessageResolver`,
     because the public static `ValidationErrorResult.Create(IMessageResolver, …)` builds the same body. Keep that
     signature: changing it breaks consumers.
-- **The image readers read at most the first 1 MiB of an upload and never throw on its bytes.** The docs promise the
-  limit, and a crafted header must give no dimensions, not a 500: check every offset and size against the bytes left
-  before adding them.
+- **The image readers read at most the first 1 MiB of an upload, plus the header of each top-level box of an ISO
+  base-media file, and never throw on its bytes.** The docs promise the limit, and a crafted header must give no
+  dimensions, not a 500: check every offset and size against the bytes left before adding them, and bound every loop
+  by those bytes.
 
 ## How it works
 

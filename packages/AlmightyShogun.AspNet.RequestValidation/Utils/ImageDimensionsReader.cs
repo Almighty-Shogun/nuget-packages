@@ -12,6 +12,14 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 internal static class ImageDimensionsReader
 {
     /// <summary>
+    /// The maximum number of TIFF image file directories read from one file.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private const int _maximumTiffPages = 64;
+
+    /// <summary>
     /// The maximum number of chunk bytes required to read WebP dimensions.
     /// </summary>
     ///
@@ -88,29 +96,53 @@ internal static class ImageDimensionsReader
     /// <param name="file">The uploaded image file.</param>
     /// <param name="cancellationToken">The cancellation token for the read operation.</param>
     ///
-    /// <returns>The image dimensions, or <c>null</c> if they cannot be determined.</returns>
+    /// <returns>The smallest and largest image dimensions, or <c>null</c> if they cannot be determined.</returns>
     ///
     /// <exception cref="OperationCanceledException">
     /// The operation was canceled.
     /// </exception>
     ///
+    /// <remarks>
+    /// Reads at most the first 1 MiB, and for an ISO base-media file also the header of each top-level box.
+    /// </remarks>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    public static async Task<ImageDimensions?> TryReadAsync(IFormFile file, CancellationToken cancellationToken)
+    public static async Task<ImageDimensionRange?> TryReadAsync(IFormFile file, CancellationToken cancellationToken)
     {
         if (file.Length <= 0)
             return null;
 
-        byte[] header = await ReadHeaderAsync(file, cancellationToken);
+        await using Stream stream = file.OpenReadStream();
 
-        return TryRead(header);
+        byte[] header = await ReadHeaderAsync(stream, file.Length, cancellationToken);
+
+        ImageDimensionRange? dimensions = TryRead(header, header.Length == file.Length);
+
+        if (dimensions is null || !HasFileTypeBox(header))
+            return dimensions;
+
+        return await IsoBmffTopLevelBoxReader.HasSingleMetaAsync(stream, file.Length, header, cancellationToken) ? dimensions : null;
     }
 
     /// <summary>
-    /// Reads the file header, up to the first 1 MiB.
+    /// Determines whether the header starts with an ISO base-media <c>ftyp</c> box.
     /// </summary>
     ///
-    /// <param name="file">The uploaded file.</param>
+    /// <param name="header">The image header bytes.</param>
+    ///
+    /// <returns><c>true</c> if the second four bytes are <c>ftyp</c>; otherwise, <c>false</c>.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool HasFileTypeBox(byte[] header) => header.Length >= 8 && header.AsSpan(4, 4).SequenceEqual("ftyp"u8);
+
+    /// <summary>
+    /// Reads the file header, up to the first 1 MiB, from the current stream position.
+    /// </summary>
+    ///
+    /// <param name="stream">The upload stream, at its start.</param>
+    /// <param name="length">The upload length.</param>
     /// <param name="cancellationToken">The cancellation token for the read operation.</param>
     ///
     /// <returns>The bytes successfully read from the file.</returns>
@@ -121,13 +153,9 @@ internal static class ImageDimensionsReader
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    private static async Task<byte[]> ReadHeaderAsync(IFormFile file, CancellationToken cancellationToken)
+    private static async Task<byte[]> ReadHeaderAsync(Stream stream, long length, CancellationToken cancellationToken)
     {
-        var length = (int)Math.Min(file.Length, _maximumHeaderBytes);
-        var buffer = new byte[length];
-
-        await using Stream stream = file.OpenReadStream();
-
+        var buffer = new byte[(int)Math.Min(length, _maximumHeaderBytes)];
         var offset = 0;
 
         while (offset < buffer.Length)
@@ -147,25 +175,34 @@ internal static class ImageDimensionsReader
     /// </summary>
     ///
     /// <param name="header">The image header bytes.</param>
+    /// <param name="isWholeFile">Whether <paramref name="header"/> holds the whole file.</param>
     ///
-    /// <returns>The image dimensions, or <c>null</c> if no reader succeeds.</returns>
+    /// <returns>The smallest and largest image dimensions, or <c>null</c> if no reader succeeds.</returns>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    private static ImageDimensions? TryRead(ReadOnlySpan<byte> header)
-        => TryReadPng(header, out ImageDimensions dimensions)
-           || TryReadGif(header, out dimensions)
-           || TryReadJpeg(header, out dimensions)
-           || TryReadWebP(header, out dimensions)
-           || TryReadBmp(header, out dimensions)
-           || TryReadTiff(header, out dimensions)
-           || TryReadIsoBmff(header, out dimensions)
-           || TryReadIcon(header, out dimensions)
-            ? dimensions
-            : null;
+    private static ImageDimensionRange? TryRead(ReadOnlySpan<byte> header, bool isWholeFile)
+    {
+        bool hasDimensions = TryReadPng(header, out ImageDimensions dimensions)
+                             || TryReadGif(header, out dimensions)
+                             || TryReadJpeg(header, out dimensions)
+                             || TryReadWebP(header, out dimensions)
+                             || TryReadBmp(header, out dimensions);
+
+        if (hasDimensions)
+            return new ImageDimensionRange(dimensions);
+
+        if (TryReadTiff(header, out ImageDimensionRange pages))
+            return pages;
+
+        if (TryReadIsoBmff(header, isWholeFile, out dimensions))
+            return new ImageDimensionRange(dimensions);
+
+        return TryReadIcon(header, out ImageDimensionRange images) ? images : null;
+    }
 
     /// <summary>
-    /// Reads PNG dimensions from the IHDR chunk.
+    /// Attempts to read PNG dimensions from the IHDR chunk.
     /// </summary>
     ///
     /// <param name="header">The image header bytes.</param>
@@ -189,7 +226,7 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads GIF dimensions from the logical screen descriptor.
+    /// Attempts to read GIF dimensions from the logical screen descriptor.
     /// </summary>
     ///
     /// <param name="header">The image header bytes.</param>
@@ -213,7 +250,7 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads JPEG dimensions by locating a start-of-frame segment.
+    /// Attempts to read JPEG dimensions by locating a start-of-frame segment.
     /// </summary>
     ///
     /// <param name="header">The image header bytes.</param>
@@ -278,7 +315,7 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads WebP dimensions from a supported chunk within the RIFF container.
+    /// Attempts to read WebP dimensions from a supported chunk within the RIFF container.
     /// </summary>
     ///
     /// <param name="header">The image header bytes.</param>
@@ -326,6 +363,7 @@ internal static class ImageDimensionsReader
                 return false;
 
             int readableSize = Math.Min(chunkSize, header.Length - dataOffset);
+
             ReadOnlySpan<byte> chunk = header.Slice(dataOffset, readableSize);
 
             if (TryReadWebPChunk(chunkType, chunk, out dimensions))
@@ -341,7 +379,7 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads BMP dimensions from the DIB header, accepting top-down bitmaps.
+    /// Attempts to read BMP dimensions from the DIB header, accepting top-down bitmaps.
     /// </summary>
     ///
     /// <param name="header">The image header bytes.</param>
@@ -380,23 +418,24 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads TIFF dimensions from the ImageWidth and ImageLength tags of the first image file directory.
+    /// Attempts to read the smallest and the largest width and height of the pages in the TIFF image file directory chain.
     /// </summary>
     ///
     /// <param name="header">The image header bytes.</param>
-    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    /// <param name="dimensions">The page dimensions when successful.</param>
     ///
     /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
     ///
     /// <remarks>
-    /// Supports both byte orders and <c>SHORT</c> or <c>LONG</c> tag values.
+    /// Supports both byte orders. Gives no dimensions when the chain holds more than 64 directories, repeats a directory,
+    /// or has a page whose directory or size cannot be read, including a page that repeats its width or height tag.
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>Unreleased</since>
-    private static bool TryReadTiff(ReadOnlySpan<byte> header, out ImageDimensions dimensions)
+    private static bool TryReadTiff(ReadOnlySpan<byte> header, out ImageDimensionRange dimensions)
     {
-        dimensions = new ImageDimensions(0, 0);
+        dimensions = new ImageDimensionRange(0, 0, 0, 0);
 
         if (header.Length < 8)
             return false;
@@ -408,29 +447,101 @@ internal static class ImageDimensionsReader
 
         uint directoryOffset = ReadUInt32(header.Slice(4, 4), isLittleEndian);
 
+        HashSet<uint> readOffsets = [];
+
+        var minWidth = int.MaxValue;
+        var minHeight = int.MaxValue;
+        var maxWidth = 0;
+        var maxHeight = 0;
+
+        while (directoryOffset is not 0)
+        {
+            if (readOffsets.Count is _maximumTiffPages)
+                return false;
+
+            if (!readOffsets.Add(directoryOffset))
+                return false;
+
+            if (!TryReadTiffDirectory(header, directoryOffset, isLittleEndian, out ImageDimensions page, out directoryOffset))
+                return false;
+
+            minWidth = Math.Min(minWidth, page.Width);
+            minHeight = Math.Min(minHeight, page.Height);
+            maxWidth = Math.Max(maxWidth, page.Width);
+            maxHeight = Math.Max(maxHeight, page.Height);
+        }
+
+        if (maxWidth is 0)
+            return false;
+
+        dimensions = new ImageDimensionRange(minWidth, minHeight, maxWidth, maxHeight);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Attempts to read the page dimensions from the ImageWidth and ImageLength tags of one TIFF image file directory.
+    /// </summary>
+    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <param name="directoryOffset">The directory offset.</param>
+    /// <param name="isLittleEndian">Whether the file is little-endian.</param>
+    /// <param name="dimensions">The parsed page dimensions when successful.</param>
+    /// <param name="nextDirectoryOffset">The offset of the next directory, or 0 for the last one.</param>
+    ///
+    /// <returns><c>true</c> if the directory fits in <paramref name="header"/> and has a valid size; otherwise, <c>false</c>.</returns>
+    ///
+    /// <remarks>
+    /// Supports single <c>SHORT</c> or <c>LONG</c> tag values, and reads no size when either tag appears more than once or
+    /// holds another count, or when the directory has a <c>SubIFDs</c> tag.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool TryReadTiffDirectory(
+        ReadOnlySpan<byte> header,
+        uint directoryOffset,
+        bool isLittleEndian,
+        out ImageDimensions dimensions,
+        out uint nextDirectoryOffset
+    )
+    {
+        dimensions = new ImageDimensions(0, 0);
+        nextDirectoryOffset = 0;
+
         if (directoryOffset > header.Length - 2)
             return false;
 
         var offset = (int)directoryOffset;
         int entryCount = ReadUInt16(header.Slice(offset, 2), isLittleEndian);
+        int entriesEnd = offset + 2 + entryCount * 12;
 
+        if (entriesEnd > header.Length - 4)
+            return false;
+
+        nextDirectoryOffset = ReadUInt32(header.Slice(entriesEnd, 4), isLittleEndian);
         offset += 2;
 
         long width = 0;
         long height = 0;
+        var hasWidth = false;
+        var hasHeight = false;
 
-        for (var i = 0; i < entryCount && offset + 12 <= header.Length; i++, offset += 12)
+        for (var i = 0; i < entryCount; i++, offset += 12)
         {
             ReadOnlySpan<byte> entry = header.Slice(offset, 12);
 
             int tag = ReadUInt16(entry[..2], isLittleEndian);
+
+            if (tag is 330)
+                return false;
 
             if (tag is not (256 or 257)) continue;
 
             int type = ReadUInt16(entry.Slice(2, 2), isLittleEndian);
             uint count = ReadUInt32(entry.Slice(4, 4), isLittleEndian);
 
-            if (count is 0)
+            if (count is not 1)
                 return false;
 
             long value = type switch
@@ -442,38 +553,45 @@ internal static class ImageDimensionsReader
 
             if (tag is 256)
             {
+                if (hasWidth)
+                    return false;
+
                 width = value;
+                hasWidth = true;
             }
             else
             {
-                height = value;
-            }
+                if (hasHeight)
+                    return false;
 
-            if (width > 0 && height > 0) break;
+                height = value;
+                hasHeight = true;
+            }
         }
 
         return width <= int.MaxValue && height <= int.MaxValue && TryCreateDimensions((int)width, (int)height, out dimensions);
     }
 
     /// <summary>
-    /// Reads ICO dimensions from the largest directory entry, where a stored size of zero means 256 pixels.
+    /// Attempts to read the smallest and the largest width and height of the embedded PNG or BMP images of an ICO file.
     /// </summary>
     ///
     /// <param name="header">The image header bytes.</param>
-    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    /// <param name="dimensions">The image dimensions when successful.</param>
     ///
     /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
     ///
     /// <remarks>
     /// Requires a zero reserved field, image type 1 and at least one entry, and rejects a leading 256-byte ISO base-media
-    /// <c>ftyp</c> box, whose size field matches the icon signature.
+    /// <c>ftyp</c> box, whose size field matches the icon signature. Reads no dimensions when any entry's image header
+    /// cannot be read or disagrees with the entry.
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>Unreleased</since>
-    private static bool TryReadIcon(ReadOnlySpan<byte> header, out ImageDimensions dimensions)
+    private static bool TryReadIcon(ReadOnlySpan<byte> header, out ImageDimensionRange dimensions)
     {
-        dimensions = new ImageDimensions(0, 0);
+        dimensions = new ImageDimensionRange(0, 0, 0, 0);
 
         bool isFtypBox = header.Length >= 8 && header.Slice(4, 4).SequenceEqual("ftyp"u8);
 
@@ -481,70 +599,286 @@ internal static class ImageDimensionsReader
             return false;
 
         int entryCount = BinaryPrimitives.ReadUInt16LittleEndian(header.Slice(4, 2));
+        int directoryEnd = 6 + entryCount * 16;
 
-        if (entryCount is 0 || 6 + entryCount * 16 > header.Length)
+        if (entryCount is 0 || directoryEnd > header.Length)
             return false;
 
-        var width = 0;
-        var height = 0;
+        var minWidth = int.MaxValue;
+        var minHeight = int.MaxValue;
+        var maxWidth = 0;
+        var maxHeight = 0;
 
         for (var i = 0; i < entryCount; i++)
         {
-            int offset = 6 + i * 16;
-            int entryWidth = header[offset] is 0 ? 256 : header[offset];
-            int entryHeight = header[offset + 1] is 0 ? 256 : header[offset + 1];
+            ReadOnlySpan<byte> entry = header.Slice(6 + i * 16, 16);
 
-            if (entryWidth * entryHeight <= width * height) continue;
+            if (!TryReadIconImage(header, entry, directoryEnd, out ImageDimensions image))
+                return false;
 
-            width = entryWidth;
-            height = entryHeight;
+            minWidth = Math.Min(minWidth, image.Width);
+            minHeight = Math.Min(minHeight, image.Height);
+            maxWidth = Math.Max(maxWidth, image.Width);
+            maxHeight = Math.Max(maxHeight, image.Height);
         }
 
-        return TryCreateDimensions(width, height, out dimensions);
+        dimensions = new ImageDimensionRange(minWidth, minHeight, maxWidth, maxHeight);
+
+        return true;
     }
 
     /// <summary>
-    /// Reads AVIF and HEIC/HEIF dimensions from the image spatial extent property of an ISO base-media container.
+    /// Attempts to read the dimensions of the image an ICO directory entry points to, from its PNG or BMP header.
     /// </summary>
     ///
     /// <param name="header">The image header bytes.</param>
+    /// <param name="entry">The 16-byte directory entry.</param>
+    /// <param name="directoryEnd">The offset of the first byte after the directory.</param>
+    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    ///
+    /// <returns>
+    /// <c>true</c> if the image header lies after the directory, within the entry's size and <paramref name="header"/>, and
+    /// matches the entry; otherwise, <c>false</c>.
+    /// </returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool TryReadIconImage(
+        ReadOnlySpan<byte> header,
+        ReadOnlySpan<byte> entry,
+        int directoryEnd,
+        out ImageDimensions dimensions
+    )
+    {
+        dimensions = new ImageDimensions(0, 0);
+
+        uint imageSize = BinaryPrimitives.ReadUInt32LittleEndian(entry.Slice(8, 4));
+        uint imageOffset = BinaryPrimitives.ReadUInt32LittleEndian(entry.Slice(12, 4));
+
+        if (imageOffset < directoryEnd || imageOffset >= header.Length)
+            return false;
+
+        var readableSize = (int)Math.Min(imageSize, (uint)(header.Length - imageOffset));
+        ReadOnlySpan<byte> image = header.Slice((int)imageOffset, readableSize);
+
+        bool isPng = image.Length >= 8 && image[..8].SequenceEqual(_pngSignature);
+        bool hasSize = isPng ? TryReadPng(image, out dimensions) : TryReadIconBitmap(image, out dimensions);
+
+        if (!hasSize)
+            return false;
+
+        return MatchesIconEntrySize(entry[0], dimensions.Width) && MatchesIconEntrySize(entry[1], dimensions.Height);
+    }
+
+    /// <summary>
+    /// Attempts to read the dimensions of an ICO image from its <c>BITMAPINFOHEADER</c>, whose height includes the AND mask.
+    /// </summary>
+    ///
+    /// <param name="image">The image bytes, starting with the DIB header.</param>
     /// <param name="dimensions">The parsed dimensions when successful.</param>
     ///
     /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
     ///
     /// <remarks>
-    /// Uses the primary item's <c>ispe</c> property when it can be resolved, otherwise the largest <c>ispe</c> property.
+    /// Uses half the absolute stored height, rounded down.
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>Unreleased</since>
-    private static bool TryReadIsoBmff(ReadOnlySpan<byte> header, out ImageDimensions dimensions)
+    private static bool TryReadIconBitmap(ReadOnlySpan<byte> image, out ImageDimensions dimensions)
+    {
+        dimensions = new ImageDimensions(0, 0);
+
+        if (image.Length < 40)
+            return false;
+
+        if (BinaryPrimitives.ReadUInt32LittleEndian(image[..4]) < 40)
+            return false;
+
+        int width = BinaryPrimitives.ReadInt32LittleEndian(image.Slice(4, 4));
+        int height = BinaryPrimitives.ReadInt32LittleEndian(image.Slice(8, 4));
+
+        return height is not int.MinValue && TryCreateDimensions(width, Math.Abs(height) / 2, out dimensions);
+    }
+
+    /// <summary>
+    /// Determines whether an ICO image size matches its directory entry, where a stored 0 means 256 pixels or more.
+    /// </summary>
+    ///
+    /// <param name="entrySize">The width or height byte of the directory entry.</param>
+    /// <param name="imageSize">The width or height read from the image header.</param>
+    ///
+    /// <returns><c>true</c> if the sizes match; otherwise, <c>false</c>.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool MatchesIconEntrySize(byte entrySize, int imageSize)
+        => entrySize is 0 ? imageSize >= 256 : imageSize == entrySize;
+
+    /// <summary>
+    /// Attempts to read AVIF and HEIC/HEIF dimensions of the primary item from the metadata of an ISO base-media container.
+    /// </summary>
+    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <param name="isWholeFile">Whether <paramref name="header"/> holds the whole file, so a top-level size 0 may run to the end.</param>
+    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    ///
+    /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
+    ///
+    /// <remarks>
+    /// Uses the <c>ispe</c> property of an <c>av01</c>, <c>hvc1</c>, <c>grid</c> or <c>iovl</c> primary item, which a derived
+    /// item's output size must match, after its associated <c>clap</c> and <c>irot</c>. Reads no dimensions for a sequence
+    /// brand, another item type, a <c>moov</c> box, or a repeated <c>meta</c>, <c>iprp</c> or <c>ipco</c> box.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool TryReadIsoBmff(ReadOnlySpan<byte> header, bool isWholeFile, out ImageDimensions dimensions)
     {
         dimensions = new ImageDimensions(0, 0);
 
         if (header.Length < 16 || !header.Slice(4, 4).SequenceEqual("ftyp"u8))
             return false;
 
-        if (!TryFindBox(header, "meta"u8, out ReadOnlySpan<byte> meta) || meta.Length < 4)
+        if (!TryReadBox(header, 0, isWholeFile, out _, out ReadOnlySpan<byte> fileType, out _) || fileType.Length < 8)
+            return false;
+
+        if (HasSequenceBrand(fileType))
+            return false;
+
+        if (!TryFindTopLevelMeta(header, isWholeFile, out ReadOnlySpan<byte> meta) || meta.Length < 4)
             return false;
 
         meta = meta[4..];
 
-        if (!TryFindBox(meta, "iprp"u8, out ReadOnlySpan<byte> properties))
+        if (!TryReadPrimaryItemId(meta, out uint primaryItemId))
             return false;
 
-        if (!TryFindBox(properties, "ipco"u8, out ReadOnlySpan<byte> propertyContainer))
+        if (!TryFindSingleBox(meta, "iprp"u8, out ReadOnlySpan<byte> properties))
             return false;
 
-        bool hasPrimaryExtent = TryReadPrimaryItemId(meta, out uint primaryItemId)
-                                && TryFindBox(properties, "ipma"u8, out ReadOnlySpan<byte> associations)
-                                && TryReadItemSpatialExtent(propertyContainer, associations, primaryItemId, out dimensions);
+        if (!TryFindSingleBox(properties, "ipco"u8, out ReadOnlySpan<byte> propertyContainer))
+            return false;
 
-        return hasPrimaryExtent || TryReadLargestSpatialExtent(propertyContainer, out dimensions);
+        if (!TryFindSingleBox(properties, "ipma"u8, out ReadOnlySpan<byte> associations))
+            return false;
+
+        if (!TryIndexProperties(propertyContainer, out List<int> propertyOffsets))
+            return false;
+
+        bool hasItemProperties = TryReadItemProperties(
+            propertyContainer,
+            propertyOffsets,
+            associations,
+            primaryItemId,
+            out ImageDimensions extent,
+            out ImageDimensions output
+        );
+
+        if (!hasItemProperties)
+            return false;
+
+        if (!TryReadItemType(meta, primaryItemId, out ReadOnlySpan<byte> itemType))
+            return false;
+
+        bool isGrid = itemType.SequenceEqual("grid"u8);
+        bool isOverlay = itemType.SequenceEqual("iovl"u8);
+        bool isCodedImage = itemType.SequenceEqual("av01"u8) || itemType.SequenceEqual("hvc1"u8);
+
+        if (!isGrid && !isOverlay && !isCodedImage)
+            return false;
+
+        if (isGrid || isOverlay)
+        {
+            if (!TryReadItemData(header, meta, primaryItemId, out ReadOnlySpan<byte> itemData))
+                return false;
+
+            if (!TryReadDerivedImageSize(itemData, isGrid, out ImageDimensions outputSize) || outputSize != extent)
+                return false;
+        }
+
+        dimensions = output;
+
+        return true;
     }
 
     /// <summary>
-    /// Reads the primary item identifier from the <c>pitm</c> box of a <c>meta</c> box.
+    /// Determines whether the major or a compatible brand of an <c>ftyp</c> box marks an image sequence.
+    /// </summary>
+    ///
+    /// <param name="fileType">The <c>ftyp</c> box payload, at least 8 bytes long.</param>
+    ///
+    /// <returns><c>true</c> if a sequence brand is present; otherwise, <c>false</c>.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool HasSequenceBrand(ReadOnlySpan<byte> fileType)
+    {
+        if (IsSequenceBrand(fileType[..4]))
+            return true;
+
+        for (var offset = 8; offset + 4 <= fileType.Length; offset += 4)
+        {
+            if (IsSequenceBrand(fileType.Slice(offset, 4)))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Determines whether a brand marks an AVIF or HEIF image sequence.
+    /// </summary>
+    ///
+    /// <param name="brand">The four-character brand.</param>
+    ///
+    /// <returns><c>true</c> if the brand is a sequence brand; otherwise, <c>false</c>.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool IsSequenceBrand(ReadOnlySpan<byte> brand)
+        => brand.SequenceEqual("avis"u8)
+           || brand.SequenceEqual("msf1"u8)
+           || brand.SequenceEqual("hevc"u8)
+           || brand.SequenceEqual("hevx"u8)
+           || brand.SequenceEqual("hevm"u8)
+           || brand.SequenceEqual("hevs"u8);
+
+    /// <summary>
+    /// Attempts to find the only top-level <c>meta</c> box among the top-level boxes that fit in the header bytes.
+    /// </summary>
+    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <param name="isWholeFile">Whether <paramref name="header"/> holds the whole file, so a size of 0 may run to its end.</param>
+    /// <param name="meta">The <c>meta</c> box payload when found.</param>
+    ///
+    /// <returns><c>true</c> if exactly one <c>meta</c> box and no <c>moov</c> box were found; otherwise, <c>false</c>.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool TryFindTopLevelMeta(ReadOnlySpan<byte> header, bool isWholeFile, out ReadOnlySpan<byte> meta)
+    {
+        meta = default;
+
+        var metaCount = 0;
+        var offset = 0;
+
+        while (TryReadBox(header, offset, isWholeFile, out ReadOnlySpan<byte> type, out ReadOnlySpan<byte> content, out offset))
+        {
+            if (type.SequenceEqual("moov"u8))
+                return false;
+
+            if (!type.SequenceEqual("meta"u8)) continue;
+
+            meta = content;
+            metaCount++;
+        }
+
+        return metaCount is 1;
+    }
+
+    /// <summary>
+    /// Attempts to read the primary item identifier from the <c>pitm</c> box of a <c>meta</c> box.
     /// </summary>
     ///
     /// <param name="meta">The <c>meta</c> box payload after its version and flags.</param>
@@ -558,7 +892,7 @@ internal static class ImageDimensionsReader
     {
         itemId = 0;
 
-        if (!TryFindBox(meta, "pitm"u8, out ReadOnlySpan<byte> primaryItem) || primaryItem.Length < 6)
+        if (!TryFindSingleBox(meta, "pitm"u8, out ReadOnlySpan<byte> primaryItem) || primaryItem.Length < 6)
             return false;
 
         if (primaryItem[0] is 0)
@@ -577,35 +911,181 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads the dimensions of the first <c>ispe</c> property associated with an item through an <c>ipma</c> box.
+    /// Attempts to record the offset of every property in an <c>ipco</c> box, whose boxes must fill it exactly.
     /// </summary>
     ///
     /// <param name="propertyContainer">The <c>ipco</c> box payload.</param>
-    /// <param name="associations">The <c>ipma</c> box payload.</param>
-    /// <param name="itemId">The item identifier.</param>
-    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    /// <param name="propertyOffsets">The property offsets in index order, so index <c>n</c> is at position <c>n - 1</c>.</param>
     ///
-    /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
+    /// <returns>
+    /// <c>true</c> if every property can be read and its <c>ispe</c> and <c>irot</c> properties are valid; otherwise, <c>false</c>.
+    /// </returns>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>Unreleased</since>
-    private static bool TryReadItemSpatialExtent(
+    private static bool TryIndexProperties(ReadOnlySpan<byte> propertyContainer, out List<int> propertyOffsets)
+    {
+        propertyOffsets = [];
+
+        var offset = 0;
+
+        while (offset < propertyContainer.Length)
+        {
+            propertyOffsets.Add(offset);
+
+            if (!TryReadBox(propertyContainer, offset, false, out ReadOnlySpan<byte> type, out ReadOnlySpan<byte> property, out offset))
+                return false;
+
+            if (type.SequenceEqual("irot"u8) && property.IsEmpty)
+                return false;
+
+            if (type.SequenceEqual("ispe"u8) && !TryReadSpatialExtent(property, out _))
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Attempts to read the spatial extent of an item and its size after the transforms an <c>ipma</c> box associates with it.
+    /// </summary>
+    ///
+    /// <param name="propertyContainer">The <c>ipco</c> box payload.</param>
+    /// <param name="propertyOffsets">The offsets of the <c>ipco</c> properties in index order.</param>
+    /// <param name="associations">The <c>ipma</c> box payload.</param>
+    /// <param name="itemId">The item identifier.</param>
+    /// <param name="extent">The item's spatial extent when successful.</param>
+    /// <param name="output">The item's size after its <c>clap</c> and <c>irot</c> transforms when successful.</param>
+    ///
+    /// <returns>
+    /// <c>true</c> if the item's associations point at existing properties, exactly one <c>ispe</c>, no <c>iscl</c>, and at
+    /// most one valid <c>clap</c> and one <c>irot</c>; otherwise, <c>false</c>.
+    /// </returns>
+    ///
+    /// <remarks>
+    /// Applies <c>clap</c> and <c>irot</c> in the order the associations list them; <c>imir</c> keeps the size.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool TryReadItemProperties(
         ReadOnlySpan<byte> propertyContainer,
+        List<int> propertyOffsets,
         ReadOnlySpan<byte> associations,
         uint itemId,
-        out ImageDimensions dimensions
+        out ImageDimensions extent,
+        out ImageDimensions output
     )
     {
-        dimensions = new ImageDimensions(0, 0);
+        extent = new ImageDimensions(0, 0);
+        output = extent;
+
+        if (!TryFindItemAssociations(associations, itemId, out ReadOnlySpan<byte> indices, out int indexSize))
+            return false;
+
+        List<int> itemPropertyOffsets = [];
+
+        for (var offset = 0; offset < indices.Length; offset += indexSize)
+        {
+            int propertyIndex = ReadPropertyIndex(indices, offset, indexSize);
+
+            if (propertyIndex is 0) continue;
+
+            if (propertyIndex > propertyOffsets.Count)
+                return false;
+
+            itemPropertyOffsets.Add(propertyOffsets[propertyIndex - 1]);
+        }
+
+        var hasExtent = false;
+
+        foreach (int propertyOffset in itemPropertyOffsets)
+        {
+            TryReadBox(propertyContainer, propertyOffset, false, out ReadOnlySpan<byte> type, out ReadOnlySpan<byte> property, out _);
+
+            if (!type.SequenceEqual("ispe"u8)) continue;
+
+            if (hasExtent || !TryReadSpatialExtent(property, out extent))
+                return false;
+
+            hasExtent = true;
+        }
+
+        if (!hasExtent)
+            return false;
+
+        int width = extent.Width;
+        int height = extent.Height;
+
+        var hasRotation = false;
+        var hasCrop = false;
+
+        foreach (int propertyOffset in itemPropertyOffsets)
+        {
+            TryReadBox(propertyContainer, propertyOffset, false, out ReadOnlySpan<byte> type, out ReadOnlySpan<byte> property, out _);
+
+            if (type.SequenceEqual("iscl"u8))
+                return false;
+
+            if (type.SequenceEqual("irot"u8))
+            {
+                if (hasRotation)
+                    return false;
+
+                if ((property[0] & 0x01) is 1)
+                {
+                    (width, height) = (height, width);
+                }
+
+                hasRotation = true;
+            }
+            else if (type.SequenceEqual("clap"u8))
+            {
+                if (hasCrop || !TryCropToCleanAperture(property, ref width, ref height))
+                    return false;
+
+                hasCrop = true;
+            }
+        }
+
+        output = new ImageDimensions(width, height);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Attempts to find the property indices an <c>ipma</c> box associates with an item.
+    /// </summary>
+    ///
+    /// <param name="associations">The <c>ipma</c> box payload.</param>
+    /// <param name="itemId">The item identifier.</param>
+    /// <param name="indices">The item's property indices when successful.</param>
+    /// <param name="indexSize">The size of one property index: 1, or 2 when the lowest flag bit is set.</param>
+    ///
+    /// <returns><c>true</c> if exactly one entry describes the item and every entry fits; otherwise, <c>false</c>.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool TryFindItemAssociations(
+        ReadOnlySpan<byte> associations,
+        uint itemId,
+        out ReadOnlySpan<byte> indices,
+        out int indexSize
+    )
+    {
+        indices = default;
+        indexSize = 1;
 
         if (associations.Length < 8)
             return false;
 
         int itemIdSize = associations[0] is 0 ? 2 : 4;
-        int indexSize = (associations[3] & 0x01) is 0 ? 1 : 2;
         uint entryCount = BinaryPrimitives.ReadUInt32BigEndian(associations.Slice(4, 4));
 
+        indexSize = (associations[3] & 0x01) is 0 ? 1 : 2;
+
         var offset = 8;
+        var hasEntry = false;
 
         for (uint i = 0; i < entryCount; i++)
         {
@@ -616,80 +1096,455 @@ internal static class ImageDimensionsReader
                 ? BinaryPrimitives.ReadUInt16BigEndian(associations.Slice(offset, 2))
                 : BinaryPrimitives.ReadUInt32BigEndian(associations.Slice(offset, 4));
 
-            int associationCount = associations[offset + itemIdSize];
+            int indicesLength = associations[offset + itemIdSize] * indexSize;
 
             offset += itemIdSize + 1;
 
-            if (offset + associationCount * indexSize > associations.Length)
+            if (offset + indicesLength > associations.Length)
+                return false;
+
+            if (entryItemId == itemId)
+            {
+                if (hasEntry)
+                    return false;
+
+                indices = associations.Slice(offset, indicesLength);
+                hasEntry = true;
+            }
+
+            offset += indicesLength;
+        }
+
+        return hasEntry;
+    }
+
+    /// <summary>
+    /// Reads one property index of an <c>ipma</c> entry, without its essential bit.
+    /// </summary>
+    ///
+    /// <param name="indices">The entry's property indices.</param>
+    /// <param name="offset">The index offset.</param>
+    /// <param name="indexSize">The size of one index, 1 or 2.</param>
+    ///
+    /// <returns>The one-based property index, or 0 for no property.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static int ReadPropertyIndex(ReadOnlySpan<byte> indices, int offset, int indexSize) => indexSize is 1
+        ? indices[offset] & 0x7F
+        : BinaryPrimitives.ReadUInt16BigEndian(indices.Slice(offset, 2)) & 0x7FFF;
+
+    /// <summary>
+    /// Attempts to crop a size to the clean aperture of a <c>clap</c> property.
+    /// </summary>
+    ///
+    /// <param name="property">The <c>clap</c> payload.</param>
+    /// <param name="width">The width to crop, replaced by the clean aperture width when successful.</param>
+    /// <param name="height">The height to crop, replaced by the clean aperture height when successful.</param>
+    ///
+    /// <returns>
+    /// <c>true</c> if both clean aperture sizes are positive whole numbers no larger than the size and the window lies within
+    /// the image; otherwise, <c>false</c>.
+    /// </returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool TryCropToCleanAperture(ReadOnlySpan<byte> property, ref int width, ref int height)
+    {
+        if (property.Length < 32)
+            return false;
+
+        if (!TryDivideExactly(property[..4], property.Slice(4, 4), out long croppedWidth))
+            return false;
+
+        if (!TryDivideExactly(property.Slice(8, 4), property.Slice(12, 4), out long croppedHeight))
+            return false;
+
+        if (croppedWidth is 0 || croppedHeight is 0 || croppedWidth > width || croppedHeight > height)
+            return false;
+
+        if (!IsApertureWithinImage(width, croppedWidth, property.Slice(16, 4), property.Slice(20, 4)))
+            return false;
+
+        if (!IsApertureWithinImage(height, croppedHeight, property.Slice(24, 4), property.Slice(28, 4)))
+            return false;
+
+        width = (int)croppedWidth;
+        height = (int)croppedHeight;
+
+        return true;
+    }
+
+    /// <summary>
+    /// Determines whether a clean aperture window, centred at <c>(size - 1) / 2</c> plus its offset, lies within the image on one
+    /// axis.
+    /// </summary>
+    ///
+    /// <param name="size">The image size on the axis.</param>
+    /// <param name="cropSize">The clean aperture size on the axis, no larger than <paramref name="size"/>.</param>
+    /// <param name="offsetNumerator">The four big-endian bytes of the signed offset numerator.</param>
+    /// <param name="offsetDenominator">The four big-endian bytes of the unsigned offset denominator.</param>
+    ///
+    /// <returns>
+    /// <c>true</c> if the denominator is not 0 and the window <c>centre ± (cropSize - 1) / 2</c> lies within
+    /// <c>[0, size - 1]</c>; otherwise, <c>false</c>.
+    /// </returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool IsApertureWithinImage(
+        long size,
+        long cropSize,
+        ReadOnlySpan<byte> offsetNumerator,
+        ReadOnlySpan<byte> offsetDenominator
+    )
+    {
+        int numerator = BinaryPrimitives.ReadInt32BigEndian(offsetNumerator);
+        uint denominator = BinaryPrimitives.ReadUInt32BigEndian(offsetDenominator);
+
+        if (denominator is 0)
+            return false;
+
+        // Both window edges stay inside when |2 * offset| <= size - cropSize, scaled here by the denominator.
+        long margin = (size - cropSize) * denominator;
+        long doubledOffset = 2L * numerator;
+
+        return doubledOffset >= -margin && doubledOffset <= margin;
+    }
+
+    /// <summary>
+    /// Attempts to divide two big-endian unsigned 32-bit values to a whole number.
+    /// </summary>
+    ///
+    /// <param name="numerator">The four numerator bytes.</param>
+    /// <param name="denominator">The four denominator bytes.</param>
+    /// <param name="quotient">The quotient when successful.</param>
+    ///
+    /// <returns><c>true</c> if the denominator is not 0 and divides the numerator; otherwise, <c>false</c>.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool TryDivideExactly(ReadOnlySpan<byte> numerator, ReadOnlySpan<byte> denominator, out long quotient)
+    {
+        quotient = 0;
+
+        uint dividend = BinaryPrimitives.ReadUInt32BigEndian(numerator);
+        uint divisor = BinaryPrimitives.ReadUInt32BigEndian(denominator);
+
+        if (divisor is 0 || dividend % divisor is not 0)
+            return false;
+
+        quotient = dividend / divisor;
+
+        return true;
+    }
+
+    /// <summary>
+    /// Attempts to read the item type of an item from the <c>infe</c> entries of the <c>iinf</c> box of a <c>meta</c> box.
+    /// </summary>
+    ///
+    /// <param name="meta">The <c>meta</c> box payload after its version and flags.</param>
+    /// <param name="itemId">The item identifier.</param>
+    /// <param name="itemType">The four-character item type, or empty for an entry of version 0 or 1.</param>
+    ///
+    /// <returns><c>true</c> if exactly one entry describes the item; otherwise, <c>false</c>.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool TryReadItemType(ReadOnlySpan<byte> meta, uint itemId, out ReadOnlySpan<byte> itemType)
+    {
+        itemType = default;
+
+        if (!TryFindSingleBox(meta, "iinf"u8, out ReadOnlySpan<byte> itemInfo) || itemInfo.Length < 6)
+            return false;
+
+        int entriesOffset = itemInfo[0] is 0 ? 6 : 8;
+
+        if (entriesOffset > itemInfo.Length)
+            return false;
+
+        ReadOnlySpan<byte> entries = itemInfo[entriesOffset..];
+
+        var hasEntry = false;
+        var offset = 0;
+
+        while (offset < entries.Length)
+        {
+            if (!TryReadBox(entries, offset, false, out ReadOnlySpan<byte> type, out ReadOnlySpan<byte> entry, out offset))
+                return false;
+
+            if (!type.SequenceEqual("infe"u8)) continue;
+
+            if (!TryReadItemInfoEntry(entry, out uint entryItemId, out ReadOnlySpan<byte> entryItemType))
+                return false;
+
+            if (entryItemId != itemId) continue;
+
+            if (hasEntry)
+                return false;
+
+            itemType = entryItemType;
+            hasEntry = true;
+        }
+
+        return hasEntry;
+    }
+
+    /// <summary>
+    /// Attempts to read the item identifier and item type of an <c>infe</c> box.
+    /// </summary>
+    ///
+    /// <param name="entry">The <c>infe</c> box payload, starting with its version and flags.</param>
+    /// <param name="itemId">The item identifier when successful.</param>
+    /// <param name="itemType">The four-character item type, or empty for version 0 or 1.</param>
+    ///
+    /// <returns><c>true</c> if the entry has version 0 to 3 and holds its fields; otherwise, <c>false</c>.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool TryReadItemInfoEntry(ReadOnlySpan<byte> entry, out uint itemId, out ReadOnlySpan<byte> itemType)
+    {
+        itemId = 0;
+        itemType = default;
+
+        if (entry.Length < 6)
+            return false;
+
+        switch (entry[0])
+        {
+            case 0 or 1:
+                itemId = BinaryPrimitives.ReadUInt16BigEndian(entry.Slice(4, 2));
+
+                return true;
+            case 2 when entry.Length >= 12:
+                itemId = BinaryPrimitives.ReadUInt16BigEndian(entry.Slice(4, 2));
+                itemType = entry.Slice(8, 4);
+
+                return true;
+            case 3 when entry.Length >= 14:
+                itemId = BinaryPrimitives.ReadUInt32BigEndian(entry.Slice(4, 4));
+                itemType = entry.Slice(10, 4);
+
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Attempts to find the data of an item through the <c>iloc</c> box of a <c>meta</c> box.
+    /// </summary>
+    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <param name="meta">The <c>meta</c> box payload after its version and flags.</param>
+    /// <param name="itemId">The item identifier.</param>
+    /// <param name="itemData">The readable part of the item data when successful.</param>
+    ///
+    /// <returns>
+    /// <c>true</c> if exactly one location describes the item, with one extent in this file that starts within
+    /// <paramref name="header"/> or the <c>idat</c> box; otherwise, <c>false</c>.
+    /// </returns>
+    ///
+    /// <remarks>
+    /// Supports <c>iloc</c> versions 0 to 2 and construction methods 0 (file offset) and 1 (<c>idat</c> offset).
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool TryReadItemData(ReadOnlySpan<byte> header, ReadOnlySpan<byte> meta, uint itemId, out ReadOnlySpan<byte> itemData)
+    {
+        itemData = default;
+
+        if (!TryFindSingleBox(meta, "iloc"u8, out ReadOnlySpan<byte> locations) || locations.Length < 6)
+            return false;
+
+        int version = locations[0];
+        int offsetSize = locations[4] >> 4;
+        int lengthSize = locations[4] & 0x0F;
+        int baseOffsetSize = locations[5] >> 4;
+        int indexSize = version is 0 ? 0 : locations[5] & 0x0F;
+
+        if (version > 2)
+            return false;
+
+        if (!IsLocationFieldSize(offsetSize) || !IsLocationFieldSize(lengthSize))
+            return false;
+
+        if (!IsLocationFieldSize(baseOffsetSize) || !IsLocationFieldSize(indexSize))
+            return false;
+
+        var offset = 6;
+        int itemIdSize = version is 2 ? 4 : 2;
+
+        if (!TryReadLocationField(locations, ref offset, itemIdSize, out ulong itemCount))
+            return false;
+
+        var hasLocation = false;
+
+        for (ulong i = 0; i < itemCount; i++)
+        {
+            if (!TryReadLocationField(locations, ref offset, itemIdSize, out ulong entryItemId))
+                return false;
+
+            ulong constructionMethod = 0;
+
+            if (version is not 0 && !TryReadLocationField(locations, ref offset, 2, out constructionMethod))
+                return false;
+
+            if (!TryReadLocationField(locations, ref offset, 2, out ulong dataReferenceIndex))
+                return false;
+
+            if (!TryReadLocationField(locations, ref offset, baseOffsetSize, out ulong baseOffset))
+                return false;
+
+            if (!TryReadLocationField(locations, ref offset, 2, out ulong extentCount))
+                return false;
+
+            int extentSize = indexSize + offsetSize + lengthSize;
+            ulong extentsLength = extentCount * (ulong)extentSize;
+
+            if (extentSize is 0 && extentCount > 1)
+                return false;
+
+            if (extentsLength > (ulong)(locations.Length - offset))
                 return false;
 
             if (entryItemId != itemId)
             {
-                offset += associationCount * indexSize;
+                offset += (int)extentsLength;
 
                 continue;
             }
 
-            for (var j = 0; j < associationCount; j++, offset += indexSize)
+            if (hasLocation || extentCount is not 1 || dataReferenceIndex is not 0)
+                return false;
+
+            offset += indexSize;
+
+            if (!TryReadLocationField(locations, ref offset, offsetSize, out ulong extentOffset))
+                return false;
+
+            if (!TryReadLocationField(locations, ref offset, lengthSize, out ulong extentLength))
+                return false;
+
+            if (extentLength is 0 || baseOffset > int.MaxValue || extentOffset > int.MaxValue)
+                return false;
+
+            ReadOnlySpan<byte> source = header;
+
+            switch (constructionMethod & 0x0F)
             {
-                int propertyIndex = indexSize is 1
-                    ? associations[offset] & 0x7F
-                    : BinaryPrimitives.ReadUInt16BigEndian(associations.Slice(offset, 2)) & 0x7FFF;
-
-                bool hasProperty = TryGetProperty(
-                    propertyContainer,
-                    propertyIndex,
-                    out ReadOnlySpan<byte> type,
-                    out ReadOnlySpan<byte> property
-                );
-
-                if (!hasProperty) continue;
-
-                bool hasSpatialExtent = type.SequenceEqual("ispe"u8) && TryReadSpatialExtent(property, out dimensions);
-
-                if (hasSpatialExtent)
-                    return true;
+                case 0:
+                    break;
+                case 1 when TryFindSingleBox(meta, "idat"u8, out ReadOnlySpan<byte> itemDataBox):
+                    source = itemDataBox;
+                    break;
+                default:
+                    return false;
             }
 
-            return false;
+            long start = (long)baseOffset + (long)extentOffset;
+
+            if (start >= source.Length)
+                return false;
+
+            var readableLength = (int)Math.Min(extentLength, (ulong)(source.Length - start));
+
+            itemData = source.Slice((int)start, readableLength);
+            hasLocation = true;
         }
 
-        return false;
+        return hasLocation;
     }
 
     /// <summary>
-    /// Reads the dimensions of the largest <c>ispe</c> property in an <c>ipco</c> box.
+    /// Determines whether an <c>iloc</c> offset, length or index field size is one of 0, 4 or 8 bytes.
     /// </summary>
     ///
-    /// <param name="propertyContainer">The <c>ipco</c> box payload.</param>
-    /// <param name="dimensions">The parsed dimensions when successful.</param>
+    /// <param name="size">The field size in bytes.</param>
     ///
-    /// <returns><c>true</c> if valid dimensions were read; otherwise, <c>false</c>.</returns>
+    /// <returns><c>true</c> if the size is valid; otherwise, <c>false</c>.</returns>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>Unreleased</since>
-    private static bool TryReadLargestSpatialExtent(ReadOnlySpan<byte> propertyContainer, out ImageDimensions dimensions)
+    private static bool IsLocationFieldSize(int size) => size is 0 or 4 or 8;
+
+    /// <summary>
+    /// Attempts to read a big-endian <c>iloc</c> field of 0, 2, 4 or 8 bytes and move the offset past it.
+    /// </summary>
+    ///
+    /// <param name="locations">The <c>iloc</c> box payload.</param>
+    /// <param name="offset">The field offset, moved past the field when successful.</param>
+    /// <param name="size">The field size in bytes; 0 reads the value 0.</param>
+    /// <param name="value">The field value when successful.</param>
+    ///
+    /// <returns><c>true</c> if the field fits in <paramref name="locations"/>; otherwise, <c>false</c>.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool TryReadLocationField(ReadOnlySpan<byte> locations, ref int offset, int size, out ulong value)
     {
-        dimensions = new ImageDimensions(0, 0);
+        value = 0;
 
-        var found = false;
-        var offset = 0;
+        if (size > locations.Length - offset)
+            return false;
 
-        while (TryReadBox(propertyContainer, offset, out ReadOnlySpan<byte> type, out ReadOnlySpan<byte> property, out offset))
+        ReadOnlySpan<byte> field = locations.Slice(offset, size);
+
+        value = size switch
         {
-            if (!type.SequenceEqual("ispe"u8) || !TryReadSpatialExtent(property, out ImageDimensions candidate)) continue;
+            2 => BinaryPrimitives.ReadUInt16BigEndian(field),
+            4 => BinaryPrimitives.ReadUInt32BigEndian(field),
+            8 => BinaryPrimitives.ReadUInt64BigEndian(field),
+            _ => 0
+        };
 
-            if (found && (long)candidate.Width * candidate.Height <= (long)dimensions.Width * dimensions.Height) continue;
+        offset += size;
 
-            dimensions = candidate;
-            found = true;
-        }
-
-        return found;
+        return true;
     }
 
     /// <summary>
-    /// Reads dimensions from an <c>ispe</c> property payload.
+    /// Attempts to read the output size of a <c>grid</c> or <c>iovl</c> derived image from its item data.
+    /// </summary>
+    ///
+    /// <param name="itemData">The item data.</param>
+    /// <param name="isGrid">Whether the item is a <c>grid</c>; otherwise, it is an <c>iovl</c>.</param>
+    /// <param name="dimensions">The output size when successful.</param>
+    ///
+    /// <returns><c>true</c> if version 0 data with a valid output size was read; otherwise, <c>false</c>.</returns>
+    ///
+    /// <remarks>
+    /// A set lowest flag bit selects 32-bit size fields.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool TryReadDerivedImageSize(ReadOnlySpan<byte> itemData, bool isGrid, out ImageDimensions dimensions)
+    {
+        dimensions = new ImageDimensions(0, 0);
+
+        if (itemData.Length < 2 || itemData[0] is not 0)
+            return false;
+
+        int fieldSize = (itemData[1] & 0x01) is 0 ? 2 : 4;
+        int sizeOffset = isGrid ? 4 : 10;
+
+        if (itemData.Length < sizeOffset + 2 * fieldSize)
+            return false;
+
+        ReadOnlySpan<byte> sizes = itemData.Slice(sizeOffset, 2 * fieldSize);
+
+        long width = fieldSize is 2 ? BinaryPrimitives.ReadUInt16BigEndian(sizes) : BinaryPrimitives.ReadUInt32BigEndian(sizes);
+        long height = fieldSize is 2
+            ? BinaryPrimitives.ReadUInt16BigEndian(sizes[2..])
+            : BinaryPrimitives.ReadUInt32BigEndian(sizes[4..]);
+
+        return width <= int.MaxValue && height <= int.MaxValue && TryCreateDimensions((int)width, (int)height, out dimensions);
+    }
+
+    /// <summary>
+    /// Attempts to read dimensions from an <c>ispe</c> property payload.
     /// </summary>
     ///
     /// <param name="property">The <c>ispe</c> payload, starting with its version and flags.</param>
@@ -713,67 +1568,48 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Finds a property in an <c>ipco</c> box by its one-based index.
-    /// </summary>
-    ///
-    /// <param name="propertyContainer">The <c>ipco</c> box payload.</param>
-    /// <param name="index">The one-based property index; zero means no property.</param>
-    /// <param name="type">The property box type when found.</param>
-    /// <param name="property">The property payload when found.</param>
-    ///
-    /// <returns><c>true</c> if the property was found; otherwise, <c>false</c>.</returns>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>Unreleased</since>
-    private static bool TryGetProperty(
-        ReadOnlySpan<byte> propertyContainer,
-        int index,
-        out ReadOnlySpan<byte> type,
-        out ReadOnlySpan<byte> property
-    )
-    {
-        var offset = 0;
-
-        for (var current = 1; TryReadBox(propertyContainer, offset, out type, out property, out offset); current++)
-        {
-            if (current == index)
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Finds the first box of the specified type among sibling boxes.
+    /// Attempts to find the only box of the specified type among nested sibling boxes that fill their parent exactly.
     /// </summary>
     ///
     /// <param name="data">The sibling boxes.</param>
     /// <param name="boxType">The four-character box type.</param>
     /// <param name="content">The box payload when found.</param>
     ///
-    /// <returns><c>true</c> if the box was found; otherwise, <c>false</c>.</returns>
+    /// <returns><c>true</c> if every sibling can be read and exactly one has the type; otherwise, <c>false</c>.</returns>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>Unreleased</since>
-    private static bool TryFindBox(ReadOnlySpan<byte> data, ReadOnlySpan<byte> boxType, out ReadOnlySpan<byte> content)
+    private static bool TryFindSingleBox(ReadOnlySpan<byte> data, ReadOnlySpan<byte> boxType, out ReadOnlySpan<byte> content)
     {
+        content = default;
+
+        var found = false;
         var offset = 0;
 
-        while (TryReadBox(data, offset, out ReadOnlySpan<byte> type, out content, out offset))
+        while (offset < data.Length)
         {
-            if (type.SequenceEqual(boxType))
-                return true;
+            if (!TryReadBox(data, offset, false, out ReadOnlySpan<byte> type, out ReadOnlySpan<byte> box, out offset))
+                return false;
+
+            if (!type.SequenceEqual(boxType)) continue;
+
+            if (found)
+                return false;
+
+            content = box;
+            found = true;
         }
 
-        return false;
+        return found;
     }
 
     /// <summary>
-    /// Reads an ISO base-media box header at the specified offset.
+    /// Attempts to read an ISO base-media box header at the specified offset.
     /// </summary>
     ///
     /// <param name="data">The sibling boxes.</param>
     /// <param name="offset">The box offset.</param>
+    /// <param name="allowsSizeToEnd">Whether a size of 0 runs to the end, which holds only at the top level of a whole file.</param>
     /// <param name="type">The four-character box type.</param>
     /// <param name="content">The box payload.</param>
     /// <param name="nextOffset">The offset of the next sibling box.</param>
@@ -785,6 +1621,7 @@ internal static class ImageDimensionsReader
     private static bool TryReadBox(
         ReadOnlySpan<byte> data,
         int offset,
+        bool allowsSizeToEnd,
         out ReadOnlySpan<byte> type,
         out ReadOnlySpan<byte> content,
         out int nextOffset
@@ -816,6 +1653,8 @@ internal static class ImageDimensionsReader
 
                 break;
             }
+            case 0 when !allowsSizeToEnd:
+                return false;
             case 0:
                 size = data.Length - offset;
                 break;
@@ -864,7 +1703,7 @@ internal static class ImageDimensionsReader
         : BinaryPrimitives.ReadUInt32BigEndian(value);
 
     /// <summary>
-    /// Reads extended WebP dimensions from a VP8X chunk.
+    /// Attempts to read extended WebP dimensions from a VP8X chunk.
     /// </summary>
     ///
     /// <param name="chunk">The chunk payload bytes.</param>
@@ -888,7 +1727,7 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads lossless WebP dimensions from a VP8L chunk.
+    /// Attempts to read lossless WebP dimensions from a VP8L chunk.
     /// </summary>
     ///
     /// <param name="chunk">The chunk payload bytes.</param>
@@ -912,7 +1751,7 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads lossy WebP dimensions from a VP8 chunk.
+    /// Attempts to read lossy WebP dimensions from a VP8 chunk.
     /// </summary>
     ///
     /// <param name="chunk">The chunk payload bytes.</param>
@@ -936,7 +1775,7 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Creates image dimensions and checks that both values are positive.
+    /// Attempts to create image dimensions whose width and height are both positive.
     /// </summary>
     ///
     /// <param name="width">The image width in pixels.</param>
@@ -958,7 +1797,7 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Checks for a PNG signature and sufficient IHDR dimension data.
+    /// Checks for a PNG signature and an IHDR chunk of 13 bytes with sufficient dimension data.
     /// </summary>
     ///
     /// <param name="header">The image header bytes.</param>
@@ -972,7 +1811,9 @@ internal static class ImageDimensionsReader
         if (header.Length < 24)
             return false;
 
-        return header[..8].SequenceEqual(_pngSignature) && header.Slice(12, 4).SequenceEqual("IHDR"u8);
+        bool hasHeaderChunk = header.Slice(12, 4).SequenceEqual("IHDR"u8) && BinaryPrimitives.ReadUInt32BigEndian(header.Slice(8, 4)) is 13;
+
+        return header[..8].SequenceEqual(_pngSignature) && hasHeaderChunk;
     }
 
     /// <summary>
@@ -1095,7 +1936,7 @@ internal static class ImageDimensionsReader
     }
 
     /// <summary>
-    /// Reads WebP dimensions using the reader corresponding to the chunk type.
+    /// Attempts to read WebP dimensions using the reader corresponding to the chunk type.
     /// </summary>
     ///
     /// <param name="chunkType">The four-byte chunk identifier.</param>
