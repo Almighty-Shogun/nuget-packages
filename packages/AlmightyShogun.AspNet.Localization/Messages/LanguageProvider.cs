@@ -7,22 +7,30 @@ namespace AlmightyShogun.AspNet.Localization;
 /// Provides request-based language preferences using the <c>Accept-Language</c> header.
 /// </summary>
 ///
-/// <param name="httpContextAccessor"> The HTTP context accessor. </param>
-/// <param name="localizationOptions">The localization settings.</param>
+/// <param name="httpContextAccessor">The HTTP context accessor.</param>
+/// <param name="localizationOptions">The localization options.</param>
 ///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class LanguageProvider(
     IHttpContextAccessor httpContextAccessor,
-    IOptions<LocalizationSettings> localizationOptions
+    IOptions<LocalizationOptions> localizationOptions
 ) : ILanguageProvider
 {
+    /// <summary>
+    /// The default language from the localization options.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private readonly string _defaultLanguage = localizationOptions.Value.DefaultLanguage;
+
     /// <inheritdoc />
     public string GetLanguage()
     {
         string? language = httpContextAccessor.HttpContext?.Request.GetAcceptLanguage();
 
-        return string.IsNullOrWhiteSpace(language) ? localizationOptions.Value.DefaultLanguage : language;
+        return string.IsNullOrWhiteSpace(language) ? _defaultLanguage : language;
     }
 
     /// <inheritdoc />
@@ -30,6 +38,6 @@ internal sealed class LanguageProvider(
     {
         IReadOnlyList<string>? languages = httpContextAccessor.HttpContext?.Request.GetAcceptLanguages();
 
-        return languages is { Count: > 0 } ? languages : [localizationOptions.Value.DefaultLanguage];
+        return languages is { Count: > 0 } ? languages : [_defaultLanguage];
     }
 }

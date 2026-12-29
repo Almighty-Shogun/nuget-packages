@@ -25,7 +25,7 @@ public static class LocalizationExtensions
     extension(IServiceCollection serviceCollection)
     {
         /// <summary>
-        ///  Adds message localization services.
+        /// Adds message localization services.
         /// </summary>
         ///
         /// <param name="configuration">The application configuration.</param>
@@ -34,7 +34,7 @@ public static class LocalizationExtensions
         ///
         /// <remarks>
         /// Configuration is read from the <c>Localization</c> section.
-        /// Existing <see cref="ILanguageProvider"/> and <see cref="IMessageResolver"/> registrations are preserved.
+        /// Existing <see cref="ILanguageProvider"/>, <see cref="IMessageResolver"/>, and <see cref="TimeProvider"/> registrations are kept.
         /// </remarks>
         ///
         /// <author>Almighty-Shogun</author>
@@ -42,10 +42,11 @@ public static class LocalizationExtensions
         public IServiceCollection AddMessageLocalization(IConfiguration configuration)
         {
             serviceCollection
-                .AddConfiguration<LocalizationSettings>(configuration.GetSection("Localization"))
-                .AddHttpContextAccessor()
-                .AddSingleton<IMessageProvider, JsonMessageProvider>();
+                .AddConfiguration<LocalizationOptions>(configuration.GetSection("Localization"))
+                .AddHttpContextAccessor();
 
+            serviceCollection.TryAddSingleton(TimeProvider.System);
+            serviceCollection.TryAddSingleton<IMessageProvider, JsonMessageProvider>();
             serviceCollection.TryAddSingleton<ILanguageProvider, LanguageProvider>();
             serviceCollection.TryAddSingleton<IMessageResolver, JsonMessageResolver>();
 

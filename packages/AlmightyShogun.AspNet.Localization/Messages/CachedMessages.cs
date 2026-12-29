@@ -4,7 +4,7 @@ namespace AlmightyShogun.AspNet.Localization;
 /// Represents cached messages and their cache version.
 /// </summary>
 ///
-/// <param name="Version"> The cache version. </param>
+/// <param name="Version">The cache version.</param>
 /// <param name="Messages">The cached messages.</param>
 ///
 /// <author>Almighty-Shogun</author>

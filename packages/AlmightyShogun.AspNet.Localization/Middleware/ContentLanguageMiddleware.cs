@@ -34,7 +34,9 @@ internal sealed class ContentLanguageMiddleware(RequestDelegate next)
             (HttpContext httpContext, IMessageResolver resolver) = ((HttpContext, IMessageResolver))state;
 
             if (httpContext.Response.GetContentLanguage() is null)
+            {
                 httpContext.Response.TrySetContentLanguage(resolver.ResolveLanguage());
+            }
 
             return Task.CompletedTask;
         }, (context, messageResolver));

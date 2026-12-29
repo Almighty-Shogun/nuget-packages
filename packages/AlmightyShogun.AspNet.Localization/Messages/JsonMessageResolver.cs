@@ -10,18 +10,26 @@ namespace AlmightyShogun.AspNet.Localization;
 ///
 /// <param name="messageProvider">The message provider.</param>
 /// <param name="languageProvider">The language preference provider.</param>
-/// <param name="localizationOptions">The settings supplying the default language that ends every fallback chain.</param>
-/// <param name="logger"> The localization settings.</param>
+/// <param name="localizationOptions">The localization options supplying the default language.</param>
+/// <param name="logger">The logger for missing message keys.</param>
 ///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class JsonMessageResolver(
     IMessageProvider messageProvider,
     ILanguageProvider languageProvider,
-    IOptions<LocalizationSettings> localizationOptions,
+    IOptions<LocalizationOptions> localizationOptions,
     ILogger<JsonMessageResolver> logger
 ) : IMessageResolver
 {
+    /// <summary>
+    /// The default language from the localization options.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private readonly string _defaultLanguage = localizationOptions.Value.DefaultLanguage;
+
     /// <inheritdoc />
     public string Resolve(string key) => Resolve(key, []);
 
@@ -61,21 +69,22 @@ internal sealed class JsonMessageResolver(
     /// <since>Unreleased</since>
     private (string Language, IReadOnlyDictionary<string, string> Messages) ResolveMessages()
     {
-        string defaultLanguage = localizationOptions.Value.DefaultLanguage;
         IReadOnlyDictionary<string, string>? defaultMessages = null;
 
         foreach (string language in GetLanguageCandidates())
         {
             IReadOnlyDictionary<string, string> messages = messageProvider.GetMessages(language);
 
-            if (language.Equals(defaultLanguage, StringComparison.OrdinalIgnoreCase))
+            if (language.Equals(_defaultLanguage, StringComparison.OrdinalIgnoreCase))
+            {
                 defaultMessages = messages;
+            }
 
             if (messages.Count > 0)
                 return (language, messages);
         }
 
-        return (defaultLanguage, defaultMessages ?? messageProvider.GetMessages(defaultLanguage));
+        return (_defaultLanguage, defaultMessages ?? messageProvider.GetMessages(_defaultLanguage));
     }
 
     /// <summary>
@@ -93,17 +102,23 @@ internal sealed class JsonMessageResolver(
         foreach (string language in languageProvider.GetLanguages())
         {
             if (seen.Add(language))
+            {
                 yield return language;
+            }
 
             foreach (string fallbackLanguage in GetFallbackTags(language))
+            {
                 if (seen.Add(fallbackLanguage))
+                {
                     yield return fallbackLanguage;
+                }
+            }
         }
 
-        string defaultLanguage = localizationOptions.Value.DefaultLanguage;
-
-        if (seen.Add(defaultLanguage))
-            yield return defaultLanguage;
+        if (seen.Add(_defaultLanguage))
+        {
+            yield return _defaultLanguage;
+        }
     }
 
     /// <summary>
@@ -119,7 +134,9 @@ internal sealed class JsonMessageResolver(
     private static IEnumerable<string> GetFallbackTags(string language)
     {
         for (int index = language.LastIndexOf('-'); index > 0; index = language.LastIndexOf('-', index - 1))
+        {
             yield return language[..index];
+        }
     }
 
     /// <summary>
@@ -130,13 +147,13 @@ internal sealed class JsonMessageResolver(
     /// <param name="parameters">The template parameters.</param>
     /// <param name="language">The resolved language.</param>
     ///
-    /// <returns>>The formatted message, or the original template if formatting fails.</returns>
+    /// <returns>The formatted message, or the original template if formatting fails.</returns>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string Format(string template, IReadOnlyList<object?> parameters, string language)
     {
-        if (parameters.Count == 0)
+        if (parameters.Count is 0)
             return template;
 
         try
