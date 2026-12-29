@@ -1,6 +1,6 @@
 # Exceptions
 
-The package throws three plain exceptions. [`AddAuth`](./extensions/add-auth) registers a mapper and a handler covering all three, built on [`IExceptionMapper`](/asp-net-core/exceptions), so each becomes a standardized error response worded through [Localization](./localization). Pass `registerExceptionHandler: false` and register your own handler to answer them differently.
+The package throws three plain exceptions. [`AddAuth`](./extensions/add-auth) registers a mapper and a handler covering all three, built on [`IExceptionMapper`](/asp-net-core/types/exception-mapper), so each becomes a standardized error response worded through [Localization](./localization). Pass `registerExceptionHandler: false` and register your own handler to answer them differently.
 
 | Exception                      | Status | error code              |
 |--------------------------------|--------|-------------------------|

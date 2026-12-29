@@ -4,11 +4,7 @@ returns: The same `IApplicationBuilder` instance with HTTP error responses confi
 
 # UseHttpErrorResponses
 
-Completes the standardized error handling, running the exception handlers registered through [`AddExceptionHandling`](./add-exception-handling) and its siblings.
-
-Two things are added, in order: the exception handler middleware that runs the registered handler chain, and a status code pages handler that fills in a body for any error response that has a status code but no content.
-
-The second is what turns a bare `return NotFound();` into a full error body without the endpoint doing anything, whether MVC produced the response or something below MVC did.
+Completes the standardized error handling by adding two middleware, in order: the exception handler middleware that runs the registered `IExceptionHandler` chain, such as the handlers of [`AddExceptionHandling`](./add-exception-handling), and a status code pages handler that writes the standardized body for any error response that has a status code but no content. The second is what turns a bare `return NotFound();` into a full error body without the endpoint doing anything, whether MVC produced the response or something below MVC did. It requires [`AddExceptionHandling`](./add-exception-handling), which also registers the response writer that both middleware write through.
 
 ## Usage
 
@@ -16,6 +12,11 @@ The second is what turns a bare `return NotFound();` into a full error body with
 
 ```csharp [Program.cs]
 using AlmightyShogun.AspNet.Core;
+using AlmightyShogun.AspNet.Localization;
+
+builder.Services
+    .AddMessageLocalization(builder.Configuration)
+    .AddExceptionHandling();
 
 WebApplication app = builder.Build();
 
@@ -36,16 +37,6 @@ public sealed class OrdersController : ControllerBase
 
 :::
 
-The empty `NotFound()` above returns:
-
-```json
-{
-    "code": 404,
-    "error": "not_found",
-    "errorDescription": "The requested resource was not found."
-}
-```
-
 ::: tip
 `errorDescription` is resolved from the [`http-error.{status}`](../http-error-messages) message key in the language the caller negotiated. A status with no entry in that language falls back to the key itself, so the client sees `http-error.404`, and a `500` whose description cannot be resolved at all falls back the same way.
 :::
@@ -56,6 +47,7 @@ Call it early, before routing and before endpoints, so it wraps the rest of the 
 
 ```csharp
 using AlmightyShogun.AspNet.Core;
+using AlmightyShogun.AspNet.Localization;
 
 WebApplication app = builder.Build();
 

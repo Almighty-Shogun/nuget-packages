@@ -4,9 +4,7 @@ returns: The parsed `UserAgent` for the current request.
 
 # GetUserAgent
 
-Parses the current request's User-Agent header into a [`UserAgent`](../records/user-agent) value.
-
-Parsing runs on each call, so store the result rather than calling it repeatedly in the same request. The result is never `null`: an absent header yields `Unknown` throughout, and an unrecognized one yields `Other` for whichever part failed to match.
+Parses the current request's User-Agent header into a [`UserAgent`](../records/user-agent) value on each call, so store the result rather than calling it repeatedly in the same request. The result is never `null`: an absent, empty, or whitespace-only header yields `Unknown` throughout, and an unrecognized one yields `Other` for whichever part failed to match.
 
 ## Usage
 
@@ -23,11 +21,7 @@ public sealed class AnalyticsController : ControllerBase
     {
         UserAgent userAgent = HttpContext.GetUserAgent();
 
-        return userAgent.IsBot ? NoContent() : Ok(new
-        {
-            userAgent.Browser,
-            userAgent.Os
-        });
+        return userAgent.IsBot ? NoContent() : Ok(new { userAgent.Browser, userAgent.Os });
     }
 }
 ```
