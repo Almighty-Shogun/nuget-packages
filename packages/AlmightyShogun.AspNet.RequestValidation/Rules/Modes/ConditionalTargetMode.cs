@@ -3,6 +3,7 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Defines target field requirements for value-conditional validation.
 /// </summary>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum ConditionalTargetMode
@@ -10,6 +11,7 @@ internal enum ConditionalTargetMode
     /// <summary>
     /// Requires a non-empty target value when the condition applies.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Required,
@@ -17,6 +19,7 @@ internal enum ConditionalTargetMode
     /// <summary>
     /// Requires a non-null target value when the condition applies.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Present,
@@ -24,6 +27,7 @@ internal enum ConditionalTargetMode
     /// <summary>
     /// Requires a null target value when the condition applies.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Missing,
@@ -31,6 +35,7 @@ internal enum ConditionalTargetMode
     /// <summary>
     /// Requires an empty target value when the condition applies.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Prohibited,
@@ -38,6 +43,7 @@ internal enum ConditionalTargetMode
     /// <summary>
     /// Requires an accepted target value when the condition applies.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Accepted,
@@ -45,6 +51,7 @@ internal enum ConditionalTargetMode
     /// <summary>
     /// Requires a declined target value when the condition applies.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Declined

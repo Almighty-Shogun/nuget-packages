@@ -3,6 +3,7 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Provides fluent format and network address validation rules.
 /// </summary>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : class
@@ -10,7 +11,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     /// <summary>
     /// Requires a valid email address.
     /// </summary>
+    ///
     /// <returns>The current builder.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Email()
@@ -23,7 +26,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     /// <summary>
     /// Requires a hexadecimal color value.
     /// </summary>
+    ///
     /// <returns>The current builder.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> HexColor()
@@ -36,7 +41,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     /// <summary>
     /// Requires a valid UUID.
     /// </summary>
+    ///
     /// <returns>The current builder.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Uuid()
@@ -49,7 +56,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     /// <summary>
     /// Requires a valid ULID.
     /// </summary>
+    ///
     /// <returns>The current builder.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Ulid()
@@ -62,7 +71,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     /// <summary>
     /// Requires a valid IPv4 or IPv6 address.
     /// </summary>
+    ///
     /// <returns>The current builder.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Ip()
@@ -75,7 +86,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     /// <summary>
     /// Requires a valid IPv4 address.
     /// </summary>
+    ///
     /// <returns>The current builder.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Ipv4()
@@ -88,7 +101,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     /// <summary>
     /// Requires a valid IPv6 address.
     /// </summary>
+    ///
     /// <returns>The current builder.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Ipv6()
@@ -101,7 +116,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     /// <summary>
     /// Requires a valid MAC address.
     /// </summary>
+    ///
     /// <returns>The current builder.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> MacAddress()
@@ -114,7 +131,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     /// <summary>
     /// Requires valid JSON text.
     /// </summary>
+    ///
     /// <returns>The current builder.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Json()
@@ -127,7 +146,9 @@ public sealed partial class RuleBuilder<TRequest, TProperty> where TRequest : cl
     /// <summary>
     /// Requires an HTTP or HTTPS URL.
     /// </summary>
+    ///
     /// <returns>The current builder.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public RuleBuilder<TRequest, TProperty> Url()

@@ -6,9 +6,9 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Requires a date string matching the specified format exactly.
 /// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-/// 
+///
 /// <param name="format">The required date format.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

@@ -6,9 +6,9 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Requires a dictionary to contain at least one of the configured keys.
 /// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-/// 
+///
 /// <param name="keys">The keys to match against.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

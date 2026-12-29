@@ -5,13 +5,16 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Adapts a custom validation rule to the property validation pipeline.
 /// </summary>
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type.</typeparam>
+///
 /// <remarks>
 /// Rules are resolved from dependency injection or activated when unregistered.
 /// Manually activated rules are disposed after validation, while registered
 /// instances remain managed by the container.
 /// </remarks>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal class CustomValidationRuleAdapter<TRequest, TProperty> : IPropertyValidationRule<TRequest, TProperty> where TRequest : class
@@ -19,6 +22,7 @@ internal class CustomValidationRuleAdapter<TRequest, TProperty> : IPropertyValid
     /// <summary>
     /// The custom rule type resolved during validation.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly Type _ruleType;
@@ -26,24 +30,31 @@ internal class CustomValidationRuleAdapter<TRequest, TProperty> : IPropertyValid
     /// <summary>
     /// Initializes an adapter for the specified custom rule type.
     /// </summary>
+    ///
     /// <param name="ruleType">The custom validation rule type.</param>
+    ///
     /// <exception cref="InvalidOperationException">
     /// <paramref name="ruleType"/> does not implement
     /// <see cref="ICustomValidationRule{TRequest, TProperty}"/>.
     /// </exception>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public CustomValidationRuleAdapter(Type ruleType)
     {
         if (!typeof(ICustomValidationRule<TRequest, TProperty>).IsAssignableFrom(ruleType))
+        {
             throw new InvalidOperationException(
                 $"The custom validation rule '{ruleType.Name}' does not implement "
-                + $"ICustomValidationRule<{typeof(TRequest).Name}, {typeof(TProperty).Name}>.");
+                + $"ICustomValidationRule<{typeof(TRequest).Name}, {typeof(TProperty).Name}>."
+            );
+        }
 
         _ruleType = ruleType;
     }
 
     /// <inheritdoc />
+    ///
     /// <exception cref="InvalidOperationException">
     /// The custom rule is unregistered and cannot be activated using
     /// <paramref name="serviceProvider"/>.
@@ -72,10 +83,15 @@ internal class CustomValidationRuleAdapter<TRequest, TProperty> : IPropertyValid
         }
         finally
         {
-            if (rule is IAsyncDisposable asyncDisposable)
-                await asyncDisposable.DisposeAsync();
-            else if (rule is IDisposable disposable)
-                disposable.Dispose();
+            switch (rule)
+            {
+                case IAsyncDisposable asyncDisposable:
+                    await asyncDisposable.DisposeAsync();
+                    break;
+                case IDisposable disposable:
+                    disposable.Dispose();
+                    break;
+            }
         }
     }
 }
@@ -83,9 +99,11 @@ internal class CustomValidationRuleAdapter<TRequest, TProperty> : IPropertyValid
 /// <summary>
 /// Adapts a custom validation rule specified through a generic type argument.
 /// </summary>
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type.</typeparam>
 /// <typeparam name="TRule">The custom validation rule type.</typeparam>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class CustomValidationRuleAdapter<TRequest, TProperty, TRule>
@@ -94,10 +112,12 @@ internal sealed class CustomValidationRuleAdapter<TRequest, TProperty, TRule>
     /// <summary>
     /// Initializes an adapter for the specified generic rule type.
     /// </summary>
+    ///
     /// <exception cref="InvalidOperationException">
-    /// <typeparamref name="TRule"/> does not implement
+    /// The <typeparamref name="TRule"/> does not implement
     /// <see cref="ICustomValidationRule{TRequest, TProperty}"/>.
     /// </exception>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public CustomValidationRuleAdapter() : base(typeof(TRule)) { }

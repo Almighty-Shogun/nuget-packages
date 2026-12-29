@@ -5,9 +5,9 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Requires a value to match another request field.
 /// </summary>
-/// 
+///
 /// <param name="field">The request field to compare against.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

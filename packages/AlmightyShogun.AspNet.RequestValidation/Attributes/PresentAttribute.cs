@@ -6,7 +6,7 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Requires the field to be present in the request, even if its value is empty.
 /// Distinguishes omitted fields from explicitly provided empty values.
 /// </summary>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

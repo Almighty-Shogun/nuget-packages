@@ -4,10 +4,10 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Validates that all collection elements are unique.
 /// Null and empty values pass validation.
 /// </summary>
-/// 
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type. Non-empty values must be readable collections.</typeparam>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class DistinctValidationRule<TRequest, TProperty> : IPropertyValidationRule<TRequest, TProperty> where TRequest : class

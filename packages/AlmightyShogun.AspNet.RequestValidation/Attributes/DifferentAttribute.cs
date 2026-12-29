@@ -3,11 +3,11 @@ using System.Reflection;
 namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
-/// Requires a value to differ from another request field.
+/// Requires a value to differ from another request field. Passes when both values are null.
 /// </summary>
-/// 
+///
 /// <param name="field">The request field to compare against.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

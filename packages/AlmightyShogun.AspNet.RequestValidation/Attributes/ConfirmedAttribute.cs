@@ -7,9 +7,9 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// If no field is specified, resolves the property name with a <c>Confirmation</c> suffix
 /// or a <c>Confirm</c> prefix, in that order.
 /// </summary>
-/// 
+///
 /// <param name="field">The optional confirmation field name.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

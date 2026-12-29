@@ -4,10 +4,10 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Validates that a time zone identifier is recognized by the host system.
 /// Null and empty values pass validation.
 /// </summary>
-/// 
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type. Non-empty values must be readable as text.</typeparam>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class TimezoneValidationRule<TRequest, TProperty> : IPropertyValidationRule<TRequest, TProperty> where TRequest : class

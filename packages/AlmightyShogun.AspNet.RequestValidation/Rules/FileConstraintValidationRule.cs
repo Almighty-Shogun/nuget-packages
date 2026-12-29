@@ -4,12 +4,12 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
 /// Validates file uploads by presence, image format, extension, MIME type, or image dimensions.
-/// Null and empty values, including single zero-length uploads, pass validation.
+/// Null and empty values pass validation. A single zero-length upload passes every mode except uploaded mode.
 /// </summary>
-/// 
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type. Supports single and multiple file uploads.</typeparam>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class FileConstraintValidationRule<TRequest, TProperty>
@@ -18,7 +18,7 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     /// <summary>
     /// The file constraint mode.
     /// </summary>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly FileConstraintMode _mode;
@@ -26,7 +26,7 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     /// <summary>
     /// The original constraint values used in validation messages.
     /// </summary>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly IReadOnlyList<string> _values;
@@ -34,7 +34,7 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     /// <summary>
     /// The normalized constraint values used for comparison.
     /// </summary>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly IReadOnlySet<string> _normalizedValues;
@@ -42,7 +42,7 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     /// <summary>
     /// The image dimension constraints, used only in dimension modes.
     /// </summary>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly ImageDimensionConstraints? _dimensionConstraints;
@@ -50,11 +50,17 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     /// <summary>
     /// Initializes a new instance of the file constraint validation rule.
     /// </summary>
-    /// 
+    ///
     /// <param name="mode">The file constraint mode.</param>
-    /// <param name="values">The optional extension or MIME type constraints.</param>
+    /// <param name="values">The extension or MIME type constraints, required in the extension and MIME type modes.</param>
     /// <param name="dimensionConstraints">The optional image dimension constraints.</param>
-    /// 
+    ///
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="values"/> is null or empty in an extension or MIME type mode, or holds an extension with no known MIME type
+    /// in <see cref="FileConstraintMode.Mimes"/> mode. The exception names the public parameter of the mode: <c>extensions</c>,
+    /// <c>mimes</c> or <c>mimeTypes</c>.
+    /// </exception>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public FileConstraintValidationRule(
@@ -63,13 +69,23 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
         ImageDimensionConstraints? dimensionConstraints = null
     )
     {
+        string parameterName = mode switch
+        {
+            FileConstraintMode.Extensions => "extensions",
+            FileConstraintMode.Mimes => "mimes",
+            FileConstraintMode.MimeTypes => "mimeTypes",
+            _ => nameof(values)
+        };
+
         _mode = mode;
-        _values = values ?? [];
+        _values = mode is FileConstraintMode.Extensions or FileConstraintMode.Mimes or FileConstraintMode.MimeTypes
+            ? ValidationRuleArguments.RequireAny(values ?? [], parameterName)
+            : values ?? [];
         _dimensionConstraints = dimensionConstraints;
         _normalizedValues = mode switch
         {
             FileConstraintMode.Extensions => ValidationFile.NormalizeExtensions(_values),
-            FileConstraintMode.Mimes => ValidationFile.ResolveMimeTypes(_values),
+            FileConstraintMode.Mimes => ValidationFile.ResolveMimeTypes(_values, parameterName),
             FileConstraintMode.MimeTypes => ValidationFile.NormalizeMimeTypes(_values),
             _ => new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         };
@@ -84,7 +100,7 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
         CancellationToken cancellationToken = default
     )
     {
-        if (ValidationValue.IsEmpty(value))
+        if (ValidationValue.IsEmpty(value) && !(_mode is FileConstraintMode.Uploaded && value is IFormFile))
             return ValidationRuleResult.Success();
 
         if (!ValidationFile.TryGetFiles(value, out IReadOnlyList<IFormFile> files))
@@ -108,19 +124,21 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     /// <summary>
     /// Checks whether all uploaded files have recognized image signatures.
     /// </summary>
-    /// 
+    ///
     /// <param name="files">The uploaded files.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// 
+    ///
     /// <returns><c>true</c> if all files have valid image signatures; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static async Task<bool> AreAllImagesAsync(IReadOnlyList<IFormFile> files, CancellationToken cancellationToken)
     {
         foreach (IFormFile file in files)
+        {
             if (!await ValidationFile.IsImageAsync(file, cancellationToken))
                 return false;
+        }
 
         return true;
     }
@@ -128,12 +146,12 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     /// <summary>
     /// Checks whether all uploaded files satisfy the configured image dimension constraints.
     /// </summary>
-    /// 
+    ///
     /// <param name="files">The uploaded files.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// 
+    ///
     /// <returns><c>true</c> if all dimensions are readable and satisfy the constraints; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private async Task<bool> HasValidDimensionsAsync(IReadOnlyList<IFormFile> files, CancellationToken cancellationToken)
@@ -156,11 +174,11 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     /// Checks image dimensions against the configured exact, minimum, or maximum constraints.
     /// Only image and dimension modes read file contents; other modes use metadata.
     /// </summary>
-    /// 
+    ///
     /// <param name="dimensions">The dimensions read from the image header.</param>
-    /// 
+    ///
     /// <returns><c>true</c> if the dimensions satisfy the constraints; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool MatchesDimensions(ImageDimensions dimensions) => _mode switch
@@ -174,9 +192,9 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     /// <summary>
     /// Resolves the validation message key for the configured mode.
     /// </summary>
-    /// 
+    ///
     /// <returns>The validation message key.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => _mode switch
@@ -186,22 +204,21 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
         FileConstraintMode.Extensions => "validation.extensions",
         FileConstraintMode.Mimes => "validation.mimes",
         FileConstraintMode.MimeTypes => "validation.mimetypes",
-        FileConstraintMode.Dimensions or FileConstraintMode.MinDimensions or FileConstraintMode.MaxDimensions
-            => "validation.dimensions",
+        FileConstraintMode.Dimensions or FileConstraintMode.MinDimensions or FileConstraintMode.MaxDimensions => "validation.dimensions",
         _ => throw new InvalidOperationException($"Unsupported FileConstraintMode value '{_mode}'.")
     };
 
     /// <summary>
     /// Resolves the validation message parameters for the configured mode.
     /// </summary>
-    /// 
+    ///
     /// <param name="field">The validated field name.</param>
-    /// 
+    ///
     /// <returns>
     /// <paramref name="field"/> for uploaded mode, joined constraint values for extension
     /// and MIME type modes, or an empty array otherwise.
     /// </returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private object?[] GetMessageParameters(string field) => _mode switch

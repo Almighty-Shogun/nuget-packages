@@ -3,7 +3,7 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Applies a conditional validation requirement using a controlling field identified by name.
 /// </summary>
-/// 
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type.</typeparam>
 /// <param name="targetMode">
@@ -11,19 +11,24 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// </param>
 /// <param name="conditionMode">Whether validation applies when the condition matches or does not match.</param>
 /// <param name="comparePropertyName">The controlling property's name, resolved during initialization.</param>
-/// <param name="values">The values compared against the controlling field as objects.</param>
-/// 
+/// <param name="values">
+/// The values compared against the controlling field as objects; a <c>null</c> list is the single value <c>null</c>.
+/// </param>
+///
+/// <exception cref="ArgumentOutOfRangeException">
+/// <paramref name="values"/> is empty.
+/// </exception>
 /// <exception cref="InvalidOperationException">
 /// <paramref name="comparePropertyName"/> does not identify a public instance property on the request type.
 /// </exception>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class NamedConditionalValidationRule<TRequest, TProperty>(
     ConditionalTargetMode targetMode,
     ConditionMode conditionMode,
     string comparePropertyName,
-    IReadOnlyList<object?> values
+    IReadOnlyList<object?>? values
 ) : IPropertyValidationRule<TRequest, TProperty> where TRequest : class
 {
     /// <inheritdoc />
@@ -32,7 +37,7 @@ internal sealed class NamedConditionalValidationRule<TRequest, TProperty>(
     /// <summary>
     /// The controlling field condition, resolved during initialization.
     /// </summary>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly NamedValidationFieldCondition<TRequest> _condition = new(comparePropertyName, values);
@@ -47,7 +52,7 @@ internal sealed class NamedConditionalValidationRule<TRequest, TProperty>(
     )
     {
         bool conditionMatches = _condition.Matches(request);
-        bool shouldValidate = conditionMode == ConditionMode.If ? conditionMatches : !conditionMatches;
+        bool shouldValidate = conditionMode is ConditionMode.If ? conditionMatches : !conditionMatches;
 
         if (!shouldValidate)
             return ValueTask.FromResult(ValidationRuleResult.Success());
@@ -61,21 +66,21 @@ internal sealed class NamedConditionalValidationRule<TRequest, TProperty>(
     /// Checks whether the value satisfies the configured target mode.
     /// Null and empty values are evaluated rather than skipped.
     /// </summary>
-    /// 
+    ///
     /// <param name="value">The property value.</param>
-    /// 
+    ///
     /// <returns>
     /// <c>true</c> if the value satisfies the target requirement; otherwise, <c>false</c>.
     /// </returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool IsValid(TProperty? value) => targetMode switch
     {
         ConditionalTargetMode.Missing => value is null,
-        ConditionalTargetMode.Required => !ValidationValue.IsEmpty(value),
+        ConditionalTargetMode.Required => !ValidationValue.IsBlank(value),
         ConditionalTargetMode.Present => ValidationValue.IsPresent(value),
-        ConditionalTargetMode.Prohibited => ValidationValue.IsEmpty(value),
+        ConditionalTargetMode.Prohibited => ValidationValue.IsBlank(value),
         ConditionalTargetMode.Accepted => ValidationValue.IsAccepted(value),
         ConditionalTargetMode.Declined => ValidationValue.IsDeclined(value),
         _ => throw new InvalidOperationException($"Unsupported ConditionalTargetMode value '{targetMode}'.")
@@ -84,9 +89,9 @@ internal sealed class NamedConditionalValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Resolves the validation message key for the configured target and condition modes.
     /// </summary>
-    /// 
+    ///
     /// <returns>The validation message key.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => (targetMode, conditionMode) switch

@@ -4,11 +4,11 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
 /// Requires the field when any specified field is missing or empty.
-/// Empty text, empty collections, and zero-length uploads count as empty values.
+/// Empty or whitespace-only text, empty collections, and zero-length uploads count as empty values.
 /// </summary>
-/// 
+///
 /// <param name="fields">The request fields to check for missing or empty values.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

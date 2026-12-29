@@ -3,11 +3,7 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Validates the digit count of strings and integral values.
 /// </summary>
-/// <remarks>
-/// Only ASCII digits are accepted. Signs and numeric separators are rejected.
-/// Leading zeros in strings count toward the digit count.
-/// Null and empty values pass validation.
-/// </remarks>
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type.</typeparam>
 /// <param name="mode">The digit count comparison mode.</param>
@@ -16,6 +12,13 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// The upper range bound used by <see cref="DigitMode.Between"/>.
 /// A null upper bound causes range validation to fail for non-empty values.
 /// </param>
+///
+/// <remarks>
+/// Only ASCII digits are accepted. Signs and numeric separators are rejected.
+/// Leading zeros in strings count toward the digit count.
+/// Null and empty values pass validation.
+/// </remarks>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class DigitCountValidationRule<TRequest, TProperty>(
@@ -56,8 +59,11 @@ internal sealed class DigitCountValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Gets the validation message key for the configured mode.
     /// </summary>
+    ///
     /// <returns>The validation message key.</returns>
+    ///
     /// <exception cref="InvalidOperationException">The configured mode is unsupported.</exception>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => mode switch
@@ -72,8 +78,10 @@ internal sealed class DigitCountValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Gets the configured digit count bounds for the validation message.
     /// </summary>
+    ///
     /// <returns>The validation message parameters.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    private object?[] GetMessageParameters() => mode == DigitMode.Between ? [value, maxValue] : [value];
+    private object?[] GetMessageParameters() => mode is DigitMode.Between ? [value, maxValue] : [value];
 }

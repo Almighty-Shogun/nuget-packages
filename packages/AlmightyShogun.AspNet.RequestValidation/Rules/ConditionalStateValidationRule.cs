@@ -5,18 +5,22 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Applies a presence requirement based on the accepted or declined state of another field.
 /// </summary>
-/// <remarks>
-/// Empty values are evaluated when the condition matches.
-/// </remarks>
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type.</typeparam>
 /// <typeparam name="TCompare">The controlling property type.</typeparam>
 /// <param name="targetMode">The target field requirement.</param>
 /// <param name="stateMode">The controlling field state.</param>
 /// <param name="compareExpression">The controlling property expression.</param>
+///
 /// <exception cref="ArgumentOutOfRangeException">
 /// <paramref name="compareExpression"/> does not reference a direct request property.
 /// </exception>
+///
+/// <remarks>
+/// Empty values are evaluated when the condition matches.
+/// </remarks>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class ConditionalStateValidationRule<TRequest, TProperty, TCompare>(
@@ -31,6 +35,7 @@ internal sealed class ConditionalStateValidationRule<TRequest, TProperty, TCompa
     /// <summary>
     /// The resolved controlling field.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly ValidationField<TRequest> _field = ValidationField<TRequest>.From(compareExpression);
@@ -44,16 +49,16 @@ internal sealed class ConditionalStateValidationRule<TRequest, TProperty, TCompa
         CancellationToken cancellationToken = default
     )
     {
-        bool shouldValidate = stateMode == ConditionalStateMode.Accepted
+        bool shouldValidate = stateMode is ConditionalStateMode.Accepted
             ? ValidationValue.IsAccepted(_field.GetValue(request))
             : ValidationValue.IsDeclined(_field.GetValue(request));
 
         if (!shouldValidate)
             return ValueTask.FromResult(ValidationRuleResult.Success());
 
-        bool isValid = targetMode == ConditionalStateTargetMode.Required
-            ? !ValidationValue.IsEmpty(value)
-            : ValidationValue.IsEmpty(value);
+        bool isValid = targetMode is ConditionalStateTargetMode.Required
+            ? !ValidationValue.IsBlank(value)
+            : ValidationValue.IsBlank(value);
 
         return ValueTask.FromResult(isValid
             ? ValidationRuleResult.Success()
@@ -63,8 +68,11 @@ internal sealed class ConditionalStateValidationRule<TRequest, TProperty, TCompa
     /// <summary>
     /// Gets the validation message key for the configured modes.
     /// </summary>
+    ///
     /// <returns>The validation message key.</returns>
+    ///
     /// <exception cref="InvalidOperationException">The configured mode combination is unsupported.</exception>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => (targetMode, stateMode) switch

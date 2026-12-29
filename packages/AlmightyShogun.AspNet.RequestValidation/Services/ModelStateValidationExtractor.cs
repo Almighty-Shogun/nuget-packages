@@ -1,4 +1,7 @@
+using System.Text;
 using Microsoft.AspNetCore.Mvc;
+using System.Text.RegularExpressions;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -8,15 +11,19 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Converts MVC model-state errors into standardized validation errors.
 /// </summary>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
-internal static class ModelStateValidationExtractor
+internal static partial class ModelStateValidationExtractor
 {
     /// <summary>
     /// Checks whether model state contains a body-level error.
     /// </summary>
+    ///
     /// <param name="context">The MVC action context.</param>
+    ///
     /// <returns><c>true</c> if a body-level error exists; otherwise, <c>false</c>.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static bool HasBodyLevelError(ActionContext context)
@@ -25,7 +32,7 @@ internal static class ModelStateValidationExtractor
 
         foreach ((string key, ModelStateEntry? entry) in context.ModelState)
         {
-            if (entry.Errors.Count == 0) continue;
+            if (entry.Errors.Count is 0) continue;
 
             if (IsBodyLevelKey(key, bodyParameterNames))
                 return true;
@@ -37,8 +44,11 @@ internal static class ModelStateValidationExtractor
     /// <summary>
     /// Extracts model-state errors using normalized field paths and validation message keys.
     /// </summary>
+    ///
     /// <param name="modelState">The model state dictionary.</param>
+    ///
     /// <returns>The collected validation errors.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static ValidationBag Extract(ModelStateDictionary modelState)
@@ -47,22 +57,60 @@ internal static class ModelStateValidationExtractor
 
         foreach ((string key, ModelStateEntry? entry) in modelState)
         {
-            if (entry.Errors.Count == 0) continue;
+            if (entry.Errors.Count is 0) continue;
 
-            string field = ToFieldPath(ToBodyRelativeKey(key));
+            string field = TryGetBodyField(key, out string? bodyField) ? bodyField : ToFieldPath(key);
 
             foreach (ModelError error in entry.Errors)
+            {
                 errors.Add(field, ResolveErrorKey(error));
+            }
         }
 
         return errors;
     }
 
     /// <summary>
+    /// Attempts to resolve the field a JSON read failure points at, as the field path a model-state error on that property reports.
+    /// </summary>
+    ///
+    /// <param name="jsonPath">The JSON path where the reader stopped, such as <c>$.items[0].name</c>.</param>
+    /// <param name="field">The field path, such as <c>items[0].name</c>, or <c>null</c> when this method returns <c>false</c>.</param>
+    ///
+    /// <returns>
+    /// <c>true</c> if a property or an index follows the root marker; otherwise, <c>false</c>, including for a missing path, the root
+    /// marker alone, or an empty property name.
+    /// </returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    public static bool TryGetBodyField(string? jsonPath, [NotNullWhen(true)] out string? field)
+    {
+        if (jsonPath is not { Length: > 1 } || jsonPath[0] is not '$' || jsonPath[1] is not ('.' or '['))
+        {
+            field = null;
+
+            return false;
+        }
+
+        field = FromJsonPath(jsonPath);
+
+        if (field is not ("" or "."))
+            return true;
+
+        field = null;
+
+        return false;
+    }
+
+    /// <summary>
     /// Collects parameter names identified as body-bound by binding metadata or attributes.
     /// </summary>
+    ///
     /// <param name="context">The MVC action context.</param>
+    ///
     /// <returns>A case-insensitive set of body-bound parameter names.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static HashSet<string> GetBodyParameterNames(ActionContext context)
@@ -72,11 +120,17 @@ internal static class ModelStateValidationExtractor
         foreach (ParameterDescriptor parameter in context.ActionDescriptor.Parameters)
         {
             if (parameter.BindingInfo?.BindingSource == BindingSource.Body)
+            {
                 names.Add(parameter.Name);
+            }
 
-            if (parameter is ControllerParameterDescriptor controllerParameter
-                && controllerParameter.ParameterInfo.GetCustomAttributes(typeof(FromBodyAttribute), true).Length > 0)
+            bool hasFromBody = parameter is ControllerParameterDescriptor controllerParameter
+                               && controllerParameter.ParameterInfo.GetCustomAttributes(typeof(FromBodyAttribute), true).Length > 0;
+
+            if (hasFromBody)
+            {
                 names.Add(parameter.Name);
+            }
         }
 
         return names;
@@ -85,12 +139,20 @@ internal static class ModelStateValidationExtractor
     /// <summary>
     /// Determines whether a model-state key represents a body-level error.
     /// </summary>
+    ///
     /// <param name="key">The model-state key.</param>
     /// <param name="bodyParameterNames">The body-bound parameter names.</param>
+    ///
     /// <returns>
-    /// <c>true</c> for an empty key, the JSON root marker or a body parameter name;
+    /// <c>true</c> for an empty key, the JSON root marker <c>$</c> or <c>$.</c> alone, or a body parameter name;
     /// otherwise, <c>false</c>.
     /// </returns>
+    ///
+    /// <remarks>
+    /// The System.Text.Json input formatter keys a read, parse or conversion failure by the JSON path where it stopped, so a path that
+    /// continues past the root marker, such as <c>$.count</c>, names a field rather than the body.
+    /// </remarks>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsBodyLevelKey(string key, HashSet<string> bodyParameterNames)
@@ -98,45 +160,65 @@ internal static class ModelStateValidationExtractor
         if (string.IsNullOrEmpty(key))
             return true;
 
-        return key.Equals("$", StringComparison.Ordinal) || bodyParameterNames.Contains(key);
+        return key is "$" or "$." || bodyParameterNames.Contains(key);
     }
 
     /// <summary>
-    /// Removes the JSON root prefix from property and indexed paths.
+    /// Converts a JSON path below the root marker into a field path that keeps its property names as the path writes them.
     /// </summary>
-    /// <param name="key">The model-state key.</param>
-    /// <returns>The body-relative path, or the original key if no supported prefix exists.</returns>
+    ///
+    /// <param name="jsonPath">The JSON path, such as <c>$.items[0].name</c> or <c>$['first name']</c>.</param>
+    ///
+    /// <returns>The field path, such as <c>items[0].name</c> or <c>first name</c>.</returns>
+    ///
     /// <remarks>
-    /// Converts <c>$.age</c> to <c>age</c> and <c>$[0].age</c> to <c>[0].age</c>.
-    /// A standalone root marker remains unchanged.
+    /// Names are not re-cased, since System.Text.Json writes them as the request spelled them. A bracketed name is unwrapped whole,
+    /// keeping any dots inside it and turning an escaped <c>\'</c> back into a quote, and an index keeps its brackets.
     /// </remarks>
+    ///
     /// <author>Almighty-Shogun</author>
-    /// <since>unreleased</since>
-    private static string ToBodyRelativeKey(string key)
+    /// <since>Unreleased</since>
+    private static string FromJsonPath(string jsonPath)
     {
-        if (key.Length < 2 || key[0] != '$')
-            return key;
+        StringBuilder field = new();
 
-        return key[1] switch
+        var position = 1;
+
+        for (Match segment = JsonPathSegmentRegex().Match(jsonPath, position); segment.Success; segment = segment.NextMatch())
         {
-            '.' => key[2..],
-            '[' => key[1..],
-            _ => key
-        };
+            Group name = segment.Groups["name"];
+
+            if (name.Success)
+            {
+                field.Append(field.Length > 0 ? "." : string.Empty).Append(name.Value.Replace(@"\'", "'"));
+            }
+            else
+            {
+                field.Append(segment.Value);
+            }
+
+            position = segment.Index + segment.Length;
+        }
+
+        return field.Append(jsonPath.AsSpan(position)).ToString();
     }
 
     /// <summary>
     /// Maps a model-state error to a validation message key.
     /// </summary>
+    ///
     /// <param name="error">The model-state error.</param>
+    ///
     /// <returns>
     /// <c>validation.json</c> for exceptions, <c>validation.required</c> for blank
     /// error messages, or <c>validation.invalid</c> otherwise.
     /// </returns>
+    ///
     /// <remarks>
     /// Original error messages are not retained, ensuring stable message keys
     /// independent of submitted values.
     /// </remarks>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static string ResolveErrorKey(ModelError error)
@@ -150,11 +232,15 @@ internal static class ModelStateValidationExtractor
     /// <summary>
     /// Normalizes a model-state key by converting its path segments to camel case.
     /// </summary>
+    ///
     /// <param name="key">The model-state key.</param>
+    ///
     /// <returns>The normalized full path, or <c>request</c> for an empty key.</returns>
+    ///
     /// <remarks>
     /// Retains nested paths to distinguish errors on properties sharing the same leaf name.
     /// </remarks>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static string ToFieldPath(string key) => string.IsNullOrEmpty(key)
@@ -164,8 +250,11 @@ internal static class ModelStateValidationExtractor
     /// <summary>
     /// Converts the name portion of a path segment to camel case.
     /// </summary>
+    ///
     /// <param name="segment">The dot-separated path segment.</param>
+    ///
     /// <returns>The normalized segment with its bracket suffix preserved.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static string ToPathSegment(string segment)
@@ -177,4 +266,15 @@ internal static class ModelStateValidationExtractor
 
         return ValidationFieldName.FromDeclaredName(segment[..bracketIndex]) + segment[bracketIndex..];
     }
+
+    /// <summary>
+    /// Matches one System.Text.Json path segment: a dotted name, a bracketed name, or an index.
+    /// </summary>
+    ///
+    /// <returns>The JSON path segment regular expression.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    [GeneratedRegex(@"\G(?:\.(?<name>[^.\[]+)|\['(?<name>.*?)(?<!\\)'\](?=$|[.\[])|\[\d+\])")]
+    private static partial Regex JsonPathSegmentRegex();
 }

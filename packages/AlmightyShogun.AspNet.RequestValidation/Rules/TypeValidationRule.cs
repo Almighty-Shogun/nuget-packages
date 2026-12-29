@@ -6,11 +6,11 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <see cref="TypeMode.File"/> validation. <see cref="TypeMode.String"/> and
 /// <see cref="TypeMode.Boolean"/> apply their own emptiness semantics.
 /// </summary>
-/// 
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type, validated according to its runtime value.</typeparam>
 /// <param name="mode">The type validation mode.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class TypeValidationRule<TRequest, TProperty>(
@@ -42,9 +42,9 @@ internal sealed class TypeValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Resolves the validation message key for the configured mode.
     /// </summary>
-    /// 
+    ///
     /// <returns>The validation message key.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => mode switch

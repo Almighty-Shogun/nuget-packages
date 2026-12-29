@@ -3,6 +3,7 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Identifies the value type used in size comparisons.
 /// </summary>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal enum ValidationValueType
@@ -10,6 +11,7 @@ internal enum ValidationValueType
     /// <summary>
     /// The string length in UTF-16 code units.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     String,
@@ -17,6 +19,7 @@ internal enum ValidationValueType
     /// <summary>
     /// The numeric value itself.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Numeric,
@@ -24,6 +27,7 @@ internal enum ValidationValueType
     /// <summary>
     /// The number of elements in a collection.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Array,
@@ -31,6 +35,7 @@ internal enum ValidationValueType
     /// <summary>
     /// The file size in kilobytes (1024 bytes each).
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     File

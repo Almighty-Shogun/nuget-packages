@@ -6,9 +6,9 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Prohibits the specified fields from containing non-empty values when this field has a value.
 /// Intended for mutually exclusive request options.
 /// </summary>
-/// 
+///
 /// <param name="fields">The request fields to prohibit.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

@@ -4,11 +4,11 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Validates that a value exists in another collection field on the same request.
 /// Null and empty values pass validation.
 /// </summary>
-/// 
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type, compared against collection elements as an object.</typeparam>
 /// <param name="compareField">The resolved collection field to validate against.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class InArrayValidationRule<TRequest, TProperty>(

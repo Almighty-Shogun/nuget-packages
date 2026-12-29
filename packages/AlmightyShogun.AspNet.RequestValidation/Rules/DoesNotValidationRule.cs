@@ -4,10 +4,10 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Validates that a value does not contain, start with, or end with any configured value.
 /// Null and empty values pass validation. Non-text values are supported only as collections in contain mode.
 /// </summary>
-/// 
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type. Supports text and collections in contain mode.</typeparam>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class DoesNotValidationRule<TRequest, TProperty> : IPropertyValidationRule<TRequest, TProperty> where TRequest : class
@@ -15,7 +15,7 @@ internal sealed class DoesNotValidationRule<TRequest, TProperty> : IPropertyVali
     /// <summary>
     /// The string comparison mode.
     /// </summary>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly StringMatchMode _mode;
@@ -23,7 +23,7 @@ internal sealed class DoesNotValidationRule<TRequest, TProperty> : IPropertyVali
     /// <summary>
     /// The forbidden values.
     /// </summary>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly IReadOnlyList<string> _values;
@@ -31,14 +31,14 @@ internal sealed class DoesNotValidationRule<TRequest, TProperty> : IPropertyVali
     /// <summary>
     /// Initializes a new instance of the validation rule.
     /// </summary>
-    /// 
+    ///
     /// <param name="mode">The string comparison mode.</param>
     /// <param name="values">The non-empty collection of forbidden values.</param>
-    /// 
+    ///
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="values"/> is empty.
     /// </exception>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public DoesNotValidationRule(StringMatchMode mode, IReadOnlyList<string> values)
@@ -60,9 +60,11 @@ internal sealed class DoesNotValidationRule<TRequest, TProperty> : IPropertyVali
             return ValueTask.FromResult(ValidationRuleResult.Success());
 
         if (!ValidationValue.TryGetText(value, out string text))
-            return ValueTask.FromResult(_mode == StringMatchMode.Contain && CollectionHoldsNoneOf(value)
+        {
+            return ValueTask.FromResult(_mode is StringMatchMode.Contain && CollectionHoldsNoneOf(value)
                 ? ValidationRuleResult.Success()
                 : ValidationRuleResult.Failure(GetMessageKey(), ValidationDisplay.JoinValues(_values)));
+        }
 
         bool isValid = _mode switch
         {
@@ -80,15 +82,15 @@ internal sealed class DoesNotValidationRule<TRequest, TProperty> : IPropertyVali
     /// <summary>
     /// Determines whether a collection contains none of the forbidden values.
     /// </summary>
-    /// 
+    ///
     /// <param name="value">The non-text property value.</param>
-    /// 
+    ///
     /// <returns><c>true</c> if the value is a readable collection without forbidden elements; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <remarks>
     /// Like <c>Contains</c>, uses exact ordinal matching of element string representations rather than substring matching.
     /// </remarks>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool CollectionHoldsNoneOf(TProperty? value)
@@ -98,9 +100,9 @@ internal sealed class DoesNotValidationRule<TRequest, TProperty> : IPropertyVali
     /// <summary>
     /// Resolves the validation message key for the configured mode.
     /// </summary>
-    /// 
+    ///
     /// <returns>The validation message key.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => _mode switch

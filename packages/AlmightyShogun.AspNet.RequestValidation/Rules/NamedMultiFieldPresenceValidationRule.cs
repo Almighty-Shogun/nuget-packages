@@ -4,7 +4,7 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Validates field presence or absence based on other request fields identified by name.
 /// Empty values are evaluated when the trigger condition is met.
 /// </summary>
-/// 
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type, evaluated for presence or emptiness.</typeparam>
 /// <param name="targetMode">
@@ -15,11 +15,11 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// The watched property names, resolved during initialization.
 /// An empty set passes validation for all supported mode combinations.
 /// </param>
-/// 
+///
 /// <exception cref="InvalidOperationException">
 /// A name in <paramref name="comparePropertyNames"/> does not identify a public instance property on the request type.
 /// </exception>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class NamedMultiFieldPresenceValidationRule<TRequest, TProperty>(
@@ -34,7 +34,7 @@ internal sealed class NamedMultiFieldPresenceValidationRule<TRequest, TProperty>
     /// <summary>
     /// The watched fields, resolved during initialization.
     /// </summary>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly IReadOnlyList<ValidationField<TRequest>> _fields = ValidationField<TRequest>.FromMany(comparePropertyNames);
@@ -48,13 +48,13 @@ internal sealed class NamedMultiFieldPresenceValidationRule<TRequest, TProperty>
         CancellationToken cancellationToken = default
     )
     {
-        if (TriggerNeedsFields() && _fields.Count == 0)
+        if (TriggerNeedsFields() && _fields.Count is 0)
             return ValueTask.FromResult(ValidationRuleResult.Success());
 
-        if (targetMode == MultiFieldPresenceTargetMode.Prohibits)
+        if (targetMode is MultiFieldPresenceTargetMode.Prohibits)
         {
-            bool isValid = ValidationValue.IsEmpty(value)
-                           || _fields.All(compareField => ValidationValue.IsEmpty(compareField.GetValue(request)));
+            bool isValid = ValidationValue.IsBlank(value)
+                           || _fields.All(compareField => ValidationValue.IsBlank(compareField.GetValue(request)));
 
             return ValueTask.FromResult(isValid
                 ? ValidationRuleResult.Success()
@@ -66,7 +66,7 @@ internal sealed class NamedMultiFieldPresenceValidationRule<TRequest, TProperty>
 
         bool targetIsValid = targetMode switch
         {
-            MultiFieldPresenceTargetMode.Required => !ValidationValue.IsEmpty(value),
+            MultiFieldPresenceTargetMode.Required => !ValidationValue.IsBlank(value),
             MultiFieldPresenceTargetMode.Present => ValidationValue.IsPresent(value),
             MultiFieldPresenceTargetMode.Missing => value is null,
             MultiFieldPresenceTargetMode.Prohibits => true,
@@ -81,11 +81,11 @@ internal sealed class NamedMultiFieldPresenceValidationRule<TRequest, TProperty>
     /// <summary>
     /// Determines whether the watched fields satisfy the configured trigger condition.
     /// </summary>
-    /// 
+    ///
     /// <param name="request">The request being validated.</param>
-    /// 
+    ///
     /// <returns><c>true</c> if validation should run; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool ShouldValidate(TRequest request) => triggerMode switch
@@ -101,26 +101,26 @@ internal sealed class NamedMultiFieldPresenceValidationRule<TRequest, TProperty>
     /// <summary>
     /// Checks trigger presence using non-emptiness for required mode and presence otherwise.
     /// </summary>
-    /// 
+    ///
     /// <param name="value">
     /// The watched field's value.
     /// </param>
-    /// 
+    ///
     /// <returns><c>true</c> if the trigger value qualifies as present; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    private bool IsTriggerPresent(object? value) => targetMode == MultiFieldPresenceTargetMode.Required
-        ? !ValidationValue.IsEmpty(value)
+    private bool IsTriggerPresent(object? value) => targetMode is MultiFieldPresenceTargetMode.Required
+        ? !ValidationValue.IsBlank(value)
         : ValidationValue.IsPresent(value);
 
     /// <summary>
     /// Determines whether the trigger requires a non-empty field list.
     /// Prevents <c>All</c> conditions from being vacuously satisfied.
     /// </summary>
-    /// 
+    ///
     /// <returns><c>true</c> for the <c>WithAll</c> and <c>WithoutAll</c> triggers; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool TriggerNeedsFields()
@@ -129,9 +129,9 @@ internal sealed class NamedMultiFieldPresenceValidationRule<TRequest, TProperty>
     /// <summary>
     /// Resolves the validation message key for the configured target and trigger modes.
     /// </summary>
-    /// 
+    ///
     /// <returns>The validation message key.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => (targetMode, triggerMode) switch
