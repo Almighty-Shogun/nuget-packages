@@ -161,7 +161,7 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
 
         foreach (IFormFile file in files)
         {
-            ImageDimensions? dimensions = await ImageDimensionsReader.TryReadAsync(file, cancellationToken);
+            ImageDimensionRange? dimensions = await ImageDimensionsReader.TryReadAsync(file, cancellationToken);
 
             if (dimensions is null || !MatchesDimensions(dimensions))
                 return false;
@@ -175,13 +175,13 @@ internal sealed class FileConstraintValidationRule<TRequest, TProperty>
     /// Only image and dimension modes read file contents; other modes use metadata.
     /// </summary>
     ///
-    /// <param name="dimensions">The dimensions read from the image header.</param>
+    /// <param name="dimensions">The smallest and largest dimensions read from the image header.</param>
     ///
     /// <returns><c>true</c> if the dimensions satisfy the constraints; otherwise, <c>false</c>.</returns>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    private bool MatchesDimensions(ImageDimensions dimensions) => _mode switch
+    private bool MatchesDimensions(ImageDimensionRange dimensions) => _mode switch
     {
         FileConstraintMode.Dimensions => _dimensionConstraints!.MatchesExact(dimensions),
         FileConstraintMode.MinDimensions => _dimensionConstraints!.MatchesMinimum(dimensions),

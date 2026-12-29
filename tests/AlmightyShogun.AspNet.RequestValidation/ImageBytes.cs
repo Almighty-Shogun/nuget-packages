@@ -4,7 +4,7 @@ using System.Buffers.Binary;
 namespace AlmightyShogun.AspNet.RequestValidation.Tests;
 
 // Builds the smallest byte sequences each image reader accepts, so a test can change one field and see the reader react.
-public static class ImageBytes
+internal static class ImageBytes
 {
     public const int SampleWidth = 7;
 
@@ -25,7 +25,7 @@ public static class ImageBytes
         "bmp-core" => BmpCore(SampleWidth, SampleHeight),
         "tiff-little-endian" => Tiff(true, SampleWidth, SampleHeight),
         "tiff-big-endian" => Tiff(false, SampleWidth, SampleHeight),
-        "ico" => Icon(IconEntry(SampleWidth, SampleHeight)),
+        "ico" => Icon(new IconImage(SampleWidth, SampleHeight, Png(SampleWidth, SampleHeight))),
         "avif" or "avis" or "heic" or "heix" or "heim" or "heis" or "hevc" or "mif1" or "msf1"
             => Heif(format, SampleWidth, SampleHeight),
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Unknown sample format.")
@@ -126,12 +126,35 @@ public static class ImageBytes
         )
     );
 
+    // Each page is a two-entry directory of 30 bytes, chained in order from offset 8.
+    public static byte[] TiffPages(bool isLittleEndian, params ImageDimensions[] pages)
+    {
+        var directories = new byte[pages.Length][];
+
+        for (var i = 0; i < pages.Length; i++)
+        {
+            uint nextOffset = i == pages.Length - 1 ? 0 : (uint)(8 + (i + 1) * 30);
+
+            directories[i] = TiffDirectoryLinkedTo(
+                isLittleEndian,
+                nextOffset,
+                TiffEntry(isLittleEndian, 256, 4, 1, (uint)pages[i].Width),
+                TiffEntry(isLittleEndian, 257, 4, 1, (uint)pages[i].Height)
+            );
+        }
+
+        return Concat(TiffHeader(isLittleEndian, 8), Concat(directories));
+    }
+
     public static byte[] TiffHeader(bool isLittleEndian, uint directoryOffset) => isLittleEndian
         ? Concat([0x49, 0x49, 0x2A, 0x00], LittleEndian32(directoryOffset))
         : Concat([0x4D, 0x4D, 0x00, 0x2A], BigEndian32(directoryOffset));
 
-    public static byte[] TiffDirectory(bool isLittleEndian, params byte[][] entries)
-        => Concat(TiffUInt16(isLittleEndian, (ushort)entries.Length), Concat(entries), TiffUInt32(isLittleEndian, 0));
+    public static byte[] TiffDirectory(bool isLittleEndian, params byte[][] entries) => TiffDirectoryLinkedTo(isLittleEndian, 0, entries);
+
+    // A directory whose last four bytes point at the next directory; 0 ends the chain.
+    public static byte[] TiffDirectoryLinkedTo(bool isLittleEndian, uint nextOffset, params byte[][] entries)
+        => Concat(TiffUInt16(isLittleEndian, (ushort)entries.Length), Concat(entries), TiffUInt32(isLittleEndian, nextOffset));
 
     // Type 3 (SHORT) stores its value in the first two of the four value bytes; type 4 (LONG) and others use all four.
     public static byte[] TiffEntry(bool isLittleEndian, ushort tag, ushort type, uint count, uint value) => Concat(
@@ -141,16 +164,45 @@ public static class ImageBytes
         type is 3 ? Concat(TiffUInt16(isLittleEndian, (ushort)value), [0, 0]) : TiffUInt32(isLittleEndian, value)
     );
 
-    public static byte[] Icon(params byte[][] entries)
+    // An icon directory followed by its images, each entry pointing at its own image.
+    public static byte[] Icon(params IconImage[] images)
+    {
+        var offset = 6 + images.Length * 16;
+        var entries = new byte[images.Length][];
+
+        for (var i = 0; i < images.Length; i++)
+        {
+            entries[i] = IconEntry(images[i].Width, images[i].Height, (uint)images[i].Content.Length, (uint)offset);
+            offset += images[i].Content.Length;
+        }
+
+        return Concat(IconDirectory(entries), Concat([.. images.Select(image => image.Content)]));
+    }
+
+    public static byte[] IconDirectory(params byte[][] entries)
         => Concat([0x00, 0x00, 0x01, 0x00], LittleEndian16((ushort)entries.Length), Concat(entries));
 
-    // A directory entry: a width or height byte of 0 means 256 pixels.
-    public static byte[] IconEntry(byte width, byte height)
-        => Concat([width, height, 0, 0], LittleEndian16(1), LittleEndian16(32), LittleEndian32(0), LittleEndian32(22));
+    // A directory entry: a width or height byte of 0 means 256 pixels or more.
+    public static byte[] IconEntry(byte width, byte height, uint size, uint offset)
+        => Concat([width, height, 0, 0], LittleEndian16(1), LittleEndian16(32), LittleEndian32(size), LittleEndian32(offset));
+
+    // The BITMAPINFOHEADER of an icon image; its height counts the AND mask too, so it is twice the image height.
+    public static byte[] IconBitmap(int width, int storedHeight) => Concat(
+        LittleEndian32(40),
+        LittleEndian32((uint)width),
+        LittleEndian32((uint)storedHeight),
+        LittleEndian16(1),
+        LittleEndian16(32),
+        new byte[24]
+    );
 
     public static byte[] Heif(string brand, int width, int height) => Concat(
         Ftyp(brand),
-        Meta(Pitm(1), Box("iprp", Box("ipco", Ispe((uint)width, (uint)height)), Ipma(IpmaEntry(1, 0x81))))
+        Meta(
+            Pitm(1),
+            Iinf(Infe(1, brand.StartsWith("avi") ? "av01" : "hvc1")),
+            Box("iprp", Box("ipco", Ispe((uint)width, (uint)height)), Ipma(IpmaEntry(1, 0x81)))
+        )
     );
 
     public static byte[] Ftyp(string majorBrand, params string[] compatibleBrands)
@@ -159,6 +211,56 @@ public static class ImageBytes
     public static byte[] Meta(params byte[][] children) => FullBox("meta", 0, children);
 
     public static byte[] Pitm(ushort itemId) => FullBox("pitm", 0, BigEndian16(itemId));
+
+    public static byte[] Iinf(params byte[][] entries) => FullBox("iinf", 0, BigEndian16((ushort)entries.Length), Concat(entries));
+
+    // An item info entry of version 2 with an empty item name.
+    public static byte[] Infe(ushort itemId, string itemType)
+        => FullBox("infe", 2, BigEndian16(itemId), BigEndian16(0), Ascii(itemType), [0]);
+
+    // An item location box of version 1 with 4-byte offsets and lengths, no base offset, and one extent for the item.
+    public static byte[] Iloc(ushort itemId, ushort constructionMethod, uint offset, uint length) => FullBox(
+        "iloc",
+        1,
+        [0x44, 0x00],
+        BigEndian16(1),
+        BigEndian16(itemId),
+        BigEndian16(constructionMethod),
+        BigEndian16(0),
+        BigEndian16(1),
+        BigEndian32(offset),
+        BigEndian32(length)
+    );
+
+    // ImageGrid data of one row and two columns; flag 1 selects 32-bit output sizes.
+    public static byte[] Grid(uint width, uint height, bool hasLargeFields = false)
+        => Concat([0, (byte)(hasLargeFields ? 1 : 0), 0, 1], DerivedImageSize(width, height, hasLargeFields));
+
+    // ImageOverlay data with a zero canvas fill value; flag 1 selects 32-bit output sizes.
+    public static byte[] Overlay(uint width, uint height, bool hasLargeFields = false)
+        => Concat([0, (byte)(hasLargeFields ? 1 : 0)], new byte[8], DerivedImageSize(width, height, hasLargeFields));
+
+    // A clean aperture of widthN/widthD by heightN/heightD pixels, moved from the centre by the offset fractions.
+    public static byte[] Clap(
+        uint widthN,
+        uint widthD,
+        uint heightN,
+        uint heightD,
+        int horizontalOffsetN = 0,
+        uint horizontalOffsetD = 1,
+        int verticalOffsetN = 0,
+        uint verticalOffsetD = 1
+    ) => Box(
+        "clap",
+        BigEndian32(widthN),
+        BigEndian32(widthD),
+        BigEndian32(heightN),
+        BigEndian32(heightD),
+        BigEndian32((uint)horizontalOffsetN),
+        BigEndian32(horizontalOffsetD),
+        BigEndian32((uint)verticalOffsetN),
+        BigEndian32(verticalOffsetD)
+    );
 
     public static byte[] Ispe(uint width, uint height) => FullBox("ispe", 0, BigEndian32(width), BigEndian32(height));
 
@@ -229,6 +331,10 @@ public static class ImageBytes
 
         return bytes;
     }
+
+    private static byte[] DerivedImageSize(uint width, uint height, bool hasLargeFields) => hasLargeFields
+        ? Concat(BigEndian32(width), BigEndian32(height))
+        : Concat(BigEndian16((ushort)width), BigEndian16((ushort)height));
 
     private static byte[] LittleEndian24(int value) => [(byte)(value & 0xFF), (byte)((value >> 8) & 0xFF), (byte)((value >> 16) & 0xFF)];
 
