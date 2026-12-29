@@ -40,9 +40,9 @@ public static class HttpRequestExtensions
             return
             [
                 .. languages
-                    .Where(x => x.Value.HasValue && x.Value != "*" && x.Quality.GetValueOrDefault(1) > 0)
-                    .OrderByDescending(x => x.Quality.GetValueOrDefault(1))
-                    .Select(x => x.Value.ToString())
+                    .Where(language => language.Value.HasValue && language.Value != "*" && language.Quality.GetValueOrDefault(1) > 0)
+                    .OrderByDescending(language => language.Quality.GetValueOrDefault(1))
+                    .Select(language => language.Value.ToString())
                     .Where(LanguageTag.IsValid)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
             ];

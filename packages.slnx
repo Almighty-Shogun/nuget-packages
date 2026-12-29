@@ -13,5 +13,6 @@
     <Project Path="packages/AlmightyShogun.RemoteCommands/AlmightyShogun.RemoteCommands.csproj" />
     <Project Path="packages/AlmightyShogun.Serilog/AlmightyShogun.Serilog.csproj" />
     <Project Path="packages/AlmightyShogun.Utils/AlmightyShogun.Utils.csproj" />
+    <Project Path="tests/AlmightyShogun.AspNet.Localization/AlmightyShogun.AspNet.Localization.Tests.csproj" />
     <Project Path="tests/AlmightyShogun.Utils/AlmightyShogun.Utils.Tests.csproj" />
 </Solution>

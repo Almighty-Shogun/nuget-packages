@@ -4,7 +4,7 @@ returns: The same `IApplicationBuilder` instance with the message localization m
 
 # UseMessageLocalization
 
-Adds the middleware that writes the `Content-Language` header from the language negotiated for the request, so a client can see which language the response body was resolved in. The header names the language that actually had messages defined for it, not the one the request asked for. It is set from a response callback, so the value is resolved after the body has been produced rather than when the middleware runs, and a header the application set itself is left alone.
+Adds the middleware that writes the `Content-Language` header from the language negotiated for the request, so a client can see which language the response body was resolved in. The header names the language that actually had messages defined for it, not the one the request asked for. It is set from a response callback, so the value is resolved when the response starts rather than when the middleware runs, and a header the application set itself is left alone.
 
 ## Usage
 

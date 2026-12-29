@@ -2,8 +2,10 @@
     <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Packages.props', '$(MSBuildThisFileDirectory)../'))"/>
 
     <ItemGroup>
+        <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="11.0.1"/>
         <PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.1"/>
         <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1"/>
+        <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0"/>
         <PackageVersion Include="xunit.v3" Version="4.0.4"/>
     </ItemGroup>
 </Project>

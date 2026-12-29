@@ -1,6 +1,6 @@
 # LanguageProvider
 
-Decides which languages a request wants. The default implementation reads the `Accept-Language` header, falling back to `DefaultLanguage` from [`LocalizationSettings`](../configuration) when the header is absent or contains no well-formed language tag. [`AddMessageLocalization`](../extensions/add-message-localization) registers that default only when nothing has claimed `ILanguageProvider` yet, so register a custom provider before that call and it is kept.
+Decides which languages a request wants. The default implementation reads the `Accept-Language` header, falling back to `DefaultLanguage` from [`LocalizationOptions`](../configuration) when there is no request or the header leaves no usable language tag.
 
 ## GetLanguage
 
@@ -12,15 +12,12 @@ using AlmightyShogun.AspNet.Localization;
 
 public sealed class CurrencyFormatter(ILanguageProvider languageProvider)
 {
-    public string Format(decimal amount) => amount.ToString(
-        "C",
-        new CultureInfo(languageProvider.GetLanguage())
-    );
+    public string Format(decimal amount) => amount.ToString("C", new CultureInfo(languageProvider.GetLanguage()));
 }
 ```
 
 ::: warning
-The returned value is used as a directory name when message files are resolved, so the message provider accepts only a well-formed language tag: two or three letters, then any number of `-` separated parts of two to eight letters or digits. A replacement implementation that returns raw user input therefore resolves no messages at all rather than reading elsewhere on disk.
+The returned value is used as a directory name when message files are resolved, so the message provider accepts only a well-formed language tag: two or three letters, then any number of `-` separated parts of two to eight letters or digits. A replacement implementation that returns raw user input therefore resolves no messages for that value, with a logged warning, rather than reading elsewhere on disk.
 :::
 
 ### Type signature
@@ -40,9 +37,8 @@ using AlmightyShogun.AspNet.Localization;
 
 public sealed class ArticleService(ILanguageProvider languageProvider)
 {
-    public string? FindBestTranslation(
-        IReadOnlyDictionary<string, string> byLanguage
-    ) => languageProvider.GetLanguages()
+    public string? FindBestTranslation(IReadOnlyDictionary<string, string> byLanguage)
+        => languageProvider.GetLanguages()
             .Select(language => byLanguage.GetValueOrDefault(language))
             .FirstOrDefault(translation => translation != null);
 }

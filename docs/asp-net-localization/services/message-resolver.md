@@ -4,9 +4,9 @@ Resolves localized messages from the JSON message files described on the [locali
 
 ## Resolve
 
-Resolves a message key, optionally formatting it with parameters. Parameters are substituted with `string.Format`, so the template uses `{0}`, `{1}`, and so on. They are formatted in the culture of the language the message resolved in, so a number in a Dutch message reads `1234,56` rather than taking the server's culture.
+Resolves a message key, optionally formatting it with parameters. Parameters are substituted with `string.Format`, so the template uses `{0}`, `{1}`, and so on. They are formatted in the culture of the language the message resolved in, so a number in a Dutch message reads `1234,56` rather than taking the server's culture, and in the invariant culture when .NET knows no culture for that language. Without parameters the template is returned as written, braces included.
 
-The language is negotiated once through `ResolveLanguage` and every key comes from that one language, so a key it does not define comes back as itself rather than being looked up in the next accepted language.
+Each call negotiates the language the same way `ResolveLanguage` does and reads the key from that one language, so a key it does not define comes back as itself, with a logged warning, rather than being looked up in the next accepted language.
 
 A template whose placeholders do not match the supplied parameters returns the raw template rather than throwing, so a bad message file cannot fail a request.
 
@@ -18,23 +18,18 @@ using AlmightyShogun.AspNet.Localization;
 
 [ApiController]
 [Route("orders")]
-public sealed class OrdersController(
-    IMessageResolver messageResolver
-) : ControllerBase
+public sealed class OrdersController(IMessageResolver messageResolver, OrderStore orderStore) : ControllerBase
 {
     [HttpGet("{id:int}")]
     public IActionResult Get(int id)
     {
-        Order? order = FindOrder(id);
+        Order? order = orderStore.Find(id);
 
-        return order is null
-            ? NotFound(messageResolver.Resolve("orders.not-found", [id]))
-            : Ok(order);
+        return order is null ? NotFound(messageResolver.Resolve("orders.not-found", [id])) : Ok(order);
     }
 
     [HttpDelete("{id:int}")]
-    public IActionResult Delete(int id)
-        => BadRequest(messageResolver.Resolve("orders.read-only"));
+    public IActionResult Delete(int id) => BadRequest(messageResolver.Resolve("orders.read-only"));
 }
 ```
 
