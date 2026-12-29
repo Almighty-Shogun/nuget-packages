@@ -35,7 +35,9 @@ public static class HttpResponseExtensions
         public void DeleteCookies(params string[] cookieNames)
         {
             foreach (string cookieName in cookieNames.Where(cookieName => !string.IsNullOrWhiteSpace(cookieName)))
+            {
                 httpResponse.Cookies.Delete(cookieName);
+            }
         }
     }
 }

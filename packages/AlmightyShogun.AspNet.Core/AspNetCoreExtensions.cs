@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Builder;
 using IPNetwork = System.Net.IPNetwork;
-using Microsoft.AspNetCore.Diagnostics;
 using AlmightyShogun.AspNet.Localization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
@@ -28,7 +27,7 @@ public static class AspNetCoreExtensions
     extension(IServiceCollection serviceCollection)
     {
         /// <summary>
-        /// Adds a named CORS policy from the <c>AllowedOrigins</c>, <c>AllowedHeaders</c>, and
+        /// Adds a named CORS policy that allows credentials, from the <c>AllowedOrigins</c>, <c>AllowedHeaders</c>, and
         /// <c>AllowedMethods</c> configuration sections.
         /// </summary>
         ///
@@ -37,12 +36,10 @@ public static class AspNetCoreExtensions
         ///
         /// <returns>The service collection.</returns>
         ///
-        /// <exception cref="InvalidOperationException">
-        /// <c>AllowedOrigins</c> contains <c>*</c>, which cannot be used with credentials.
-        /// </exception>
-        ///
         /// <remarks>
-        /// Missing headers or methods allow any value, while missing origins allow none.
+        /// Missing headers or methods allow any value, while missing origins allow none. The sections are read when the CORS
+        /// options are first resolved, which throws <see cref="InvalidOperationException"/> when <c>AllowedOrigins</c> contains
+        /// <c>*</c>.
         /// </remarks>
         ///
         /// <author>Almighty-Shogun</author>
@@ -54,25 +51,33 @@ public static class AspNetCoreExtensions
             string[] allowedMethods = configuration.GetSection("AllowedMethods").Get<string[]>() ?? [];
 
             if (allowedOrigins.Contains("*"))
+            {
                 throw new InvalidOperationException(
                     "AllowedOrigins contains the '*' wildcard, which browsers reject when credentials are allowed.");
+            }
 
-            options.AddPolicy(
-                name,
-                policy =>
+            options.AddPolicy(name, policy =>
+            {
+                policy.WithOrigins(allowedOrigins).AllowCredentials();
+
+                if (allowedHeaders.Length is 0)
                 {
-                    policy.WithOrigins(allowedOrigins).AllowCredentials();
+                    policy.AllowAnyHeader();
+                }
+                else
+                {
+                    policy.WithHeaders(allowedHeaders);
+                }
 
-                    if (allowedHeaders.Length is 0)
-                        policy.AllowAnyHeader();
-                    else
-                        policy.WithHeaders(allowedHeaders);
-
-                    if (allowedMethods.Length is 0)
-                        policy.AllowAnyMethod();
-                    else
-                        policy.WithMethods(allowedMethods);
-                });
+                if (allowedMethods.Length is 0)
+                {
+                    policy.AllowAnyMethod();
+                }
+                else
+                {
+                    policy.WithMethods(allowedMethods);
+                }
+            });
         });
 
         /// <summary>
@@ -81,7 +86,7 @@ public static class AspNetCoreExtensions
         ///
         /// <param name="clientIpHeader">The header containing the originating client IP address.</param>
         /// <param name="additionalNetworks">Additional proxy networks to trust.</param>
-        /// <param name="forwardLimit">The maximum number of forwarding entries to process.</param>
+        /// <param name="forwardLimit">The maximum number of forwarding entries to process, or <c>null</c> for no limit.</param>
         ///
         /// <returns>The service collection.</returns>
         ///
@@ -106,7 +111,9 @@ public static class AspNetCoreExtensions
             options.KnownProxies.Clear();
 
             foreach (IPNetwork network in CloudflareDefaults.Networks.Concat(additionalNetworks ?? []))
+            {
                 options.KnownIPNetworks.Add(network);
+            }
         });
 
         /// <summary>
@@ -140,18 +147,19 @@ public static class AspNetCoreExtensions
         ///
         /// <remarks>
         /// Application exception handlers must be registered before this method because the fallback handler claims
-        /// otherwise unhandled exceptions. Requires <see cref="AddHttpErrorResponseWriter"/> and message localization.
+        /// otherwise unhandled exceptions. Also calls <see cref="AddHttpErrorResponseWriter"/>. Without message localization,
+        /// error descriptions fall back to their message key.
         /// </remarks>
         ///
         /// <author>Almighty-Shogun</author>
         /// <since>4.0.0</since>
         public IServiceCollection AddExceptionHandling(bool suppressMapClientErrors = true) => serviceCollection
+            .AddHttpErrorResponseWriter()
             .Configure<ApiBehaviorOptions>(options => options.SuppressMapClientErrors = suppressMapClientErrors)
             .AddExceptionHandler<FrameworkExceptionHandler>()
             .AddExceptionHandler<UnhandledExceptionHandler>();
     }
 
-  
     /// <param name="applicationBuilder">The application builder.</param>
     ///
     /// <author>Almighty-Shogun</author>
@@ -166,7 +174,7 @@ public static class AspNetCoreExtensions
         ///
         /// <remarks>
         /// Add this before middleware whose failures should use the standardized error response. Requires
-        /// <see cref="AddExceptionHandling"/>, <see cref="AddHttpErrorResponseWriter"/>, and message localization.
+        /// <see cref="AddExceptionHandling"/>. Without message localization, error descriptions fall back to their message key.
         /// </remarks>
         ///
         /// <author>Almighty-Shogun</author>
@@ -178,7 +186,9 @@ public static class AspNetCoreExtensions
                 HttpContext httpContext = statusCodeContext.HttpContext;
 
                 int statusCode = httpContext.Response.StatusCode;
+
                 var messageKey = $"http-error.{statusCode}";
+
                 string description;
 
                 try
@@ -197,7 +207,8 @@ public static class AspNetCoreExtensions
                     statusCode,
                     HttpErrorCodes.FromStatusCode(statusCode),
                     description,
-                    httpContext.RequestAborted);
+                    httpContext.RequestAborted
+                );
             });
     }
 }

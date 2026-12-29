@@ -1,5 +1,3 @@
-using AlmightyShogun.AspNet.Localization;
-
 namespace AlmightyShogun.AspNet.Core;
 
 /// <summary>
@@ -11,20 +9,20 @@ namespace AlmightyShogun.AspNet.Core;
 public sealed record ErrorMapping
 {
     /// <summary>
-    /// The HTTP status code.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    public required int StatusCode { get; init; }
-
-    /// <summary>
     /// The machine-readable error code.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public required string Code { get; init; }
+
+    /// <summary>
+    /// The HTTP status code.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    public required int StatusCode { get; init; }
 
     /// <summary>
     /// The message key used to resolve the human-readable description.

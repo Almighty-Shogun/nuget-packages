@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 
 namespace AlmightyShogun.AspNet.Core;
@@ -31,8 +32,8 @@ internal sealed class HttpErrorResponseWriter : IHttpErrorResponseWriter
                 Error = errorCode,
                 ErrorDescription = description
             },
-            options: null,
-            contentType: "application/json; charset=utf-8",
+            (JsonSerializerOptions?)null,
+            "application/json; charset=utf-8",
             cancellationToken
         );
     }

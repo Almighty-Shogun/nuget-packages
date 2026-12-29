@@ -10,6 +10,12 @@ namespace AlmightyShogun.AspNet.Core;
 /// <since>4.0.0</since>
 public sealed class HttpErrorResult : IActionResult
 {
+    /// <summary>
+    /// The error response to write.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
     private readonly HttpErrorResponse _response;
 
     /// <summary>
@@ -25,7 +31,6 @@ public sealed class HttpErrorResult : IActionResult
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public HttpErrorResult(HttpErrorResponse response) => _response = response ?? throw new ArgumentNullException(nameof(response));
-
 
     /// <summary>
     /// Executes the result using the configured MVC formatters.
