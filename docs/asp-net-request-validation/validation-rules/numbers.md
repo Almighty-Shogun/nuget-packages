@@ -1,10 +1,10 @@
 # Number Rules
 
-Number rules validate numeric values, comparable sizes, digit counts, and numeric relationships. Comparable size rules adapt to the value type: strings use character count, arrays use item count, files use kilobytes, and numeric values use the number itself.
+Number rules validate numeric values, comparable sizes, digit counts, and numeric relationships; `null` and empty values pass, and a numeric string is read with the invariant culture, an optional leading sign and decimal point allowed but no thousands separator, exponent, or surrounding whitespace. Size rules (`Min`, `Max`, `Between`, `Size`, and the `GreaterThan` and `LessThan` families) measure a string by its length, even when it holds digits, a collection by its count, a file in kilobytes of 1024 bytes, and a number by its value, and any other type fails them with `validation.numeric`. An attribute's `double` argument is used as written, so `[MultipleOf(0.1)]` accepts `0.3`, and one that is not finite, out of the `decimal` range, or non-zero but too small for a `decimal`, such as `1e-30`, throws an `OverflowException` when the rules are built.
 
 ## Numeric
 
-Requires the value to be numeric.
+Requires a numeric type, or a string that parses as a decimal number as described above. A `double` or `float` that is `NaN` or infinite fails, and an empty collection passes.
 
 ::: code-group
 
@@ -21,7 +21,7 @@ RuleFor(x => x.Amount)
 
 ## Integer
 
-Requires the value to be an integer.
+Requires an integral type, or a string of digits with an optional leading sign that fits a `long`. A `double` or `decimal` fails even when it holds a whole number such as `5.0`, and an empty collection passes.
 
 ::: code-group
 
@@ -76,7 +76,7 @@ RuleFor(x => x.DisplayName)
 
 ## Between
 
-Requires the value to be between the inclusive minimum and maximum.
+Requires the value to be between the inclusive minimum and maximum. A minimum above the maximum throws an `ArgumentOutOfRangeException` when the rules are built.
 
 ::: code-group
 
@@ -114,7 +114,7 @@ RuleFor(x => x.Code)
 
 ## Decimal
 
-Requires the numeric value to have the configured number of decimal places.
+Requires the value to have exactly the configured number of decimal places. A string counts the digits written after the `.`, trailing zeros included, a `decimal` uses its stored scale, a `double` or `float` counts the places of its shortest round-trip form, which has no trailing zeros, and an integral number has none; any other type fails.
 
 ::: code-group
 
@@ -133,7 +133,7 @@ RuleFor(x => x.Price)
 
 ## Digits
 
-Requires the value to contain exactly the provided number of digits, counting the digits as written so a leading zero counts. Only a run of ASCII digits qualifies: a sign, a decimal point, or a thousands separator fails the rule rather than being skipped over.
+Requires the value to contain exactly the provided number of digits, counting the digits as written so a leading zero counts. Only a string or an integral number holding a run of ASCII digits qualifies: a sign, a decimal point, or a thousands separator fails the rule rather than being skipped over, and a `double`, `float`, or `decimal` fails even when it holds a whole number. The other digit rules count the same way.
 
 ::: code-group
 
@@ -152,7 +152,7 @@ RuleFor(x => x.Pin)
 
 ## DigitsBetween
 
-Requires the digit count to be between the inclusive minimum and maximum.
+Requires the digit count to be between the inclusive minimum and maximum. A minimum above the maximum throws an `ArgumentOutOfRangeException` when the rules are built.
 
 ::: code-group
 
@@ -209,7 +209,7 @@ RuleFor(x => x.AccountNumber)
 
 ## MultipleOf
 
-Requires the numeric value to be a multiple of the provided number.
+Requires the numeric value to be a multiple of the provided number. A divisor of `0` fails every value.
 
 ::: code-group
 

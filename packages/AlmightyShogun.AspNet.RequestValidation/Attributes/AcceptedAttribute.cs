@@ -5,7 +5,7 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Requires an accepted value, such as <c>true</c>, <c>yes</c>, <c>on</c>, or <c>1</c>.
 /// </summary>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

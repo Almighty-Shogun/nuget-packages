@@ -3,11 +3,14 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Requires a declined value.
 /// </summary>
+///
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type.</typeparam>
+///
 /// <remarks>
 /// Null and empty values fail validation.
 /// </remarks>
-/// <typeparam name="TRequest">The request type.</typeparam>
-/// <typeparam name="TProperty">The property type.</typeparam>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class DeclinedValidationRule<TRequest, TProperty> : IPropertyValidationRule<TRequest, TProperty> where TRequest : class

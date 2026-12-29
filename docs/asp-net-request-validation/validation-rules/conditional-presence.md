@@ -1,15 +1,15 @@
 # Conditional Presence Rules
 
-Conditional presence rules apply required, present, missing, or prohibited behavior only when other request fields match a condition. They are useful when one field changes the meaning of another field, such as payment method details, scheduled publishing, or mutually exclusive options.
+Conditional presence rules apply required, present, missing, or prohibited behavior only when other request fields match a condition, the required and prohibited rules treating a value as empty as [`Required`](./presence#required) does, whitespace-only text included. `If` and `Unless` rules compare the other field with `object.Equals` and no conversion, so strings match case-sensitively, `1` does not match a `long` field, and an enum field needs enum values; a lone `null`, as in `[RequiredIf("Status", null)]` or `.RequiredIf(x => x.Status, null)`, matches only when that field is `null`, so on a non-nullable value-type field an `If` rule never applies and an `Unless` rule always does, and an empty value list throws an `ArgumentOutOfRangeException` when the rules are built. Attribute field names match the declared property name or its JSON name, case-insensitively, and a name matching no property throws an `InvalidOperationException` when the rules are built.
 
 ## RequiredIf
 
-Requires the field when another field equals one of the provided values.
+Requires a non-empty value when another field equals one of the provided values.
 
 ::: code-group
 
 ```csharp [Attribute.cs]
-[RequiredIf(string field, params object?[] values)]
+[RequiredIf(string field, params object?[]? values)]
 
 [RequiredIf("Status", "scheduled")]
 ```
@@ -23,12 +23,12 @@ RuleFor(x => x.PublishAt)
 
 ## RequiredUnless
 
-Requires the field unless another field equals one of the provided values.
+Requires a non-empty value unless another field equals one of the provided values.
 
 ::: code-group
 
 ```csharp [Attribute.cs]
-[RequiredUnless(string field, params object?[] values)]
+[RequiredUnless(string field, params object?[]? values)]
 
 [RequiredUnless("Status", "draft")]
 ```
@@ -42,7 +42,7 @@ RuleFor(x => x.ApprovalReason)
 
 ## RequiredIfAccepted
 
-Requires the field when another field contains an accepted value such as `true`, `yes`, `on`, or `1`.
+Requires a non-empty value when another field holds an accepted value: `true`, a number equal to `1`, or the text `yes`, `on`, `1`, or `true` in any case.
 
 ::: code-group
 
@@ -61,7 +61,7 @@ RuleFor(x => x.Signature)
 
 ## RequiredIfDeclined
 
-Requires the field when another field contains a declined value such as `false`, `no`, `off`, or `0`.
+Requires a non-empty value when another field holds a declined value: `false`, a number equal to `0`, or the text `no`, `off`, `0`, or `false` in any case.
 
 ::: code-group
 
@@ -80,7 +80,7 @@ RuleFor(x => x.DeclineReason)
 
 ## RequiredWith
 
-Requires the field when any listed field is present.
+Requires a non-empty value when any listed field is non-empty. A listed field holding `null`, an empty or whitespace-only string, or an empty collection counts as absent.
 
 ::: code-group
 
@@ -99,7 +99,7 @@ RuleFor(x => x.ContactName)
 
 ## RequiredWithAll
 
-Requires the field when all listed fields are present.
+Requires a non-empty value when every listed field is non-empty. A listed field holding `null`, an empty or whitespace-only string, or an empty collection counts as absent.
 
 ::: code-group
 
@@ -118,14 +118,14 @@ RuleFor(x => x.Timezone)
 
 ## RequiredWithout
 
-Requires the field when any listed field is missing.
+Requires a non-empty value when any listed field is absent. A listed field holding `null`, an empty or whitespace-only string, or an empty collection counts as absent.
 
 ::: code-group
 
 ```csharp [Attribute.cs]
 [RequiredWithout(params string[] fields)]
 
-[RequiredWithout("Email", "PhoneNumber")]
+[RequiredWithout("PhoneNumber")]
 ```
 
 ```csharp [FluentRule.cs]
@@ -137,7 +137,7 @@ RuleFor(x => x.Email)
 
 ## RequiredWithoutAll
 
-Requires the field when all listed fields are missing.
+Requires a non-empty value when every listed field is absent. A listed field holding `null`, an empty or whitespace-only string, or an empty collection counts as absent.
 
 ::: code-group
 
@@ -156,12 +156,12 @@ RuleFor(x => x.ContactName)
 
 ## PresentIf
 
-Requires the field to be present when another field equals one of the provided values. The field may still be empty unless another rule rejects empty values.
+Requires a non-`null` value when another field equals one of the provided values. The value may still be empty unless another rule rejects empty values.
 
 ::: code-group
 
 ```csharp [Attribute.cs]
-[PresentIf(string field, params object?[] values)]
+[PresentIf(string field, params object?[]? values)]
 
 [PresentIf("Mode", "manual")]
 ```
@@ -175,12 +175,12 @@ RuleFor(x => x.ManualNote)
 
 ## PresentUnless
 
-Requires the field to be present unless another field equals one of the provided values.
+Requires a non-`null` value unless another field equals one of the provided values.
 
 ::: code-group
 
 ```csharp [Attribute.cs]
-[PresentUnless(string field, params object?[] values)]
+[PresentUnless(string field, params object?[]? values)]
 
 [PresentUnless("Mode", "automatic")]
 ```
@@ -194,7 +194,7 @@ RuleFor(x => x.ExternalReference)
 
 ## PresentWith
 
-Requires the field to be present when any listed field is present.
+Requires a non-`null` value when any listed field is non-`null`.
 
 ::: code-group
 
@@ -213,7 +213,7 @@ RuleFor(x => x.AddressLine2)
 
 ## PresentWithAll
 
-Requires the field to be present when all listed fields are present.
+Requires a non-`null` value when every listed field is non-`null`.
 
 ::: code-group
 
@@ -232,12 +232,12 @@ RuleFor(x => x.AddressNote)
 
 ## MissingIf
 
-Requires the field to be missing when another field equals one of the provided values.
+Requires a `null` value when another field equals one of the provided values.
 
 ::: code-group
 
 ```csharp [Attribute.cs]
-[MissingIf(string field, params object?[] values)]
+[MissingIf(string field, params object?[]? values)]
 
 [MissingIf("AccountType", "guest")]
 ```
@@ -251,12 +251,12 @@ RuleFor(x => x.BusinessNumber)
 
 ## MissingUnless
 
-Requires the field to be missing unless another field equals one of the provided values.
+Requires a `null` value unless another field equals one of the provided values.
 
 ::: code-group
 
 ```csharp [Attribute.cs]
-[MissingUnless(string field, params object?[] values)]
+[MissingUnless(string field, params object?[]? values)]
 
 [MissingUnless("AccountType", "business")]
 ```
@@ -270,7 +270,7 @@ RuleFor(x => x.BusinessNumber)
 
 ## MissingWith
 
-Requires the field to be missing when any listed field is present.
+Requires a `null` value when any listed field is non-`null`.
 
 ::: code-group
 
@@ -289,7 +289,7 @@ RuleFor(x => x.DeleteReason)
 
 ## MissingWithAll
 
-Requires the field to be missing when all listed fields are present.
+Requires a `null` value when every listed field is non-`null`, so the property must be nullable.
 
 ::: code-group
 
@@ -297,6 +297,7 @@ Requires the field to be missing when all listed fields are present.
 [MissingWithAll(params string[] fields)]
 
 [MissingWithAll("StartsAt", "EndsAt")]
+public bool? PublishImmediately { get; init; }
 ```
 
 ```csharp [FluentRule.cs]
@@ -308,12 +309,12 @@ RuleFor(x => x.PublishImmediately)
 
 ## ProhibitedIf
 
-Prohibits the field when another field equals one of the provided values.
+Requires an empty or `null` value when another field equals one of the provided values.
 
 ::: code-group
 
 ```csharp [Attribute.cs]
-[ProhibitedIf(string field, params object?[] values)]
+[ProhibitedIf(string field, params object?[]? values)]
 
 [ProhibitedIf("AccountType", "guest")]
 ```
@@ -327,12 +328,12 @@ RuleFor(x => x.BusinessNumber)
 
 ## ProhibitedUnless
 
-Prohibits the field unless another field equals one of the provided values.
+Requires an empty or `null` value unless another field equals one of the provided values.
 
 ::: code-group
 
 ```csharp [Attribute.cs]
-[ProhibitedUnless(string field, params object?[] values)]
+[ProhibitedUnless(string field, params object?[]? values)]
 
 [ProhibitedUnless("AccountType", "business")]
 ```
@@ -346,7 +347,7 @@ RuleFor(x => x.BusinessNumber)
 
 ## ProhibitedIfAccepted
 
-Prohibits the field when another field contains an accepted value.
+Requires an empty or `null` value when another field holds an accepted value, as defined for [`RequiredIfAccepted`](#requiredifaccepted).
 
 ::: code-group
 
@@ -365,7 +366,7 @@ RuleFor(x => x.BillingAddress)
 
 ## ProhibitedIfDeclined
 
-Prohibits the field when another field contains a declined value.
+Requires an empty or `null` value when another field holds a declined value, as defined for [`RequiredIfDeclined`](#requiredifdeclined).
 
 ::: code-group
 
@@ -384,19 +385,19 @@ RuleFor(x => x.CustomBillingAddress)
 
 ## Prohibits
 
-Makes this field prohibit the listed fields from being present with a value. Use it for mutually exclusive request options.
+Requires every listed field to be empty or `null` when this field is non-empty. Use it for mutually exclusive request options; an empty value on this field passes.
 
 ::: code-group
 
 ```csharp [Attribute.cs]
 [Prohibits(params string[] fields)]
 
-[Prohibits("ScheduledAt", "PublishImmediately")]
+[Prohibits("GiftCardCode")]
 ```
 
 ```csharp [FluentRule.cs]
-RuleFor(x => x.PublishImmediately)
-    .Prohibits(x => x.ScheduledAt);
+RuleFor(x => x.CouponCode)
+    .Prohibits(x => x.GiftCardCode);
 ```
 
 :::

@@ -6,10 +6,10 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Requires a value's measured size to be within the inclusive range.
 /// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-/// 
+///
 /// <param name="min">The inclusive minimum value.</param>
 /// <param name="max">The inclusive maximum value.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]
@@ -17,5 +17,12 @@ public sealed class BetweenAttribute(double min, double max) : ValidationRuleAtt
 {
     /// <inheritdoc />
     internal override IPropertyValidationRule<TRequest, TProperty> CreateRule<TRequest, TProperty>(PropertyInfo property)
-        => new ComparableSizeValidationRule<TRequest, TProperty>(ComparableSizeMode.Between, (decimal)min, (decimal)max);
+    {
+        decimal minimum = ValidationRuleArguments.ToDecimal(min);
+        decimal maximum = ValidationRuleArguments.ToDecimal(max);
+
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(minimum, maximum, nameof(min));
+
+        return new ComparableSizeValidationRule<TRequest, TProperty>(ComparableSizeMode.Between, minimum, maximum);
+    }
 }

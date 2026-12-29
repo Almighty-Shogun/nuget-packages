@@ -9,33 +9,28 @@ returns: The same `IServiceCollection` instance with validation services configu
 
 # AddAspNetValidation
 
-Registers the validation services, then scans the assemblies for validators and builds every request type's rules. Anything that cannot be built is refused here rather than on the first request that reaches it: two validators for one request type, a validator without a public parameterless constructor, a rule given no values to compare against, a blank date format, a field name matching no property, or a custom rule naming a type that does not implement the rule interface. Pair it with [`UseAspNetValidation`](./use-asp-net-validation), which adds the middleware but is otherwise separate.
+Registers the validation services and controller filters, and scans the assemblies for validators. Only two validators for one request type, or a validator without a public parameterless constructor, throw an `InvalidOperationException` here. Rules are built on the first validation of each request type and then cached, so any other rule error, such as an empty value list, a blank date format, a field name matching no property, or a custom rule of the wrong type, throws on the first request for that type.
 
 ## Usage
 
+::: warning
+[`AddMessageLocalization`](/asp-net-localization/extensions/add-message-localization) must also be called. The validation filters take `IMessageResolver` as a dependency, so without it resolving them throws.
+:::
+
 ```csharp
-using AlmightyShogun.AspNet.Core;
 using AlmightyShogun.AspNet.Localization;
 using AlmightyShogun.AspNet.RequestValidation;
 
 builder.Services
     .AddMessageLocalization(builder.Configuration)
-    .AddHttpErrorResponseWriter()
-    .AddExceptionHandling()
     .AddAspNetValidation();
 ```
 
-::: warning
-[`AddMessageLocalization`](/asp-net-localization/extensions/add-message-localization) and [`AddHttpErrorResponseWriter`](/asp-net-core/extensions/add-http-error-response-writer) must also be called. Without them, messages resolve to their raw keys such as `validation.required`.
-:::
-
 ## MVC and minimal API integration
 
-Controller integration is configured through `MvcOptions` rather than added, so the body and request validation filters take effect whenever the application registers controllers, whichever order the two calls are made in, and a minimal API application does not acquire the controller stack by asking for validation. `SuppressImplicitRequiredAttributeForNonNullableReferenceTypes` is turned on so a non-nullable property is not implicitly required by the framework. Requiredness stays something you declare with [`[Required]`](../validation-rules/presence#required) rather than something the type system decides.
+The body and request validation filters are added to `MvcOptions` rather than registering MVC, so they apply whenever the application registers controllers, in either call order, and a minimal API application does not acquire the controller stack. `SuppressImplicitRequiredAttributeForNonNullableReferenceTypes` is turned on, so a non-nullable property is required only when it carries [`[Required]`](../validation-rules/presence#required).
 
-`ApiBehaviorOptions.InvalidModelStateResponseFactory` is replaced so model-binding failures return the same shape as rule failures, and `RouteHandlerOptions.ThrowOnBadRequest` is enabled so a minimal API body that cannot be parsed reaches the middleware instead of returning a bare `400`.
-
-The validation exception handler is separate from the mapped exception handler in `AlmightyShogun.AspNet.Core`. Both can be registered at once: ASP.NET tries handlers in order and each returns `false` for exceptions it does not recognize, so they compose without interfering.
+MVC's default `ApiBehaviorOptions.InvalidModelStateResponseFactory` is replaced, also in either call order, so model-binding failures return the same shape as rule failures; a factory the application configures itself, such as through `ConfigureApiBehaviorOptions`, is kept. `RouteHandlerOptions.ThrowOnBadRequest` is enabled so a minimal API body that cannot be read reaches the [`UseAspNetValidation`](./use-asp-net-validation) middleware instead of returning a bare `400`.
 
 <FrontmatterDocs/>
 

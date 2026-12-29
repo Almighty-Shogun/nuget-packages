@@ -16,5 +16,6 @@
     <Project Path="tests/AlmightyShogun.AspNet.Auth/AlmightyShogun.AspNet.Auth.Tests.csproj" />
     <Project Path="tests/AlmightyShogun.AspNet.Core/AlmightyShogun.AspNet.Core.Tests.csproj" />
     <Project Path="tests/AlmightyShogun.AspNet.Localization/AlmightyShogun.AspNet.Localization.Tests.csproj" />
+    <Project Path="tests/AlmightyShogun.AspNet.RequestValidation/AlmightyShogun.AspNet.RequestValidation.Tests.csproj" />
     <Project Path="tests/AlmightyShogun.Utils/AlmightyShogun.Utils.Tests.csproj" />
 </Solution>

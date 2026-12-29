@@ -4,11 +4,11 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Validates field presence, absence, or emptiness.
 /// Runs before value validation rules.
 /// </summary>
-/// 
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type, evaluated for presence or emptiness.</typeparam>
 /// <param name="mode">The presence validation mode.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class PresenceValidationRule<TRequest, TProperty>(
@@ -31,9 +31,9 @@ internal sealed class PresenceValidationRule<TRequest, TProperty>(
         {
             PresenceMode.Missing => value is null,
             PresenceMode.Present => ValidationValue.IsPresent(value),
-            PresenceMode.Prohibited => ValidationValue.IsEmpty(value),
-            PresenceMode.Required => !ValidationValue.IsEmpty(value),
-            PresenceMode.Filled => value is null || !ValidationValue.IsEmpty(value),
+            PresenceMode.Prohibited => ValidationValue.IsBlank(value),
+            PresenceMode.Required => !ValidationValue.IsBlank(value),
+            PresenceMode.Filled => value is null || !ValidationValue.IsBlank(value),
             _ => throw new InvalidOperationException($"Unsupported PresenceMode value '{mode}'.")
         };
 
@@ -43,9 +43,9 @@ internal sealed class PresenceValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Resolves the validation message key for the configured mode.
     /// </summary>
-    /// 
+    ///
     /// <returns>The validation message key.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => mode switch

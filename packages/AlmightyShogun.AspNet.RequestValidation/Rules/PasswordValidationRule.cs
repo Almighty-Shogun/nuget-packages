@@ -4,11 +4,11 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Validates a password against the configured character requirements.
 /// Null and empty values pass validation.
 /// </summary>
-/// 
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type. Non-empty values must be readable as text.</typeparam>
 /// <param name="requirement">The password requirement to validate against.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class PasswordValidationRule<TRequest, TProperty>(
@@ -38,12 +38,12 @@ internal sealed class PasswordValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Determines whether a password satisfies the specified requirement.
     /// </summary>
-    /// 
+    ///
     /// <param name="text">The non-empty password text.</param>
     /// <param name="requirement">The password requirement.</param>
-    /// 
+    ///
     /// <returns><c>true</c> if the requirement is satisfied; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsValid(string text, PasswordRequirement requirement) => requirement switch
@@ -59,9 +59,9 @@ internal sealed class PasswordValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Resolves the validation message key for the configured requirement.
     /// </summary>
-    /// 
+    ///
     /// <returns>The validation message key.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey() => requirement switch
@@ -77,11 +77,11 @@ internal sealed class PasswordValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Determines whether a password satisfies all built-in character requirements.
     /// </summary>
-    /// 
+    ///
     /// <param name="text">The non-empty password text.</param>
-    /// 
+    ///
     /// <returns><c>true</c> if all requirements are satisfied; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsSecure(string text) => HasLetters(text) && HasMixedCase(text) && HasNumbers(text) && HasSymbols(text);
@@ -89,11 +89,11 @@ internal sealed class PasswordValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Determines whether a password contains at least one letter.
     /// </summary>
-    /// 
+    ///
     /// <param name="text">The non-empty password text.</param>
-    /// 
+    ///
     /// <returns><c>true</c> if a letter is present; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasLetters(string text) => text.Any(char.IsLetter);
@@ -101,11 +101,11 @@ internal sealed class PasswordValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Determines whether a password contains both lowercase and uppercase letters.
     /// </summary>
-    /// 
+    ///
     /// <param name="text">The non-empty password text.</param>
-    /// 
+    ///
     /// <returns><c>true</c> if both cases are present; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasMixedCase(string text) => text.Any(char.IsLower) && text.Any(char.IsUpper);
@@ -113,11 +113,11 @@ internal sealed class PasswordValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Determines whether a password contains at least one digit.
     /// </summary>
-    /// 
+    ///
     /// <param name="text">The non-empty password text.</param>
-    /// 
+    ///
     /// <returns><c>true</c> if a digit is present; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasNumbers(string text) => text.Any(char.IsDigit);
@@ -125,11 +125,11 @@ internal sealed class PasswordValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Determines whether a password contains at least one punctuation or symbol character.
     /// </summary>
-    /// 
+    ///
     /// <param name="text">The non-empty password text.</param>
-    /// 
+    ///
     /// <returns><c>true</c> if punctuation or a symbol is present; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool HasSymbols(string text) => text.Any(IsSymbol);
@@ -137,11 +137,11 @@ internal sealed class PasswordValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Determines whether a character is punctuation or a symbol.
     /// </summary>
-    /// 
+    ///
     /// <param name="character">The character to evaluate.</param>
-    /// 
+    ///
     /// <returns><c>true</c> if the character is punctuation or a symbol; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsSymbol(char character) => char.IsPunctuation(character) || char.IsSymbol(character);

@@ -4,11 +4,11 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 
 /// <summary>
 /// Requires the field when any specified field contains a non-empty value.
-/// Empty text, empty collections, and zero-length uploads do not satisfy the condition.
+/// Empty or whitespace-only text, empty collections, and zero-length uploads do not satisfy the condition.
 /// </summary>
-/// 
+///
 /// <param name="fields">The request fields to check for non-empty values.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

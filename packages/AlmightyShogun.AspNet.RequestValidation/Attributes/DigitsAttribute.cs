@@ -6,9 +6,9 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Requires a value to contain exactly the specified number of digits.
 /// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-/// 
+///
 /// <param name="digits">The required number of digits, including leading zeroes.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

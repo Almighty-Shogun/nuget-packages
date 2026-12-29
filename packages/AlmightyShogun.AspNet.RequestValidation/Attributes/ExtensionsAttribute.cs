@@ -6,9 +6,9 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Requires a file to have one of the configured extensions.
 /// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-/// 
+///
 /// <param name="extensions">The allowed file extensions.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

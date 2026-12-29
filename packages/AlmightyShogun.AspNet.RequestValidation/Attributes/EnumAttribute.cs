@@ -7,9 +7,9 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Defaults to the decorated property's type when no enum type is provided.
 /// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-/// 
+///
 /// <param name="enumType">The optional enum type to validate against.</param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]
@@ -24,9 +24,9 @@ public sealed class EnumAttribute(Type? enumType = null) : ValidationRuleAttribu
 /// Requires a value to be defined by the specified enum, with compile-time type safety.
 /// Null and empty values pass validation. Use <see cref="RequiredAttribute"/> for mandatory fields.
 /// </summary>
-/// 
+///
 /// <typeparam name="TEnum">The enum type to validate against.</typeparam>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [AttributeUsage(AttributeTargets.Property)]

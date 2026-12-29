@@ -6,13 +6,13 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// Validates that a value is defined by the specified enum.
 /// Null and empty values pass validation.
 /// </summary>
-/// 
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <typeparam name="TProperty">The property type.</typeparam>
 /// <param name="enumType">
 /// The enum type to validate against. Non-enum types cause all non-empty values to fail validation.
 /// </param>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class EnumValidationRule<TRequest, TProperty>(
@@ -22,7 +22,7 @@ internal sealed class EnumValidationRule<TRequest, TProperty>(
     /// <summary>
     /// The enum type, unwrapped from <see cref="Nullable{T}"/> if applicable.
     /// </summary>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly Type _enumType = Nullable.GetUnderlyingType(enumType) ?? enumType;
@@ -48,11 +48,11 @@ internal sealed class EnumValidationRule<TRequest, TProperty>(
     /// Determines whether a value is defined by the configured enum.
     /// Supports enum values, case-sensitive strings, and integral numbers.
     /// </summary>
-    /// 
+    ///
     /// <param name="value">The property value.</param>
-    /// 
+    ///
     /// <returns><c>true</c> if the value is defined; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private bool IsDefinedEnumValue(object? value)
@@ -76,15 +76,7 @@ internal sealed class EnumValidationRule<TRequest, TProperty>(
 
             return Enum.IsDefined(_enumType, convertedValue);
         }
-        catch (InvalidCastException)
-        {
-            return false;
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
-        catch (OverflowException)
+        catch (Exception exception) when (exception is InvalidCastException or FormatException or OverflowException)
         {
             return false;
         }
@@ -93,16 +85,16 @@ internal sealed class EnumValidationRule<TRequest, TProperty>(
     /// <summary>
     /// Determines whether a value is of a supported integral type.
     /// </summary>
-    /// 
+    ///
     /// <param name="value">The property value.</param>
-    /// 
+    ///
     /// <returns><c>true</c> if the value is integral; otherwise, <c>false</c>.</returns>
-    /// 
+    ///
     /// <remarks>
     /// Prevents <see cref="Convert.ChangeType(object, Type, IFormatProvider)"/> from converting
     /// <see cref="bool"/> values to <c>1</c> or <c>0</c>, or rounding fractional numbers.
     /// </remarks>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool IsIntegral(object value) => value is byte or sbyte or short or ushort or int or uint or long or ulong;

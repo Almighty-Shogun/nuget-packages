@@ -1,10 +1,10 @@
 # Types and Files Rules
 
-Type and file rules validate the runtime shape of the bound value. They are commonly used before content-specific validation so clients receive clear type or file errors instead of later rule failures.
+Type and file rules validate the runtime shape of the bound value. Apart from [`String`](#string) and [`Boolean`](#boolean), they pass `null` and empty values, including a single zero-length file, which only [`Uploaded`](#uploaded) rejects. File rules accept one `IFormFile` or a collection of them, every file in a collection having to pass, and a rule given an empty value list throws an `ArgumentOutOfRangeException` when the rules are built.
 
 ## String
 
-Requires the value to be a string.
+Requires a string or `null`. Any other type fails, even when empty.
 
 ::: code-group
 
@@ -21,7 +21,7 @@ RuleFor(x => x.DisplayName)
 
 ## Array
 
-Requires the value to be an enumerable value that is not a string.
+Requires an enumerable value that is not a string.
 
 ::: code-group
 
@@ -38,7 +38,7 @@ RuleFor(x => x.Tags)
 
 ## List
 
-Requires the value to be an array or list-like value.
+Requires an array, or a value implementing `IList`, `IList<T>`, or `IReadOnlyList<T>`.
 
 ::: code-group
 
@@ -55,7 +55,7 @@ RuleFor(x => x.Items)
 
 ## Boolean
 
-Requires the value to be a boolean value.
+Requires a `bool`, or a string that `bool.TryParse` accepts, which is `true` or `false` in any case without surrounding whitespace; `1` and `yes` fail. `null`, an empty string, and an empty collection pass.
 
 ::: code-group
 
@@ -72,7 +72,7 @@ RuleFor(x => x.Enabled)
 
 ## Enum
 
-Requires the value to name a member the enum actually defines. The enum's own type, a case-sensitive member name, and an integral value all qualify; anything else fails rather than being converted first, so a `bool` or a fractional number does not pass as the member its conversion would land on. When the enum type is omitted, the validator uses the request property type.
+Requires the value to name a member the enum actually defines. The enum's own type, a case-sensitive member name, a numeric string, and an integral value all qualify; anything else fails rather than being converted first, so a `bool` or a fractional number does not pass. Without an enum type the rule uses the property type, so on a property that is not an enum every non-empty value fails.
 
 ::: code-group
 
@@ -94,7 +94,7 @@ RuleFor(x => x.Status)
 
 ## File
 
-Requires the value to be an uploaded file.
+Requires an `IFormFile` or a collection of them.
 
 ::: code-group
 
@@ -111,7 +111,7 @@ RuleFor(x => x.Avatar)
 
 ## Uploaded
 
-Requires the uploaded file to be present and non-empty.
+Requires every uploaded file to be non-empty. A zero-length file fails, alone or inside a collection, while `null` and an empty collection pass.
 
 ::: code-group
 
@@ -128,7 +128,7 @@ RuleFor(x => x.Avatar)
 
 ## Extensions
 
-Allows only files with one of the provided file extensions.
+Allows only files whose last extension is one of the provided extensions (so `tar.gz` never matches `x.tar.gz`), compared case-insensitively, with or without a leading dot.
 
 ::: code-group
 
@@ -147,7 +147,7 @@ RuleFor(x => x.Avatar)
 
 ## Mimes
 
-Allows only files matching the provided MIME extension aliases.
+Allows only files whose client-reported `Content-Type` matches one of the provided values, without reading the file. A value containing `/` is taken as a MIME type, and any other value as a file extension resolved to its MIME type; an extension with no known MIME type throws an `ArgumentOutOfRangeException` naming it when the rules are built.
 
 ::: code-group
 
@@ -166,7 +166,7 @@ RuleFor(x => x.Avatar)
 
 ## MimeTypes
 
-Allows only files with one of the provided MIME types.
+Allows only files whose client-reported `Content-Type` equals one of the provided MIME types, compared case-insensitively, without reading the file.
 
 ::: code-group
 
@@ -185,7 +185,7 @@ RuleFor(x => x.Avatar)
 
 ## Image
 
-Requires the uploaded file to be an image, decided by the bytes it opens with rather than by its name or content type. PNG, GIF, JPEG, WebP, BMP, TIFF, AVIF, HEIC, and ICO are recognized; anything else is rejected, so a file named `photo.png` holding arbitrary content does not pass.
+Requires the uploaded file to be an image, decided by the bytes it opens with rather than by its name or content type; an ISO base media file counts when its major brand or any compatible brand in its `ftyp` box is a recognized image brand. PNG, GIF, JPEG, WebP, BMP, TIFF, ICO, AVIF, and HEIC are recognized, along with the generic HEIF brands `mif1` and `msf1`; anything else is rejected, so a file named `photo.png` holding arbitrary content does not pass.
 
 ::: code-group
 
@@ -202,7 +202,7 @@ RuleFor(x => x.Avatar)
 
 ## Dimensions
 
-Requires the uploaded image to match the exact width and height.
+Requires the uploaded image to match the exact width and height. Dimensions are read from the header of a PNG, GIF, JPEG, WebP, BMP, TIFF, ICO, AVIF, or HEIC/HEIF file within its first 1 MiB, and a file whose dimensions cannot be read fails. A TIFF larger than 1 MiB whose image file directory comes after the image data, and an AVIF or HEIC file whose metadata box ends past that first 1 MiB, report no dimensions, so they fail.
 
 ::: code-group
 
@@ -221,7 +221,7 @@ RuleFor(x => x.Avatar)
 
 ## MinDimensions
 
-Requires the uploaded image to be at least the provided width and height.
+Requires the uploaded image to be at least the provided width and height, read as for [`Dimensions`](#dimensions).
 
 ::: code-group
 
@@ -240,7 +240,7 @@ RuleFor(x => x.Avatar)
 
 ## MaxDimensions
 
-Requires the uploaded image to be no larger than the provided width and height.
+Requires the uploaded image to be no larger than the provided width and height, read as for [`Dimensions`](#dimensions).
 
 ::: code-group
 

@@ -3,27 +3,24 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Validates a measured value against configured bounds.
 /// </summary>
+///
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TProperty">The property type.</typeparam>
+///
 /// <remarks>
 /// Measures numeric values, string lengths, collection counts, or file sizes.
 /// Null and empty values pass validation.
 /// </remarks>
-/// <typeparam name="TRequest">The request type.</typeparam>
-/// <typeparam name="TProperty">The property type.</typeparam>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class ComparableSizeValidationRule<TRequest, TProperty> : IPropertyValidationRule<TRequest, TProperty>
     where TRequest : class
 {
     /// <summary>
-    /// The size comparison mode.
-    /// </summary>
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private readonly ComparableSizeMode _mode;
-
-    /// <summary>
     /// The comparison value or lower range bound.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly decimal _value;
@@ -31,24 +28,36 @@ internal sealed class ComparableSizeValidationRule<TRequest, TProperty> : IPrope
     /// <summary>
     /// The upper range bound used by <see cref="ComparableSizeMode.Between"/>.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly decimal? _maxValue;
 
     /// <summary>
-    /// Initializes a size comparison validation rule.
+    /// The size comparison mode.
     /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    private readonly ComparableSizeMode _mode;
+
+    /// <summary>
+    /// Initializes a new instance of the size comparison validation rule.
+    /// </summary>
+    ///
     /// <param name="mode">The size comparison mode.</param>
     /// <param name="value">The comparison value or lower range bound.</param>
     /// <param name="maxValue">The upper range bound, required for range comparisons.</param>
+    ///
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="maxValue"/> is null when <paramref name="mode"/> is <see cref="ComparableSizeMode.Between"/>.
+    /// <paramref name="mode"/> is <see cref="ComparableSizeMode.Between"/> and <paramref name="maxValue"/> is null.
     /// </exception>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public ComparableSizeValidationRule(ComparableSizeMode mode, decimal value, decimal? maxValue = null)
     {
-        if (mode == ComparableSizeMode.Between && maxValue is null)
+        if (mode is ComparableSizeMode.Between && maxValue is null)
             throw new ArgumentOutOfRangeException(nameof(maxValue), "A between rule needs an upper bound.");
 
         _mode = mode;
@@ -94,9 +103,13 @@ internal sealed class ComparableSizeValidationRule<TRequest, TProperty> : IPrope
     /// <summary>
     /// Gets the validation message key for the configured mode and value type.
     /// </summary>
+    ///
     /// <param name="messageType">The size message type segment.</param>
+    ///
     /// <returns>The validation message key.</returns>
+    ///
     /// <exception cref="InvalidOperationException">The configured mode is unsupported.</exception>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private string GetMessageKey(string messageType) => _mode switch
@@ -115,8 +128,10 @@ internal sealed class ComparableSizeValidationRule<TRequest, TProperty> : IPrope
     /// <summary>
     /// Gets the configured comparison bounds for the validation message.
     /// </summary>
+    ///
     /// <returns>The validation message parameters.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    private object?[] GetMessageParameters() => _mode == ComparableSizeMode.Between ? [_value, _maxValue] : [_value];
+    private object?[] GetMessageParameters() => _mode is ComparableSizeMode.Between ? [_value, _maxValue] : [_value];
 }

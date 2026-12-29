@@ -8,10 +8,13 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Represents a validation rule configuration for deduplication.
 /// </summary>
+///
 /// <param name="Value">The generated identity string.</param>
+///
 /// <remarks>
 /// Rules whose identities cannot be generated are retained during deduplication.
 /// </remarks>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal readonly record struct ValidationRuleIdentity(string Value)
@@ -19,9 +22,12 @@ internal readonly record struct ValidationRuleIdentity(string Value)
     /// <summary>
     /// Attempts to generate an identity for a validation rule.
     /// </summary>
+    ///
     /// <param name="rule">The validation rule to inspect.</param>
     /// <param name="identity">The generated identity, valid only on success.</param>
+    ///
     /// <returns><c>true</c> if identity generation succeeds; otherwise, <c>false</c>.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static bool TryCreate(object rule, out ValidationRuleIdentity identity)
@@ -39,13 +45,17 @@ internal readonly record struct ValidationRuleIdentity(string Value)
     /// <summary>
     /// Attempts to append a value and its runtime type to the identity.
     /// </summary>
+    ///
     /// <param name="builder">The identity builder.</param>
     /// <param name="value">The value to append.</param>
     /// <param name="visited">The reference objects on the current recursion path.</param>
+    ///
     /// <returns><c>true</c> if the value was appended successfully; otherwise, <c>false</c>.</returns>
+    ///
     /// <remarks>
     /// Returns <c>false</c> for unsupported values or circular references.
     /// </remarks>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryAppendValue(StringBuilder builder, object? value, HashSet<object> visited)
@@ -60,6 +70,7 @@ internal readonly record struct ValidationRuleIdentity(string Value)
         Type type = value.GetType();
 
         AppendLiteral(builder, type.AssemblyQualifiedName!);
+
         builder.Append(':');
 
         switch (value)
@@ -68,7 +79,6 @@ internal readonly record struct ValidationRuleIdentity(string Value)
                 AppendLiteral(builder, text);
 
                 return true;
-
             case Type valueType:
                 AppendLiteral(builder, valueType.AssemblyQualifiedName ?? valueType.FullName ?? valueType.Name);
 
@@ -92,10 +102,9 @@ internal readonly record struct ValidationRuleIdentity(string Value)
         switch (value)
         {
             case DateTime dateTime:
-                AppendLiteral(builder, dateTime.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+                AppendLiteral(builder, ValidationDate.ToDateTimeOffset(dateTime).ToString("O", CultureInfo.InvariantCulture));
 
                 return true;
-
             case DateTimeOffset dateTimeOffset:
                 AppendLiteral(builder, dateTimeOffset.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
 
@@ -112,25 +121,28 @@ internal readonly record struct ValidationRuleIdentity(string Value)
             if (value is IEnumerable enumerable)
                 return TryAppendEnumerable(builder, enumerable, visited);
 
-            return type.Namespace?.StartsWith(
-                       "AlmightyShogun.AspNet.RequestValidation",
-                       StringComparison.Ordinal) == true
+            return type.Namespace?.StartsWith("AlmightyShogun.AspNet.RequestValidation", StringComparison.Ordinal) is true
                    && TryAppendObject(builder, value, visited);
         }
         finally
         {
             if (trackReference)
+            {
                 visited.Remove(value);
+            }
         }
     }
 
     /// <summary>
     /// Attempts to append enumerable values in enumeration order.
     /// </summary>
+    ///
     /// <param name="builder">The identity builder.</param>
     /// <param name="values">The enumerable values to append.</param>
     /// <param name="visited">The reference objects on the current recursion path.</param>
+    ///
     /// <returns><c>true</c> if all values were appended successfully; otherwise, <c>false</c>.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryAppendEnumerable(StringBuilder builder, IEnumerable values, HashSet<object> visited)
@@ -142,7 +154,9 @@ internal readonly record struct ValidationRuleIdentity(string Value)
         foreach (object? value in values)
         {
             if (!isFirst)
+            {
                 builder.Append(',');
+            }
 
             if (!TryAppendValue(builder, value, visited))
                 return false;
@@ -158,13 +172,17 @@ internal readonly record struct ValidationRuleIdentity(string Value)
     /// <summary>
     /// Attempts to append an object's type and selected instance fields.
     /// </summary>
+    ///
     /// <param name="builder">The identity builder.</param>
     /// <param name="value">The object to append.</param>
     /// <param name="visited">The reference objects on the current recursion path.</param>
+    ///
     /// <returns><c>true</c> if the object was appended successfully; otherwise, <c>false</c>.</returns>
+    ///
     /// <remarks>
     /// Delegate fields are excluded from the identity.
     /// </remarks>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static bool TryAppendObject(StringBuilder builder, object value, HashSet<object> visited)
@@ -195,11 +213,15 @@ internal readonly record struct ValidationRuleIdentity(string Value)
     /// <summary>
     /// Retrieves instance fields throughout the type hierarchy.
     /// </summary>
+    ///
     /// <param name="type">The type to inspect.</param>
+    ///
     /// <returns>Instance fields ordered by declaring type and field name.</returns>
+    ///
     /// <remarks>
     /// Includes non-public inherited fields and excludes fields named <c>_normalizedValues</c>.
     /// </remarks>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static IEnumerable<FieldInfo> GetIdentityFields(Type type)
@@ -208,14 +230,11 @@ internal readonly record struct ValidationRuleIdentity(string Value)
 
         for (Type? current = type; current is not null; current = current.BaseType)
         {
-            fields.AddRange(
-                current
-                    .GetFields(
-                        BindingFlags.Instance |
-                        BindingFlags.Public |
-                        BindingFlags.NonPublic |
-                        BindingFlags.DeclaredOnly)
-                    .Where(field => field.Name != "_normalizedValues"));
+            IEnumerable<FieldInfo> fieldInfo = current
+                .GetFields( BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                .Where(field => field.Name is not "_normalizedValues");
+
+            fields.AddRange(fieldInfo);
         }
 
         return fields
@@ -226,8 +245,10 @@ internal readonly record struct ValidationRuleIdentity(string Value)
     /// <summary>
     /// Appends a quoted string with backslashes and quotation marks escaped.
     /// </summary>
+    ///
     /// <param name="builder">The identity builder.</param>
     /// <param name="value">The literal value to append.</param>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static void AppendLiteral(StringBuilder builder, string value)

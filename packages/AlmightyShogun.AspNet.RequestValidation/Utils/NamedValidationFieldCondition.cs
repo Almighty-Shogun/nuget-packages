@@ -3,19 +3,26 @@ namespace AlmightyShogun.AspNet.RequestValidation;
 /// <summary>
 /// Defines a validation condition based on a named request property.
 /// </summary>
+///
 /// <typeparam name="TRequest">The request type.</typeparam>
 /// <param name="propertyName">The name of the controlling property.</param>
-/// <param name="values">The values used for equality comparisons.</param>
+/// <param name="values">The values used for equality comparisons; a <c>null</c> list is the single value <c>null</c>.</param>
+///
+/// <exception cref="ArgumentOutOfRangeException">
+/// <paramref name="values"/> is empty.
+/// </exception>
 /// <exception cref="InvalidOperationException">
 /// The named property cannot be resolved on the request type.
 /// </exception>
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
-internal sealed class NamedValidationFieldCondition<TRequest>(string propertyName, IReadOnlyList<object?> values ) where TRequest : class
+internal sealed class NamedValidationFieldCondition<TRequest>(string propertyName, IReadOnlyList<object?>? values) where TRequest : class
 {
     /// <summary>
     /// Gets the public name of the controlling field.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public string FieldName => _field.Name;
@@ -23,36 +30,52 @@ internal sealed class NamedValidationFieldCondition<TRequest>(string propertyNam
     /// <summary>
     /// Gets the configured values formatted for validation messages.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    public string ValuesText => ValidationDisplay.JoinDisplayValues(values);
+    public string ValuesText => ValidationDisplay.JoinDisplayValues(_values);
 
     /// <summary>
     /// The resolved controlling field.
     /// </summary>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private readonly ValidationField<TRequest> _field = ValidationField<TRequest>.FromPropertyName(propertyName);
 
     /// <summary>
+    /// The non-empty values used for equality comparisons.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private readonly IReadOnlyList<object?> _values = ValidationRuleArguments.RequireAny(values ?? [null], nameof(values));
+
+    /// <summary>
     /// Checks whether the controlling field equals any configured value using object equality.
     /// </summary>
+    ///
     /// <param name="request">The request being validated.</param>
+    ///
     /// <returns><c>true</c> if any value matches; otherwise, <c>false</c>.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public bool Matches(TRequest request)
     {
         object? value = _field.GetValue(request);
 
-        return values.Any(expectedValue => Equals(value, expectedValue));
+        return _values.Any(expectedValue => Equals(value, expectedValue));
     }
 
     /// <summary>
     /// Checks whether the controlling field contains an accepted value.
     /// </summary>
+    ///
     /// <param name="request">The request being validated.</param>
+    ///
     /// <returns><c>true</c> if the value is accepted; otherwise, <c>false</c>.</returns>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public bool IsAccepted(TRequest request) => ValidationValue.IsAccepted(_field.GetValue(request));
@@ -60,11 +83,15 @@ internal sealed class NamedValidationFieldCondition<TRequest>(string propertyNam
     /// <summary>
     /// Checks whether the controlling field contains a declined value.
     /// </summary>
+    ///
     /// <param name="request">The request being validated.</param>
+    ///
     /// <returns><c>true</c> if the value is declined; otherwise, <c>false</c>.</returns>
+    ///
     /// <remarks>
     /// A value that is not accepted is not necessarily declined.
     /// </remarks>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public bool IsDeclined(TRequest request) => ValidationValue.IsDeclined(_field.GetValue(request));

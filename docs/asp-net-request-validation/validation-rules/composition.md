@@ -4,16 +4,9 @@ Composition rules combine multiple validation paths for the same field. Use them
 
 ## AnyOf
 
-Requires at least one configured rule set to pass. Each callback receives an isolated rule builder for the same field, and the field is valid when one of those builders completes without a rule failure. This rule is fluent-only because attributes cannot express nested rule groups cleanly.
+Requires at least one configured rule set to pass. Each callback receives an isolated rule builder for the same field, a set passes when every rule in it passes, and when no set passes the individual failures are replaced by one `validation.any-of` failure. `AnyOf` with no rule sets passes. It runs after every presence rule declared on the field outside it, so a missing value reports that presence failure first, and in declaration order among the field's other rules; inside a set the rules run in the order written, a presence rule included, and a failing one fails only that set. It is fluent-only; on an attribute, use [`[CustomRule<TRule>]`](../custom-rules) for custom branching.
 
 ```csharp
 RuleFor(x => x.Login)
-    .AnyOf(
-        rules => rules.Email(),
-        rules => rules.AlphaNumeric().Min(3).Max(32)
-    );
+    .AnyOf(rules => rules.Email(), rules => rules.AlphaNumeric().Min(3).Max(32));
 ```
-
-::: tip
-There is no attribute equivalent for `AnyOf`. An `AnyOf<TRule>` attribute would only be another name for [`[CustomRule<TRule>]`](../custom-rules), because C# attributes cannot hold nested fluent rule builders or call other validation attributes as executable rules. Use fluent `AnyOf` when composing built-in rules, and `[CustomRule<TRule>]` when attribute-based code needs custom branching logic.
-:::
