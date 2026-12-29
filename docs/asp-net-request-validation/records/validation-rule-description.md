@@ -1,7 +1,7 @@
 ---
 fields:
     - name: Rule
-      description: The rule name, taken from the attribute without its `Attribute` suffix, such as `Min`.
+      description: The rule name, taken from the attribute without its `Attribute` suffix or type arguments, such as `Min`, or `Enum` for `[Enum<Status>]`.
       type: string
 
     - name: Arguments
@@ -11,9 +11,7 @@ fields:
 
 # ValidationRuleDescription
 
-One validation rule declared on a request property, produced by [`IValidationRuleDescriber`](../services/validation-rule-describer).
-
-`Rule` matches the attribute name without its suffix, so `MinAttribute` is reported as `Min`. That is the same name used in the [rule catalogue](../validation-rules/presence).
+One validation rule declared on a request property, as reported by [`IValidationRuleDescriber`](../services/validation-rule-describer). `Rule` is the attribute name without its `Attribute` suffix or type arguments, so `MinAttribute` is reported as `Min` and `EnumAttribute<TEnum>` as `Enum`, the same name the [rule catalogue](../validation-rules/presence) uses.
 
 <FrontmatterDocs/>
 

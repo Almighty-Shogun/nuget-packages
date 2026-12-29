@@ -1,10 +1,10 @@
 # Format Rules
 
-Format rules validate common string formats such as email addresses, URLs, identifiers, JSON, IP addresses, and MAC addresses. Use them after presence rules when a missing or empty value should produce a required-style error first.
+Format rules validate common string formats such as email addresses, URLs, identifiers, JSON, IP addresses, and MAC addresses. `null` and empty values pass and a value that is not a string fails, so add a presence rule when the field is mandatory.
 
 ## Email
 
-Requires the value to be a valid email address.
+Requires the value to be an email address accepted by `System.ComponentModel.DataAnnotations.EmailAddressAttribute`.
 
 ::: code-group
 
@@ -38,7 +38,7 @@ RuleFor(x => x.BrandColor)
 
 ## Uuid
 
-Requires the value to be a valid UUID value.
+Requires the value to be text that `Guid.TryParse` accepts, without leading or trailing whitespace.
 
 ::: code-group
 
@@ -55,7 +55,7 @@ RuleFor(x => x.ExternalId)
 
 ## Ulid
 
-Requires the value to be a valid ULID value.
+Requires the value to be 26 Crockford Base32 characters in any case, starting with a digit from `0` to `7`.
 
 ::: code-group
 
@@ -72,7 +72,7 @@ RuleFor(x => x.PublicId)
 
 ## Ip
 
-Requires the value to be a valid IPv4 or IPv6 address.
+Requires the value to be an IPv4 address of four dot-separated decimal parts, each of one to three digits without a leading zero, or an IPv6 address that `IPAddress.TryParse` accepts, scope IDs such as `fe80::1%3` included.
 
 ::: code-group
 
@@ -89,7 +89,7 @@ RuleFor(x => x.ClientIp)
 
 ## Ipv4
 
-Requires the value to be a valid IPv4 address.
+Requires the value to be an IPv4 address of four dot-separated decimal parts, each of one to three digits without a leading zero, so short forms such as `127.1` fail.
 
 ::: code-group
 
@@ -106,7 +106,7 @@ RuleFor(x => x.ClientIp)
 
 ## Ipv6
 
-Requires the value to be a valid IPv6 address.
+Requires the value to be an IPv6 address that `IPAddress.TryParse` accepts, scope IDs such as `fe80::1%3` included.
 
 ::: code-group
 
@@ -123,7 +123,7 @@ RuleFor(x => x.ClientIp)
 
 ## MacAddress
 
-Requires the value to be a valid MAC address.
+Requires the value to be six two-digit hexadecimal groups separated by one separator used throughout, either colons or dashes, or 12 hexadecimal digits with no separator.
 
 ::: code-group
 
@@ -140,7 +140,7 @@ RuleFor(x => x.DeviceAddress)
 
 ## Json
 
-Requires the value to be valid JSON text.
+Requires the value to be text that parses as JSON.
 
 ::: code-group
 
@@ -157,7 +157,7 @@ RuleFor(x => x.Metadata)
 
 ## Url
 
-Requires the value to be an HTTP or HTTPS URL.
+Requires the value to be an absolute HTTP or HTTPS URL, without leading or trailing whitespace.
 
 ::: code-group
 
@@ -174,7 +174,7 @@ RuleFor(x => x.Website)
 
 ## Timezone
 
-Requires the value to be a valid time zone identifier.
+Requires the value to be a time zone identifier the host system recognizes.
 
 ::: code-group
 

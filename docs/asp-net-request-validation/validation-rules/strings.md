@@ -1,10 +1,10 @@
 # String Rules
 
-String rules validate textual content and text containment. They do not replace type validation; use [Types and Files](./types-and-files) when the value must specifically be a string, then add these rules for content.
+String rules validate textual content and text containment. `null` and empty values pass, and a value that is not a string fails, except where a rule accepts a collection; use [Types and Files](./types-and-files) when the value must specifically be a string. Matching is ordinal and case-sensitive, and a rule given an empty value list throws an `ArgumentOutOfRangeException` when the rules are built.
 
 ## Alpha
 
-Requires the value to contain only letters.
+Requires the value to contain only Unicode letters, letters outside the Basic Multilingual Plane included.
 
 ::: code-group
 
@@ -21,7 +21,7 @@ RuleFor(x => x.FirstName)
 
 ## AlphaNumeric
 
-Requires the value to contain only letters and numbers.
+Requires the value to contain only Unicode letters and digits, those outside the Basic Multilingual Plane included.
 
 ::: code-group
 
@@ -38,7 +38,7 @@ RuleFor(x => x.ReferenceCode)
 
 ## AlphaDash
 
-Requires the value to contain only letters, numbers, dashes, and underscores. Use it for slugs, handles, and similar identifier-style text.
+Requires the value to contain only Unicode letters, digits, dashes, and underscores. Use it for slugs, handles, and similar identifier-style text.
 
 ::: code-group
 
@@ -72,7 +72,7 @@ RuleFor(x => x.LegacyCode)
 
 ## Lowercase
 
-Requires the text value to already be lowercase, and to contain at least one character that has a case. Digits and punctuation neither pass nor fail it on their own, so `abc-1` passes while `123` does not.
+Requires the text value to already be lowercase, and to contain at least one character that has a case. Each character is judged by its case mapping, so digits and punctuation neither pass nor fail it on their own, `abc-1` passing while `123` does not; a character that lowercasing changes, such as `Ⓐ` or `Ⅰ`, fails it, and so does a titlecase letter such as `ǅ`.
 
 ::: code-group
 
@@ -89,7 +89,7 @@ RuleFor(x => x.Username)
 
 ## Uppercase
 
-Requires the text value to already be uppercase, and to contain at least one character that has a case. Digits and punctuation neither pass nor fail it on their own, so `ABC-1` passes while `123` does not.
+Requires the text value to already be uppercase, and to contain at least one character that has a case. Each character is judged by its case mapping, so digits and punctuation neither pass nor fail it on their own, `ABC-1` passing while `123` does not; a character that uppercasing changes, such as `ⓐ` or `ⅰ`, fails it, and so does a titlecase letter such as `ǅ`.
 
 ::: code-group
 
@@ -144,7 +144,7 @@ RuleFor(x => x.FileName)
 
 ## Contains
 
-Requires the text value or collection to contain one of the provided values.
+Requires the text to contain one of the provided values. A collection passes when one element, converted with `ToString`, equals a provided value exactly.
 
 ::: code-group
 
@@ -201,7 +201,7 @@ RuleFor(x => x.FileName)
 
 ## DoesNotContain
 
-Rejects text or collections containing one of the provided values.
+Rejects text containing one of the provided values. A collection fails when one element, converted with `ToString`, equals a provided value exactly.
 
 ::: code-group
 

@@ -1,10 +1,10 @@
 # Presence Rules
 
-Presence rules control whether a field must exist, contain a value, be present even when empty, be missing, or be prohibited. They run before normal validation rules so missing or disallowed fields produce clear validation errors instead of later format, size, or comparison failures.
+Presence rules control whether a field must hold a value, be non-`null` even when empty, be `null`, or be empty. They run before every other rule on the field, and checking a field stops at its first failure, so a missing value reports a presence error rather than a format, size, or comparison failure. For [`Required`](#required), [`Filled`](#filled), and [`Prohibited`](#prohibited), an empty value is `null`, a string that is empty or only whitespace, an empty collection of any kind, or a zero-length uploaded file.
 
 ## Required
 
-Requires the field to be present and contain a non-empty value. It fails for missing values, `null`, empty text, empty collections, and empty uploaded files.
+Requires a non-empty value. It fails for `null`, an empty or whitespace-only string, an empty collection, and a zero-length uploaded file.
 
 ::: code-group
 
@@ -21,7 +21,7 @@ RuleFor(x => x.Email)
 
 ## Filled
 
-Requires the field to contain a value when the client sends it. Missing values are allowed, but present empty values fail validation.
+Requires a non-empty value when the value is not `null`. A `null` value passes, while an empty or whitespace-only string, an empty collection, or a zero-length file fails.
 
 ::: code-group
 
@@ -38,7 +38,7 @@ RuleFor(x => x.DisplayName)
 
 ## Present
 
-Requires the field to exist in the request even when the value is allowed to be empty. Use it when the API must distinguish omitted fields from explicitly provided empty values.
+Requires the bound value to be non-`null`, allowing it to be empty. It tests the bound property, not the payload: a JSON `null` counts as missing, and a property with a non-`null` initializer counts as present even when the client omits it.
 
 ::: code-group
 
@@ -55,7 +55,7 @@ RuleFor(x => x.Bio)
 
 ## Missing
 
-Requires the field to be absent from the request. Use it for server-controlled values that clients must never send.
+Requires the bound value to be `null`. It tests the bound property, not the payload: an explicit JSON `null` passes, and a property with a non-`null` initializer fails whenever the client omits it, so declare the property nullable without an initializer.
 
 ::: code-group
 
@@ -72,7 +72,7 @@ RuleFor(x => x.InternalRole)
 
 ## Prohibited
 
-Rejects the field when the client sends it with a non-empty value. Empty or missing values are allowed.
+Rejects a non-empty value. `null`, an empty or whitespace-only string, an empty collection, and a zero-length file pass.
 
 ::: code-group
 

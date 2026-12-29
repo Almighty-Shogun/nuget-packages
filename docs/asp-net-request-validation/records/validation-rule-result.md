@@ -42,19 +42,13 @@ Reports a failure by message key, leaving the wording to be resolved from the [m
 ```csharp
 using AlmightyShogun.AspNet.RequestValidation;
 
-ValidationRuleResult result = ValidationRuleResult.Failure(
-    "validation.min.string",
-    8
-);
+ValidationRuleResult result = ValidationRuleResult.Failure("validation.min.string", 8);
 ```
 
 ### Type signature
 
 ```csharp
-public static ValidationRuleResult Failure(
-    string key,
-    params object?[] parameters
-);
+public static ValidationRuleResult Failure(string key, params object?[] parameters);
 ```
 
 ## Type signature

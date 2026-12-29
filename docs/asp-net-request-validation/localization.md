@@ -4,11 +4,11 @@ Validation messages are resolved through [ASP.NET Localization](/asp-net-localiz
 
 ## Validation Messages
 
-Create `messages/{language}/validation.json` for every language the API should support. The code-group labels below use language codes, but each block is the content for that language's `validation.json` file.
+Create `messages/{language}/validation.json` for every language the API should support. The package ships no message files, so a missing key reaches the client as itself, such as `validation.required`.
 
 ::: code-group
 
-```json [en.json]
+```json [messages/en/validation.json]
 {
     "accepted": {
         "default": "This field must be accepted.",
@@ -136,7 +136,10 @@ Create `messages/{language}/validation.json` for every language the API should s
     "multiple-of": "This field must be a multiple of {0}.",
     "not": {
         "in": "The selected {0} is invalid.",
-        "regex": "This field format is invalid."
+        "regex": {
+            "default": "This field format is invalid.",
+            "description": "This field format is not allowed: {0}."
+        }
     },
     "numeric": "This field must be a number.",
     "password": {
@@ -161,7 +164,10 @@ Create `messages/{language}/validation.json` for every language the API should s
         "unless": "This field is prohibited unless {0} is in {1}."
     },
     "prohibits": "This field prohibits {0} from being present.",
-    "regex": "This field format is invalid.",
+    "regex": {
+        "default": "This field format is invalid.",
+        "description": "This field format is invalid: {0}."
+    },
     "required": {
         "default": "This field is required.",
         "array-keys": "This field must contain entries for: {0}.",
@@ -185,7 +191,6 @@ Create `messages/{language}/validation.json` for every language the API should s
     "string": "This field must be a string.",
     "timezone": "This field must be a valid timezone.",
     "ulid": "This field must be a valid ULID.",
-    "unique": "This field has already been taken.",
     "uploaded": "The {0} failed to upload.",
     "uppercase": "This field must be uppercase.",
     "url": "This field must be a valid URL.",
@@ -193,7 +198,7 @@ Create `messages/{language}/validation.json` for every language the API should s
 }
 ```
 
-```json [nl.json]
+```json [messages/nl/validation.json]
 {
     "accepted": {
         "default": "Dit veld moet geaccepteerd zijn.",
@@ -321,7 +326,10 @@ Create `messages/{language}/validation.json` for every language the API should s
     "multiple-of": "Dit veld moet een veelvoud van {0} zijn.",
     "not": {
         "in": "De geselecteerde {0} is ongeldig.",
-        "regex": "Het formaat van dit veld is ongeldig."
+        "regex": {
+            "default": "Het formaat van dit veld is ongeldig.",
+            "description": "Dit formaat is niet toegestaan: {0}."
+        }
     },
     "numeric": "Dit veld moet een getal zijn.",
     "password": {
@@ -346,7 +354,10 @@ Create `messages/{language}/validation.json` for every language the API should s
         "unless": "Dit veld is verboden tenzij {0} in {1} zit."
     },
     "prohibits": "Dit veld verbiedt dat {0} aanwezig is.",
-    "regex": "Het formaat van dit veld is ongeldig.",
+    "regex": {
+        "default": "Het formaat van dit veld is ongeldig.",
+        "description": "Het formaat van dit veld is ongeldig: {0}."
+    },
     "required": {
         "default": "Dit veld is verplicht.",
         "array-keys": "Dit veld moet waarden bevatten voor: {0}.",
@@ -370,7 +381,6 @@ Create `messages/{language}/validation.json` for every language the API should s
     "string": "Dit veld moet een string zijn.",
     "timezone": "Dit veld moet een geldige tijdzone zijn.",
     "ulid": "Dit veld moet een geldige ULID zijn.",
-    "unique": "Dit veld is al in gebruik.",
     "uploaded": "Het uploaden van {0} is mislukt.",
     "uppercase": "Dit veld moet hoofdletters bevatten.",
     "url": "Dit veld moet een geldige URL zijn.",
@@ -378,7 +388,7 @@ Create `messages/{language}/validation.json` for every language the API should s
 }
 ```
 
-```json [fr.json]
+```json [messages/fr/validation.json]
 {
     "accepted": {
         "default": "Ce champ doit être accepté.",
@@ -506,7 +516,10 @@ Create `messages/{language}/validation.json` for every language the API should s
     "multiple-of": "Ce champ doit être un multiple de {0}.",
     "not": {
         "in": "Le {0} sélectionné est invalide.",
-        "regex": "Le format de ce champ est invalide."
+        "regex": {
+            "default": "Le format de ce champ est invalide.",
+            "description": "Ce format n'est pas autorisé : {0}."
+        }
     },
     "numeric": "Ce champ doit être un nombre.",
     "password": {
@@ -531,7 +544,10 @@ Create `messages/{language}/validation.json` for every language the API should s
         "unless": "Ce champ est interdit sauf si {0} est dans {1}."
     },
     "prohibits": "Ce champ interdit la présence de {0}.",
-    "regex": "Le format de ce champ est invalide.",
+    "regex": {
+        "default": "Le format de ce champ est invalide.",
+        "description": "Le format de ce champ est invalide : {0}."
+    },
     "required": {
         "default": "Ce champ est requis.",
         "array-keys": "Ce champ doit contenir des entrées pour : {0}.",
@@ -555,7 +571,6 @@ Create `messages/{language}/validation.json` for every language the API should s
     "string": "Ce champ doit être une chaîne.",
     "timezone": "Ce champ doit être un fuseau horaire valide.",
     "ulid": "Ce champ doit être un ULID valide.",
-    "unique": "Ce champ est déjà utilisé.",
     "uploaded": "Le téléversement de {0} a échoué.",
     "uppercase": "Ce champ doit être en majuscules.",
     "url": "Ce champ doit être une URL valide.",
@@ -567,4 +582,34 @@ Create `messages/{language}/validation.json` for every language the API should s
 
 ## Message Parameters
 
-Rule messages can include numbered placeholders such as `{0}` and `{1}`. The package passes rule-specific values into the resolver, such as comparison field names, allowed values, min/max values, or file extensions. Custom rules can return their own parameters through [`ValidationRuleResult.Failure`](./records/validation-rule-result).
+Rule messages can include numbered placeholders such as `{0}` and `{1}`. The package passes rule-specific values into the resolver, such as comparison field names, allowed values, min/max values, or file extensions. A [`Regex`](./validation-rules/comparison#regex) or [`NotRegex`](./validation-rules/comparison#notregex) rule given a description reports the `.description` key with the description as `{0}`. Custom rules can return their own parameters through [`ValidationRuleResult.Failure`](./records/validation-rule-result).
+
+## Response Descriptions
+
+The top-level `errorDescription` of a rule or model-binding failure resolves `http-error.422` from the `http-error.json` files described on [HTTP Error Messages](/asp-net-core/http-error-messages), and each field's `errorDescription` resolves its `validation.*` key. A request the framework cannot read or bind resolves these keys, on controllers and minimal API endpoints alike unless a line says otherwise:
+
+- A JSON body that fails at a property, because its value does not convert to the property's type or the JSON breaks off inside it, is answered with `422` and a `validation.invalid` field error under that property's JSON path as the request wrote it, such as `count` or `items[0].name`. With MVC's `JsonOptions.AllowInputFormatterExceptionMessages` set to `false`, a controller reports that failure as `validation.json`, while a minimal API endpoint keeps `validation.invalid`.
+- A body that is not JSON, is empty, or is missing is answered with `422` and `validation.invalid-body`, on a form endpoint also when its form parameter is nullable or has a default.
+- A body of an unsupported content type keeps its `415` and resolves `http-error.415`.
+- A body whose declared `Content-Length` is over the size limit keeps its `413` and resolves `http-error.413`; [`UseAspNetValidation`](./extensions/use-asp-net-validation#iapplicationbuilder) describes an oversized body without that header.
+- A query, route, header, or form field value a minimal API endpoint cannot bind keeps its `400` and resolves `http-error.400`, while a controller reports it as a field error.
+- A literal `null` JSON body answers `400` with `http-error.400` on a minimal API endpoint and `422` with `validation.invalid-body` on a controller.
+- A multipart form body that ends before its closing boundary answers a `400` without this package's response body on a minimal API endpoint and `422` with `validation.invalid-body` on a controller.
+- A URL-encoded form body sent to an `IFormCollection` action answers `415` with `http-error.415` on an `[ApiController]` controller, which MVC limits to `multipart/form-data`, and reaches the handler on a minimal API endpoint.
+
+None of the `400`, `413`, `415`, or `validation.invalid-body` responses carries field errors. The top-level `error` is `validation_error` on every `422`, and `bad_request`, `payload_too_large`, or `unsupported_media_type` on a `400`, `413`, or `415` this package writes. A rule failure is answered like this:
+
+```json
+{
+    "code": 422,
+    "error": "validation_error",
+    "errorDescription": "The given data was invalid.",
+    "errors": {
+        "email": {
+            "code": 790803925,
+            "error": "validation_email",
+            "errorDescription": "This field must be a valid email address."
+        }
+    }
+}
+```

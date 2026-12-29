@@ -3,9 +3,11 @@ fields:
     - name: Code
       description: A stable number derived from the validation message key, so a client can branch on it without matching English text, and adding rules never renumbers the existing ones.
       type: long
+
     - name: Error
-      description: The machine-readable identifier derived from the same key, with every run of non-alphanumeric characters replaced by an underscore, such as `validation_required_default`.
+      description: The machine-readable identifier derived from the same key, lowercased, with every run of non-alphanumeric characters replaced by an underscore, such as `validation_required` for the `validation.required` key.
       type: string
+
     - name: ErrorDescription
       description: The localized message produced by the configured message resolver, which falls back to the message key itself when no message file defines it.
       type: string?

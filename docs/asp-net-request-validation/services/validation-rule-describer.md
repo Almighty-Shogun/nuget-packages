@@ -22,13 +22,10 @@ using AlmightyShogun.AspNet.RequestValidation;
 [ApiController]
 [Route("internal/rules")]
 [Authorize(Policy = "internal")]
-public sealed class RulesController(
-    IValidationRuleDescriber describer
-) : ControllerBase
+public sealed class RulesController(IValidationRuleDescriber describer) : ControllerBase
 {
     [HttpGet("signup")]
-    public IActionResult GetSignupRules()
-        => Ok(describer.Describe<SignupRequest>());
+    public IActionResult GetSignupRules() => Ok(describer.Describe<SignupRequest>());
 }
 ```
 
@@ -59,7 +56,5 @@ public sealed record SignupRequest
 ### Type signature
 
 ```csharp
-public IReadOnlyDictionary<
-    string, IReadOnlyList<ValidationRuleDescription>
-> Describe<TRequest>() where TRequest : class;
+public IReadOnlyDictionary<string, IReadOnlyList<ValidationRuleDescription>> Describe<TRequest>() where TRequest : class;
 ```

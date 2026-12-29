@@ -1,6 +1,6 @@
 # Fluent Validation
 
-Fluent validation is used by writing a `Validator<TRequest>` for a request type and implementing `Rules`. It is useful when validation needs expression-based field references, grouped alternatives, custom DI-backed rules, or a rule chain that is easier to read than stacking attributes on a property. A validator needs no registration of its own, since [`AddAspNetValidation`](./extensions/add-asp-net-validation) scans for validators and pairs each one with the request it names.
+`Validator<TRequest>` declares the rules of one request type in code: derive from it and override `Rules`, which the package calls on the first validation of that type and caches. Use it when validation needs expression-based field references, grouped alternatives, custom DI-backed rules, or a rule chain that is easier to read than stacking attributes on a property; every rule is listed with its attribute and fluent form under [Validation Rules](./validation-rules/presence). A validator needs no registration of its own, since [`AddAspNetValidation`](./extensions/add-asp-net-validation) scans for validators and pairs each one with the request it names.
 
 ## Usage
 
@@ -19,8 +19,7 @@ public sealed class CreateAccountRequest
 ```csharp [CreateAccountRequestValidator.cs]
 using AlmightyShogun.AspNet.RequestValidation;
 
-public sealed class CreateAccountRequestValidator
-    : Validator<CreateAccountRequest>
+public sealed class CreateAccountRequestValidator : Validator<CreateAccountRequest>
 {
     protected override void Rules()
     {
@@ -43,42 +42,9 @@ public sealed class CreateAccountRequestValidator
 
 :::
 
-## Validator
-
-`Validator<TRequest>` is the base class for fluent rules. Application code derives from it and overrides `Rules`; the package calls that method once per request type and caches the resulting rule set.
-
-::: code-group
-
-```csharp [UpdateProfileRequest.cs]
-public sealed class UpdateProfileRequest
-{
-    public string DisplayName { get; init; } = string.Empty;
-}
-```
-
-```csharp [UpdateProfileRequestValidator.cs]
-using AlmightyShogun.AspNet.RequestValidation;
-
-public sealed class UpdateProfileRequestValidator
-    : Validator<UpdateProfileRequest>
-{
-    protected override void Rules()
-    {
-        RuleFor(x => x.DisplayName)
-            .Required()
-            .String()
-            .Max(80);
-    }
-}
-```
-
-:::
-
-Use [Validation Rules](./validation-rules/presence) for the complete list of rule families and side-by-side attribute/fluent examples.
-
 ## Rules and attributes are combined
 
-A request may carry attributes and have a validator. Both sets are merged per field, with the attribute rules first, and a constraint declared in both places is checked once rather than reported twice.
+A request may carry attributes and have a validator. Both sets are merged per field, with the attribute rules first, and a constraint declared in both places is checked once rather than reported twice. After merging, the presence rules, plain and conditional, run before every other rule on the field, and checking a field stops at its first failure.
 
 ::: code-group
 
@@ -87,8 +53,8 @@ using AlmightyShogun.AspNet.RequestValidation;
 
 public sealed class NoteRequest
 {
-    [Required]
     [Email]
+    [Required]
     public string Email { get; init; } = string.Empty;
 
     public string? Note { get; init; }
@@ -108,7 +74,7 @@ public sealed class NoteRequestValidator : Validator<NoteRequest>
 
 ## Rules cannot depend on a request instance
 
-`Rules` runs once for the request type and the result is cached for the life of the process, so it must not branch on the values of any one request. A validator holds no request, which makes that a compile error rather than a bug that only shows on the second request:
+`Rules` runs once for the request type and the result is cached for the life of the process, so it must not branch on the values of any one request. A validator holds no request, which makes that a compile error rather than a bug that only shows on the second request. A validator takes no dependencies and needs a public parameterless constructor; [`AddAspNetValidation`](./extensions/add-asp-net-validation) throws for one that has none. A rule that needs services belongs in a [custom rule](./custom-rules), which is resolved on each validation.
 
 ```csharp
 protected override void Rules()
@@ -121,11 +87,9 @@ protected override void Rules()
 }
 ```
 
-For the same reason a validator takes no dependencies and needs a public parameterless constructor. It runs outside any request scope, so a service captured there would outlive the scope it came from. A rule that genuinely needs services belongs in a [custom rule](./custom-rules), which is resolved per request.
-
 ## Only direct property reads
 
-`RuleFor` accepts a property read straight off the request. A nested read is refused when the rule is built, rather than being accepted and then naming the field after the leaf property and throwing whenever an intermediate value is null. A conversion the compiler inserts, such as a value type read through an `object` selector, is unwrapped and accepted; any other operator applied to the property is refused the same way a nested read is:
+`RuleFor` accepts a property read straight off the request. A nested read throws when the rules are built, on the first validation of the request type. A conversion the compiler inserts, such as a value type read through an `object` selector, is unwrapped and accepted; any other operator applied to the property is refused the same way a nested read is.
 
 ```csharp
 RuleFor(x => x.Email);        // fine
@@ -135,18 +99,15 @@ RuleFor(x => !x.IsActive);    // throws ArgumentOutOfRangeException
 
 ## One validator per request
 
-Two validators naming the same request type is refused at startup, so neither silently wins. A validator for a base request does not cover a type derived from it, since its rules are expressions over the base.
+Two validators naming the same request type make [`AddAspNetValidation`](./extensions/add-asp-net-validation) throw an `InvalidOperationException`, so neither silently wins. A validator for a base request does not cover a type derived from it, since its rules are expressions over the base.
 
 ## Type signature
 
 ```csharp
-public abstract class Validator<TRequest>
-    where TRequest : class
+public abstract class Validator<TRequest> where TRequest : class
 {
     protected abstract void Rules();
 
-    protected RuleBuilder<TRequest, TProperty> RuleFor<TProperty>(
-        Expression<Func<TRequest, TProperty>> expression
-    );
+    protected RuleBuilder<TRequest, TProperty> RuleFor<TProperty>(Expression<Func<TRequest, TProperty>> expression);
 }
 ```
