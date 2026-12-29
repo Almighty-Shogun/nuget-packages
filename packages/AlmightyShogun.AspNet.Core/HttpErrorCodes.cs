@@ -11,26 +11,13 @@ namespace AlmightyShogun.AspNet.Core;
 /// <since>4.0.0</since>
 internal static class HttpErrorCodes
 {
-    private const int _tooEarly = 425;
-
     /// <summary>
-    /// Returns the error code for an HTTP status code.
+    /// The <c>425 Too Early</c> status code, which has no reason phrase in <see cref="ReasonPhrases"/>.
     /// </summary>
-    ///
-    /// <param name="statusCode">The HTTP status code.</param>
-    ///
-    /// <returns>The reason phrase in snake case, or <c>http_error_{code}</c> when no reason phrase is known.</returns>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    internal static string FromStatusCode(int statusCode)
-    {
-        if (statusCode is _tooEarly) return "too_early";
-
-        string phrase = ReasonPhrases.GetReasonPhrase(statusCode);
-
-        return string.IsNullOrEmpty(phrase) ? $"http_error_{statusCode}" : ToSnakeCase(phrase);
-    }
+    private const int _tooEarly = 425;
 
     /// <summary>
     /// Converts a reason phrase to a lowercase snake-case identifier.
@@ -47,11 +34,37 @@ internal static class HttpErrorCodes
         StringBuilder builder = new(phrase.Length);
 
         foreach (char character in phrase)
+        {
             if (char.IsLetterOrDigit(character))
+            {
                 builder.Append(char.ToLowerInvariant(character));
+            }
             else if (character is ' ' or '-')
+            {
                 builder.Append('_');
+            }
+        }
 
         return builder.ToString();
+    }
+
+    /// <summary>
+    /// Returns the error code for an HTTP status code.
+    /// </summary>
+    ///
+    /// <param name="statusCode">The HTTP status code.</param>
+    ///
+    /// <returns>The reason phrase in snake case, or <c>http_error_{code}</c> when no reason phrase is known.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    internal static string FromStatusCode(int statusCode)
+    {
+        if (statusCode is _tooEarly)
+            return "too_early";
+
+        string phrase = ReasonPhrases.GetReasonPhrase(statusCode);
+
+        return string.IsNullOrEmpty(phrase) ? $"http_error_{statusCode}" : ToSnakeCase(phrase);
     }
 }

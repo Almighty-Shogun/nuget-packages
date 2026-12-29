@@ -1,12 +1,10 @@
 # HTTP Error Messages
 
-Every status code the standardized error body can carry resolves its description from an `http-error.json` file, one per language the application serves, keyed by the status code itself. A status with no entry in the winning language falls back to the key, so a client sees `404` as the description rather than a sentence.
-
-Place each file in the matching language directory alongside the rest of your [message files](/asp-net-localization/localization).
+The descriptions the package writes for a bare error status code, a `BadHttpRequestException`, and an unhandled exception resolve from an `http-error.json` file, one per language the application serves, keyed by the status code itself, while an exception your own mapper answers uses the `MessageKey` of its [`ErrorMapping`](./records/error-mapping). A status with no entry in the winning language falls back to the full key, so a client sees `http-error.404` as the description rather than a sentence. Place each file in the matching language directory alongside the rest of your [message files](/asp-net-localization/localization).
 
 ::: code-group
 
-```json [en.json]
+```json [messages/en/http-error.json]
 {
     "400": "The request is invalid.",
     "401": "Authentication is required.",
@@ -53,7 +51,7 @@ Place each file in the matching language directory alongside the rest of your [m
 }
 ```
 
-```json [nl.json]
+```json [messages/nl/http-error.json]
 {
     "400": "De aanvraag is ongeldig.",
     "401": "Authenticatie is vereist.",
@@ -100,7 +98,7 @@ Place each file in the matching language directory alongside the rest of your [m
 }
 ```
 
-```json [fr.json]
+```json [messages/fr/http-error.json]
 {
     "400": "La requête est invalide.",
     "401": "Une authentification est requise.",

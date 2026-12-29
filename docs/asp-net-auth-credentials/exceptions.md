@@ -1,6 +1,6 @@
 # Exceptions
 
-Every exception the package throws is a plain exception carrying no message of its own. A mapper built on [`IExceptionMapper`](/asp-net-core/exceptions) turns each into a status code, a machine-readable `error` value, and a message key resolved through [Localization](./localization).
+Every exception the package throws is a plain exception carrying no message of its own. A mapper built on [`IExceptionMapper`](/asp-net-core/types/exception-mapper) turns each into a status code, a machine-readable `error` value, and a message key resolved through [Localization](./localization).
 
 | Exception | Status | `error` |
 |---|---|---|

@@ -5,7 +5,7 @@ fields:
       type: string?
 
     - name: UserAgent
-      description: The raw User-Agent header value.
+      description: The raw User-Agent header value, or `null` when the header is absent, empty, or whitespace.
       type: string?
 ---
 
@@ -14,11 +14,7 @@ fields:
 What one request says about the client behind it, read through [`GetClientContext`](../extensions/get-client-context). Both values are a snapshot rather than a live read, so the record can be handed to a background job or an audit record after the request has ended. `UserAgent` is the header exactly as sent, unparsed; call [`GetUserAgent`](../extensions/get-user-agent) when the browser or device is what matters.
 
 ::: warning
-Neither value identifies a caller: an address is shared by everyone behind a proxy and a User-Agent is whatever the client typed, so this belongs in a log or an audit trail rather than in an authorization decision.
-
-`IpAddress` comes from `HttpContext.Connection.RemoteIpAddress` and never from a request header. A header such as `X-Forwarded-For` is trivially forged by the client, and this value is persisted for audit by other packages.
-
-For an application behind a proxy, configure forwarded headers with [`AddCloudflareHeaders`](../extensions/add-cloudflare-headers) and `app.UseForwardedHeaders()`. That rewrites the connection address from a trusted proxy only, so this value stays accurate without becoming forgeable.
+Neither value identifies a caller, so use them for logging and auditing, never for an authorization decision. `IpAddress` comes from `HttpContext.Connection.RemoteIpAddress`, never from a request header; behind a proxy, configure [`AddCloudflareHeaders`](../extensions/add-cloudflare-headers) and `app.UseForwardedHeaders()` so the connection address is the real client.
 :::
 
 <FrontmatterDocs/>

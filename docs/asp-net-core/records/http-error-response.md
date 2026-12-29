@@ -16,7 +16,7 @@ fields:
 
 # HttpErrorResponse
 
-The standardized error body returned by every package in this repository. `ErrorDescription` is the only optional field, and holds the unresolved message key when no message file defines it.
+The standardized error body written by this package and by the packages built on it. `ErrorDescription` is the only optional field, and holds the unresolved message key when no message file defines it.
 
 ```json
 {

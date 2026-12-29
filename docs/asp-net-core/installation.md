@@ -1,6 +1,6 @@
 # Installation
 
-Install `AlmightyShogun.AspNet.Core` in the ASP.NET Core application, or in a package that builds on it. The package targets `net10.0` and references the ASP.NET Core shared framework. Every other package in this repository that returns an error response depends on it, so it is usually already present transitively.
+Install `AlmightyShogun.AspNet.Core` in the ASP.NET Core application, or in a package that builds on it. The package targets `net11.0` and references the ASP.NET Core shared framework. Every other package in this repository that returns an error response depends on it, so it is usually already present transitively.
 
 ```sh
 dotnet add package AlmightyShogun.AspNet.Core
@@ -22,10 +22,10 @@ dotnet add package AlmightyShogun.AspNet.Core
 
 ## Startup Registration
 
-Each concern is registered on its own, so an application takes only what it needs. [`AddHttpErrorResponseWriter`](./extensions/add-http-error-response-writer) is the one everything else here depends on, and [`UseHttpErrorResponses`](./extensions/use-http-error-responses) adds the middleware that runs the handler chain and fills in empty error responses.
+Each concern is registered on its own, so an application takes only what it needs. [`AddExceptionHandling`](./extensions/add-exception-handling) registers the exception handlers together with the [response writer](./services/http-error-response-writer) they write through, and [`UseHttpErrorResponses`](./extensions/use-http-error-responses) adds the middleware that runs the handler chain and fills in empty error responses.
 
 ::: warning
-Error bodies carry a localized description, so [`AddMessageLocalization`](/asp-net-localization/extensions/add-message-localization) is required alongside these calls. It lives in `AlmightyShogun.AspNet.Localization` and is not registered here.
+Error bodies take their description from [`AddMessageLocalization`](/asp-net-localization/extensions/add-message-localization), which lives in `AlmightyShogun.AspNet.Localization` and is not registered here. Without it every description is the bare message key, such as `http-error.404`.
 :::
 
 ```csharp
@@ -34,7 +34,6 @@ using AlmightyShogun.AspNet.Localization;
 
 builder.Services
     .AddMessageLocalization(builder.Configuration)
-    .AddHttpErrorResponseWriter()
     .AddExceptionHandling();
 
 WebApplication app = builder.Build();

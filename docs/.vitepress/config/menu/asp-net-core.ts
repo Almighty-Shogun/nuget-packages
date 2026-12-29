@@ -7,7 +7,6 @@ export const aspNetCore: DefaultTheme.SidebarItem[] = [
             { text: 'Introduction', link: '/asp-net-core/' },
             { text: 'Installation', link: '/asp-net-core/installation' },
             { text: 'Configuration', link: '/asp-net-core/configuration' },
-            { text: 'Exceptions', link: '/asp-net-core/exceptions' },
             { text: 'HTTP Error Messages', link: '/asp-net-core/http-error-messages' }
         ]
     },
@@ -45,7 +44,8 @@ export const aspNetCore: DefaultTheme.SidebarItem[] = [
         text: 'Types',
         collapsed: false,
         items: [
-            { text: 'HttpErrorResult', link: '/asp-net-core/types/http-error-result' }
+            { text: 'HttpErrorResult', link: '/asp-net-core/types/http-error-result' },
+            { text: 'IExceptionMapper', link: '/asp-net-core/types/exception-mapper' }
         ]
     },
     {

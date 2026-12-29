@@ -24,6 +24,10 @@ public interface IHttpErrorResponseWriter
     /// A task representing the write operation.
     /// </returns>
     ///
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
+    ///
     /// <remarks>
     /// Does nothing if the response has already started.
     /// </remarks>

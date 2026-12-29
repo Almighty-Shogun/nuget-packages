@@ -1,16 +1,18 @@
 ---
 fields:
     - name: CORS policy
-      description: Three root-level sections read directly by [`AddCorsPolicy`](./extensions/add-cors-policy) rather than bound to a settings record, which is why they have no type of their own. The policy they build always allows credentials.
+      description: Three root-level sections read by [`AddCorsPolicy`](./extensions/add-cors-policy) when `IOptions<CorsOptions>` is first resolved, rather than bound to an options record. The policy they build always allows credentials.
       fields:
           - name: AllowedOrigins
-            description: Origins permitted by the CORS policy. Because the policy allows credentials, a `*` entry is refused at startup rather than silently widening the policy. Absent or empty permits no cross-origin caller at all.
+            description: Origins permitted by the CORS policy. Because the policy allows credentials, a `*` entry throws an `InvalidOperationException` when `IOptions<CorsOptions>` is first resolved rather than silently widening the policy. Absent or empty permits no cross-origin caller at all.
             type: 'string[]'
             default: '[]'
+
           - name: AllowedHeaders
             description: Request headers the CORS policy permits. Absent or empty permits every header.
             type: 'string[]'
             default: '[]'
+
           - name: AllowedMethods
             description: HTTP methods the CORS policy permits. Absent or empty permits every method.
             type: 'string[]'
@@ -19,7 +21,7 @@ fields:
 
 # Configuration
 
-The `AllowedOrigins` section lists the origins the CORS policy permits, and the optional `AllowedHeaders` and `AllowedMethods` sections narrow what those origins may send. All three are bare arrays read directly rather than bound to a settings record, and they are only needed by an application that serves cross-origin callers.
+The `AllowedOrigins` section lists the origins the CORS policy permits, and the optional `AllowedHeaders` and `AllowedMethods` sections narrow what those origins may send. All three are bare arrays read directly rather than bound to an options record, and they are only needed by an application that serves cross-origin callers.
 
 ```json
 {

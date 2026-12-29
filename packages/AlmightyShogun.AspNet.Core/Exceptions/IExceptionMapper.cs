@@ -1,7 +1,7 @@
 namespace AlmightyShogun.AspNet.Core;
 
 /// <summary>
-///  Maps exceptions to HTTP error responses.
+/// Maps exceptions to HTTP error responses.
 /// </summary>
 ///
 /// <author>Almighty-Shogun</author>

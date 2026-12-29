@@ -11,20 +11,20 @@ namespace AlmightyShogun.AspNet.Core;
 public sealed record UserAgent
 {
     /// <summary>
-    /// The browser family and major version.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>2.2.1</since>
-    public required string Browser { get; init; }
-
-    /// <summary>
     /// The operating system family and major version.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public required string Os { get; init; }
+
+    /// <summary>
+    /// Whether the User-Agent identifies a known crawler or spider.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    public required bool IsBot { get; init; }
 
     /// <summary>
     /// The device family.
@@ -35,15 +35,27 @@ public sealed record UserAgent
     public required string Device { get; init; }
 
     /// <summary>
-    /// Whether the User-Agent identifies a known crawler or spider.
+    /// The browser family and major version.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>2.2.1</since>
+    public required string Browser { get; init; }
+
+    /// <summary>
+    /// The value of every string property when the header is missing, empty or whitespace.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    public required bool IsBot { get; init; }
-    
     private const string _unknown = "Unknown";
-    
+
+    /// <summary>
+    /// The shared parser with the default UAParser rules.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
     private static readonly Parser _parser = Parser.GetDefault();
 
     /// <summary>
@@ -52,13 +64,14 @@ public sealed record UserAgent
     ///
     /// <param name="userAgent">The User-Agent header value.</param>
     ///
-    /// <returns>The parsed information, or unknown values when the header is empty.</returns>
+    /// <returns>The parsed information, or unknown values when the header is missing, empty or whitespace.</returns>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public static UserAgent Parse(string userAgent)
     {
-        if (string.IsNullOrEmpty(userAgent))
+        if (string.IsNullOrWhiteSpace(userAgent))
+        {
             return new UserAgent
             {
                 Browser = _unknown,
@@ -66,6 +79,7 @@ public sealed record UserAgent
                 Device = _unknown,
                 IsBot = false
             };
+        }
 
         ClientInfo client = _parser.Parse(userAgent);
 

@@ -4,9 +4,7 @@ Writes the standardized error response body and sets the status code, so every f
 
 ## WriteAsync
 
-Sets the response status code and writes the [`HttpErrorResponse`](../records/http-error-response) body as JSON.
-
-Does nothing when the response has already started. Check `HttpResponse.HasStarted` if the caller needs to know whether the write happened.
+Sets the response status code, clears any `Content-Length`, and writes the [`HttpErrorResponse`](../records/http-error-response) body as `application/json; charset=utf-8`, serialized with the options of `ConfigureHttpJsonOptions`. Does nothing when the response has already started, so check `HttpResponse.HasStarted` if the caller needs to know whether the write happened.
 
 ```csharp
 using Microsoft.AspNetCore.Http;

@@ -20,7 +20,7 @@ using AlmightyShogun.AspNet.Core;
 public sealed class SessionsController : ControllerBase
 {
     [HttpDelete]
-    public IActionResult SignOut()
+    public IActionResult Delete()
     {
         Response.DeleteCookies("access_token", "refresh_token");
 

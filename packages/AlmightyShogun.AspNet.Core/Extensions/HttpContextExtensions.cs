@@ -11,6 +11,12 @@ namespace AlmightyShogun.AspNet.Core;
 /// <since>2.2.2</since>
 public static class HttpContextExtensions
 {
+    /// <summary>
+    /// The key under which the client context is cached in <see cref="HttpContext.Items"/>.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
     private static readonly object _clientContextKey = new();
 
     /// <param name="httpContext">
@@ -29,8 +35,9 @@ public static class HttpContextExtensions
         ///
         /// <remarks>
         /// The context is created on first access and cached in <see cref="HttpContext.Items"/> for the request.
+        /// A missing, empty or whitespace User-Agent header yields a <c>null</c> <see cref="ClientContext.UserAgent"/>.
         /// </remarks>
-        /// 
+        ///
         /// <author>Almighty-Shogun</author>
         /// <since>2.2.2</since>
         public ClientContext GetClientContext()
@@ -38,10 +45,12 @@ public static class HttpContextExtensions
             if (httpContext.Items.TryGetValue(_clientContextKey, out object? value) && value is ClientContext clientContext)
                 return clientContext;
 
+            var userAgent = httpContext.Request.Headers.UserAgent.ToString();
+
             ClientContext created = new()
             {
                 IpAddress = httpContext.GetIpAddress(),
-                UserAgent = httpContext.Request.Headers.UserAgent.ToString()
+                UserAgent = string.IsNullOrWhiteSpace(userAgent) ? null : userAgent
             };
 
             httpContext.Items[_clientContextKey] = created;
