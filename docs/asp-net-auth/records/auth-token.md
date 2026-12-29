@@ -5,15 +5,13 @@ fields:
       type: string
 
     - name: ExpiresAt
-      description: The absolute expiry, in UTC.
+      description: The absolute expiry, in UTC, so a client can refresh before it rather than waiting for a `401`. The token's `exp` claim holds the same moment, truncated to whole seconds.
       type: DateTimeOffset
 ---
 
 # AuthToken
 
-A minted access token and when it expires, returned by [`IAuthTokenGenerator.Generate`](../services/auth-token-generator).
-
-`ExpiresAt` is returned so a client can refresh proactively rather than waiting for a `401`. It is the same value as the token's `exp` claim, exposed so the caller does not have to decode the token to read it.
+A minted access token and when it expires, returned by [`IAuthTokenGenerator.Generate`](../services/auth-token-generator#generate). `ExpiresAt` is exposed so the caller does not have to decode the token to read its expiry.
 
 <FrontmatterDocs/>
 

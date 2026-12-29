@@ -28,7 +28,7 @@ export const aspNetAuth: DefaultTheme.SidebarItem[] = [
         text: 'Attributes',
         collapsed: false,
         items: [
-            { text: 'AuthPermission', link: '/asp-net-auth/attributes/auth-permission' }
+            { text: 'AuthPermission', link: '/asp-net-auth/attributes/auth-permission-attribute' }
         ]
     },
     {

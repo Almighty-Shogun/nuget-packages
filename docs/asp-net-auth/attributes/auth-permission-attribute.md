@@ -1,15 +1,13 @@
 ---
 params:
     - name: permission
-      description: The permission the principal must hold, compared case-insensitively against every `permission` claim it carries, so grant several permissions as several claims rather than one comma-separated value. A granted claim ending in `.*` satisfies everything beneath it, so a principal holding `users.*` passes `users.read` and `users.read.all`.
+      description: The permission the principal must hold, compared case-insensitively against every `permission` claim it carries, so grant several permissions as several claims rather than one comma-separated value. A granted claim ending in `.*` satisfies everything beneath it, so a principal holding `users.*` passes `users.read` and `users.read.all`. A null, empty, or whitespace value throws `ArgumentException`.
       type: string
 ---
 
-# AuthPermission
+# AuthPermissionAttribute
 
-Requires the authenticated principal to hold a permission claim satisfying the named permission. Applies to a controller, an action, or a minimal API endpoint through `RequireAuthorization`.
-
-The attribute builds a policy named `permission:{name}`, resolved and cached by the package's policy provider.
+Requires the authenticated principal to hold a [`permission`](../constants/auth-claim-types#permission) claim satisfying the named permission, on a controller, an action, or a minimal API endpoint. The attribute builds a policy named `permission:{name}` from [`AuthPolicies.PermissionPrefix`](../constants/auth-policies), resolved and cached by the package's policy provider. A caller without the permission is answered `403` with the `forbidden` [error body](../extensions/add-auth#authorization-responses), and an unauthenticated one `401` with `unauthorized`.
 
 ## Usage
 

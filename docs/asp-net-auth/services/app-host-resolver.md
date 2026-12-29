@@ -1,14 +1,12 @@
 # AppHostResolver
 
-Resolves which application a request belongs to, from its host, which is the mapping the app-audience check is built on. Application code depends on `IAppHostResolver`.
-
-[`Hosts`](../configuration) supplies the mapping and decides whether scoping is active at all, with [`LocalhostApp`](../configuration) covering localhost in development.
+Resolves which application a request belongs to, from its host, which is the mapping the app-audience check is built on. Application code depends on `IAppHostResolver`. [`Hosts`](../configuration) supplies the mapping and decides whether scoping is active at all, with [`LocalhostApp`](../configuration) covering localhost in development.
 
 ## Resolve
 
-Resolves the authentication app for the current request. The method returns the configured app when app scoping is active and the current request host maps to an app. It returns `null` only when app scoping is disabled.
+Resolves the authentication app for the current request. With app scoping active, the method returns the app the request host maps to, or [`LocalhostApp`](../configuration) on an unmapped loopback host. It returns `null` only when app scoping is disabled. The result is cached for the rest of the request.
 
-When app scoping is active and the request host maps to nothing, or there is no request in flight at all, the method throws [`UnknownAppException`](../exceptions), which reaches the client as `403`. Use [`TryResolve`](#tryresolve) when application code wants to decide how to handle an unknown host without an exception.
+When app scoping is active and the request host maps to nothing, or there is no request in flight at all, the method throws [`UnknownAppException`](../exceptions#unknownappexception), which reaches the client as `403`. Use [`TryResolve`](#tryresolve) when application code wants to decide how to handle an unknown host without an exception.
 
 ```csharp
 using AlmightyShogun.AspNet.Auth;
@@ -29,15 +27,14 @@ public string? Resolve();
 
 Attempts to resolve the authentication app for the current request. The method returns `true` with `app` set to `null` when app scoping is disabled, `true` with an app value when the current host maps to a configured app, and `false` when app scoping is active but the current request cannot be resolved.
 
-Use this method when application code needs to decide what to do with an unknown host instead of receiving a nullable app value.
+Use this method when application code needs to decide what to do with an unknown host instead of catching [`UnknownAppException`](../exceptions#unknownappexception).
 
 ```csharp
 using AlmightyShogun.AspNet.Auth;
 
 public sealed class CurrentAppReader(IAppHostResolver appHostResolver)
 {
-    public bool TryGetCurrentApp(out string? app)
-        => appHostResolver.TryResolve(out app);
+    public bool TryGetCurrentApp(out string? app) => appHostResolver.TryResolve(out app);
 }
 ```
 
@@ -51,15 +48,14 @@ public bool TryResolve(out string? app);
 
 Resolves a host the caller already holds rather than the one on the current request, such as a background job acting on behalf of a tenant. Use [`Resolve`](#resolve) or [`TryResolve`](#tryresolve) when the host should come from the request being served.
 
-The method returns the configured application name when the host exists in [`AuthSettings.Hosts`](../configuration), matched case-insensitively, or when the host is a localhost value and [`AuthSettings.LocalhostApp`](../configuration) has a value. It throws [`UnknownAppException`](../exceptions), carrying the host it could not resolve, when the host is blank or maps to no configured application.
+The method returns the configured application name when the host exists in [`AuthOptions.Hosts`](../configuration), matched case-insensitively, or when the host is `localhost` or a loopback address such as `127.0.0.1` or `::1` and [`AuthOptions.LocalhostApp`](../configuration) has a value, whether app scoping is active or not. Pass the host name without a port. It throws [`UnknownAppException`](../exceptions#unknownappexception), carrying the host it could not resolve, when the host is blank or maps to no configured application.
 
 ```csharp
 using AlmightyShogun.AspNet.Auth;
 
 public sealed class AppScopedService(IAppHostResolver appHostResolver)
 {
-    public string GetAppForRequestHost(string host)
-        => appHostResolver.ResolveAppFromHost(host);
+    public string GetAppForHost(string host) => appHostResolver.ResolveAppFromHost(host);
 }
 ```
 
@@ -73,26 +69,19 @@ public string ResolveAppFromHost(string? host);
 
 Attempts to map a provided host to an application audience name without throwing for unknown input. Use this method when application code already has a host string and wants to decide how to respond when that host is not configured.
 
-The method returns `false` for `null`, empty, whitespace, unknown hosts, and localhost requests without a configured [`AuthSettings.LocalhostApp`](../configuration). When a host is known, the `app` out parameter receives the configured audience name; otherwise it is an empty string rather than `null`.
+The method resolves exactly as [`ResolveAppFromHost`](#resolveappfromhost) does, and returns `false` for `null`, empty, whitespace, unknown hosts, and localhost hosts without a configured [`AuthOptions.LocalhostApp`](../configuration). When a host is known, the `app` out parameter receives the configured audience name; otherwise it is an empty string rather than `null`.
 
 ```csharp
 using AlmightyShogun.AspNet.Auth;
 
-public static bool IsKnownAppHost(
-    IAppHostResolver appHostResolver,
-    string host
-)
+public sealed class AdminHostFilter(IAppHostResolver appHostResolver)
 {
-    return appHostResolver.TryResolveAppFromHost(host, out string app)
-        && app == "api";
+    public bool IsAdminHost(string host) => appHostResolver.TryResolveAppFromHost(host, out string app) && app is "admin";
 }
 ```
 
 ### Type signature
 
 ```csharp
-public bool TryResolveAppFromHost(
-    string? host,
-    out string app
-);
+public bool TryResolveAppFromHost(string? host, out string app);
 ```
