@@ -202,7 +202,15 @@ RuleFor(x => x.Avatar)
 
 ## Dimensions
 
-Requires the uploaded image to match the exact width and height. Dimensions are read from the header of a PNG, GIF, JPEG, WebP, BMP, TIFF, ICO, AVIF, or HEIC/HEIF file within its first 1 MiB, and a file whose dimensions cannot be read fails. A TIFF larger than 1 MiB whose image file directory comes after the image data, and an AVIF or HEIC file whose metadata box ends past that first 1 MiB, report no dimensions, so they fail.
+Requires the uploaded image to match the exact width and height. An ICO or TIFF with several images or pages passes only when every one of them has that size.
+
+Dimensions are read from the header of a PNG, GIF, JPEG, WebP, BMP, TIFF, ICO, AVIF, or HEIC/HEIF file within its first 1 MiB, and a file whose dimensions cannot be read fails. For an AVIF or HEIC file, the reader also reads the header of each top-level box after that first 1 MiB.
+
+An ICO is read from the PNG or BMP header of each image, and fails when one of those headers does not match the icon directory. A TIFF is read from each of its pages, and fails with more than 64 pages or with sub-image directories.
+
+An AVIF or HEIC file is read from its container without decoding the image. It reports the size of its primary item, which for a grid or overlay is the output size, cropped by the primary item's `clap` property and with width and height swapped when its `irot` property rotates it by 90 or 270 degrees, in the order the file lists them. An image sequence, a file with a movie box or a second metadata box, a primary item that is scaled by `iscl` or is not an AV1, HEVC, grid or overlay image, and a grid or overlay whose data lies past the bytes read report no dimensions, so they fail.
+
+A TIFF larger than 1 MiB whose image file directories come after the image data, and an AVIF or HEIC file whose metadata box ends past that first 1 MiB, report no dimensions, so they fail.
 
 ::: code-group
 
@@ -221,7 +229,7 @@ RuleFor(x => x.Avatar)
 
 ## MinDimensions
 
-Requires the uploaded image to be at least the provided width and height, read as for [`Dimensions`](#dimensions).
+Requires the uploaded image to be at least the provided width and height, read as for [`Dimensions`](#dimensions). An ICO or TIFF is compared by the smallest width and the smallest height of its images or pages.
 
 ::: code-group
 
@@ -240,7 +248,7 @@ RuleFor(x => x.Avatar)
 
 ## MaxDimensions
 
-Requires the uploaded image to be no larger than the provided width and height, read as for [`Dimensions`](#dimensions).
+Requires the uploaded image to be no larger than the provided width and height, read as for [`Dimensions`](#dimensions). An ICO or TIFF is compared by the largest width and the largest height of its images or pages.
 
 ::: code-group
 
