@@ -88,7 +88,7 @@ Hard limits. A page that exceeds one is wrong, not a judgement call.
 
 **`exceptions.md` has no `## Usage` either.** Catching guidance belongs in each exception's own `##` section.
 
-**A record page has no `## Usage` at all**, covering `records/`, `requests/`, and `results/`. The page is its description, any single callout, `<FrontmatterDocs/>`, a `##` for each public method, then `## Type signature` last. A record that exposes public methods, as `UserAgent` and `ValidationRuleResult` do, gives each a `## MethodName` section with its own `### Type signature`, placed after `<FrontmatterDocs/>` and before the record's own type signature. A property, field, or constructor never gets a section this way.
+**A record page has no `## Usage` at all**, covering `records/`, `requests/`, and `results/`. The page is its description, any single callout, `<FrontmatterDocs/>`, a `##` for each public method, then `## Type signature` last. A record that exposes public methods, as `UserAgent` and `ValidationRuleResult` do, gives each a `## MethodName` section with its own `### Type signature`, placed after `<FrontmatterDocs/>` and before the record's own type signature. A property, field, or constructor never gets a section this way. A record that is a response body may show one example of that body in a `json` block directly after the description, as `records/http-error-response.md` does.
 
 **Never leave a duplicate behind under another name.** `## Example`, `## Getting started`, and `## Overview` are the same duplication under a forbidden name.
 
