@@ -251,16 +251,22 @@ internal static class ImageSignature
         => header.Length >= 12 && header[..4].SequenceEqual("RIFF"u8) && header.Slice(8, 4).SequenceEqual("WEBP"u8);
 
     /// <summary>
-    /// Checks for a BMP signature.
+    /// Determines whether the header starts with a BMP signature followed by a DIB header of a known size.
     /// </summary>
     ///
     /// <param name="header">The file header bytes.</param>
     ///
-    /// <returns><c>true</c> if the signature matches; otherwise, <c>false</c>.</returns>
+    /// <returns><c>true</c> if the signature and the DIB header size match; otherwise, <c>false</c>.</returns>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    private static bool IsBmp(ReadOnlySpan<byte> header) => header.Length >= 2 && header[..2].SequenceEqual("BM"u8);
+    private static bool IsBmp(ReadOnlySpan<byte> header)
+    {
+        if (header.Length < 18 || !header[..2].SequenceEqual("BM"u8))
+            return false;
+
+        return IsBmpHeaderSize(BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(14, 4)));
+    }
 
     /// <summary>
     /// Checks for a little-endian or big-endian TIFF signature.
@@ -308,7 +314,7 @@ internal static class ImageSignature
     ///
     /// <remarks>
     /// Checks both the major brand and available compatible brands within the declared file type box, with a 32-bit or
-    /// 64-bit box size.
+    /// 64-bit box size. Rejects a 32-bit box size of 256 or more, whose bytes can form an ICO or WBMP header.
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
@@ -316,6 +322,10 @@ internal static class ImageSignature
     private static bool IsStillImageContainer(ReadOnlySpan<byte> header)
     {
         if (!TryGetFileTypeBoxSize(header, out ulong boxSize, out int headerSize) || header.Length < headerSize + 8)
+            return false;
+
+        // A decoder such as SkiaSharp checks for ICO and WBMP first, which the bytes of a 32-bit size of 256 or more can form.
+        if (BinaryPrimitives.ReadUInt32BigEndian(header[..4]) >= 256)
             return false;
 
         if (boxSize < (ulong)(headerSize + 8))
@@ -344,4 +354,16 @@ internal static class ImageSignature
 
         return false;
     }
+
+    /// <summary>
+    /// Determines whether a size is that of a known BMP DIB header, from the core header to the version 5 header.
+    /// </summary>
+    ///
+    /// <param name="dibHeaderSize">The DIB header size.</param>
+    ///
+    /// <returns><c>true</c> if the size is 12, 16, 40, 52, 56, 64, 108 or 124; otherwise, <c>false</c>.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    internal static bool IsBmpHeaderSize(uint dibHeaderSize) => dibHeaderSize is 12 or 16 or 40 or 52 or 56 or 64 or 108 or 124;
 }

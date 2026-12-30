@@ -24,7 +24,7 @@ public sealed class ImageSignatureTests
     [InlineData(new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61 })]
     [InlineData(new byte[] { 0xFF, 0xD8, 0xFF })]
     [InlineData(new byte[] { 0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50 })]
-    [InlineData(new byte[] { 0x42, 0x4D })]
+    [InlineData(new byte[] { 0x42, 0x4D, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 40, 0, 0, 0 })]
     [InlineData(new byte[] { 0x49, 0x49, 0x2A, 0x00 })]
     [InlineData(new byte[] { 0x4D, 0x4D, 0x00, 0x2A })]
     [InlineData(new byte[] { 0x00, 0x00, 0x01, 0x00 })]
@@ -43,6 +43,8 @@ public sealed class ImageSignatureTests
     [InlineData(new byte[] { 0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45 })]
     [InlineData(new byte[] { 0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42 })]
     [InlineData(new byte[] { 0x42 })]
+    [InlineData(new byte[] { 0x42, 0x4D })]
+    [InlineData(new byte[] { 0x42, 0x4D, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 41, 0, 0, 0 })]
     [InlineData(new byte[] { 0x42, 0x4E })]
     [InlineData(new byte[] { 0x49, 0x49, 0x2A })]
     [InlineData(new byte[] { 0x49, 0x49, 0x2B, 0x00 })]
@@ -60,10 +62,12 @@ public sealed class ImageSignatureTests
         Assert.False(await IsImageAsync([]));
     }
 
-    [Fact]
-    public async Task IsImageAsync_WhenTheFileIsText_ReturnsFalse()
+    [Theory]
+    [InlineData("Hello, this is plain text and not an image.")]
+    [InlineData("BMW owners meet on Sunday at the old harbour.")]
+    public async Task IsImageAsync_WhenTheFileIsText_ReturnsFalse(string text)
     {
-        Assert.False(await IsImageAsync(ImageBytes.Ascii("Hello, this is plain text and not an image.")));
+        Assert.False(await IsImageAsync(ImageBytes.Ascii(text)));
     }
 
     [Theory]
@@ -120,7 +124,15 @@ public sealed class ImageSignatureTests
     [Fact]
     public async Task IsImageAsync_WhenTheCompatibleBrandEndsALongFtypBox_ReturnsTrue()
     {
-        Assert.True(await IsImageAsync(ImageBytes.Ftyp("isom", [.. Enumerable.Repeat("iso2", 300), "heic"])));
+        string[] brands = [.. Enumerable.Repeat("iso2", 300), "heic"];
+        byte[] content = ImageBytes.Concat(
+            ImageBytes.LargeBoxHeader("ftyp", (ulong)(24 + brands.Length * 4)),
+            ImageBytes.Ascii("isom"),
+            ImageBytes.BigEndian32(0),
+            ImageBytes.Concat([.. brands.Select(ImageBytes.Ascii)])
+        );
+
+        Assert.True(await IsImageAsync(content));
     }
 
     [Fact]
@@ -128,7 +140,7 @@ public sealed class ImageSignatureTests
     {
         byte[] content = ImageBytes.Ftyp("isom", "iso2", "iso3", "iso4", "iso5", "avif");
 
-        ImageBytes.BigEndian32(1000).CopyTo(content, 0);
+        ImageBytes.BigEndian32(255).CopyTo(content, 0);
 
         Assert.True(await IsImageAsync(content));
     }
@@ -141,16 +153,16 @@ public sealed class ImageSignatureTests
         Assert.False(await IsImageAsync(content));
     }
 
-    // The ftyp box is read up to 1 MiB: a brand that ends at the limit is seen, one that starts at it is not.
+    // A box with a 64-bit size is read up to 1 MiB: a brand that ends at the limit is seen, one that starts at it is not.
     [Theory]
     [InlineData(_mebibyte - 4, true)]
     [InlineData(_mebibyte, false)]
     public async Task IsImageAsync_WhenTheFtypBoxIsLargerThanTheReadLimit_ReadsBrandsWithinTheFirstMebibyte(int brandOffset, bool expected)
     {
         byte[] content = ImageBytes.Concat(
-            ImageBytes.BigEndian32((uint)(brandOffset + 4)),
-            ImageBytes.Ascii("ftypisom"),
-            new byte[brandOffset - 12],
+            ImageBytes.LargeBoxHeader("ftyp", (ulong)(brandOffset + 4)),
+            ImageBytes.Ascii("isom"),
+            new byte[brandOffset - 20],
             ImageBytes.Ascii("avif")
         );
 
@@ -248,13 +260,26 @@ public sealed class ImageSignatureTests
         Assert.False(await IsImageAsync(content));
     }
 
-    [Fact]
-    public async Task IsImageAsync_WhenAnAvifFtypBoxIs256Bytes_ReturnsTrue()
+    // SkiaSharp checks for ICO and WBMP before AVIF, and a 32-bit ftyp size of 256 or more can form either header.
+    [Theory]
+    [InlineData(0x100u)]
+    [InlineData(0x7F7Fu)]
+    [InlineData(0x83FFu)]
+    public async Task IsImageAsync_WhenTheFtypBoxSizeIs256OrMore_ReturnsFalse(uint boxSize)
     {
-        byte[] content = ImageBytes.Concat(ImageBytes.Ftyp("avif", "mif1"), new byte[236]);
+        byte[] content = ImageBytes.Concat(ImageBytes.Ftyp("avif", "mif1"), new byte[boxSize - 20]);
 
-        content[2] = 0x01;
-        content[3] = 0x00;
+        ImageBytes.BigEndian32(boxSize).CopyTo(content, 0);
+
+        Assert.False(await IsImageAsync(content));
+    }
+
+    [Fact]
+    public async Task IsImageAsync_WhenTheFtypBoxSizeIs255_ReturnsTrue()
+    {
+        byte[] content = ImageBytes.Concat(ImageBytes.Ftyp("avif", "mif1"), new byte[235]);
+
+        ImageBytes.BigEndian32(255).CopyTo(content, 0);
 
         Assert.True(await IsImageAsync(content));
     }
