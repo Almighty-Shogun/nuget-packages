@@ -45,6 +45,8 @@ the message starts in lowercase: `fix: correct cycle detection in validation rul
   test workflow `.github/workflows/ci.yml`, its actions in `.github/actions/` or one of the shared build files in the
   root: `Directory.Build.props`, `Directory.Packages.props`, `global.json`, `packages.slnx` and `nuget.config`. Both
   must pass before it is merged.
+- After the merge, `.github/workflows/pr-branch.yml` deletes the branch on GitHub. It keeps the branch when commits
+  were pushed to it after the merge, or when another open pull request uses it.
 
 ## 🔨 Building and testing
 
