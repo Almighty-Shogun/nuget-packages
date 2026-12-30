@@ -618,6 +618,16 @@ public sealed class RuleBuilderFilesTests
         Assert.Equal("validation.dimensions", await FileErrorAsync(FileUpload.Create(tiff), rule => rule.MinDimensions(50, 50)));
     }
 
+    // Some ImageMagick versions decode a bitmap whose entry sizes are 0 at 256 x 256, whatever its header says.
+    [Fact]
+    public async Task MinDimensions_WhenAnIconBitmapEntryIs0By0_CountsItAs256()
+    {
+        byte[] icon = ImageBytes.Icon(new IconImage(0, 0, ImageBytes.IconBitmap(1024, 2048)));
+
+        Assert.Equal("validation.dimensions", await FileErrorAsync(FileUpload.Create(icon), rule => rule.MinDimensions(1000, 1000)));
+        Assert.Null(await FileErrorAsync(FileUpload.Create(icon), rule => rule.MaxDimensions(1024, 1024)));
+    }
+
     [Fact]
     public async Task MinDimensions_WhenOneIconImageIsSmaller_Fails()
     {
@@ -637,6 +647,67 @@ public sealed class RuleBuilderFilesTests
         string? error = await FileErrorAsync(FileUpload.Create(tiff), rule => rule.MaxDimensions(width, height));
 
         Assert.Equal(passes ? null : "validation.dimensions", error);
+    }
+
+    // 256 x 256 tiles are a writer's default for a small page, so a 100 x 100 TIFF keeps its size; 1024 x 1024 tiles count.
+    [Theory]
+    [InlineData(256u, "exact", null)]
+    [InlineData(256u, "max", null)]
+    [InlineData(1024u, "exact", "validation.dimensions")]
+    [InlineData(1024u, "max", "validation.dimensions")]
+    public async Task DimensionRules_WhenATiffPageIsTiled_CountOnlyAnUnusuallyLargeTile(uint tileSize, string ruleName, string? expected)
+    {
+        byte[] content = ImageBytes.Concat(
+            ImageBytes.TiffHeader(true, 8),
+            ImageBytes.TiffDirectory(
+                true,
+                ImageBytes.TiffEntry(true, 256, 3, 1, 100),
+                ImageBytes.TiffEntry(true, 257, 3, 1, 100),
+                ImageBytes.TiffEntry(true, 322, 3, 1, tileSize),
+                ImageBytes.TiffEntry(true, 323, 3, 1, tileSize)
+            )
+        );
+
+        Action<RuleBuilder<Field<IFormFile>, IFormFile?>> rule = ruleName is "exact"
+            ? builder => builder.Dimensions(100, 100)
+            : builder => builder.MaxDimensions(200, 200);
+
+        Assert.Equal(expected, await FileErrorAsync(FileUpload.Create(content), rule));
+    }
+
+    // A decoder decodes the 20000 x 20000 tile at its full size, though the grid's 1024 x 768 canvas fits the 1100 x 1100 limit.
+    [Theory]
+    [InlineData("max", "validation.dimensions")]
+    [InlineData("min", null)]
+    [InlineData("exact", "validation.dimensions")]
+    public async Task DimensionRules_WhenAHeifGridTileIsLargerThanItsCanvas_CheckBothSizes(string ruleName, string? expected)
+    {
+        byte[] grid = ImageBytes.Grid(1024, 768);
+
+        byte[] content = ImageBytes.Concat(
+            ImageBytes.Ftyp("avif"),
+            ImageBytes.Meta(
+                ImageBytes.Pitm(1),
+                ImageBytes.Iinf(ImageBytes.Infe(1, "grid"), ImageBytes.Infe(2, "av01", true)),
+                ImageBytes.Box(
+                    "iprp",
+                    ImageBytes.Box("ipco", ImageBytes.Ispe(1024, 768), ImageBytes.Ispe(20_000, 20_000)),
+                    ImageBytes.Ipma(ImageBytes.IpmaEntry(1, 0x81), ImageBytes.IpmaEntry(2, 0x82))
+                ),
+                ImageBytes.Iref(false, ImageBytes.Dimg(1, 2, 2)),
+                ImageBytes.Iloc(1, 1, 0, (uint)grid.Length),
+                ImageBytes.Box("idat", grid)
+            )
+        );
+
+        Action<RuleBuilder<Field<IFormFile>, IFormFile?>> rule = ruleName switch
+        {
+            "max" => builder => builder.MaxDimensions(1100, 1100),
+            "min" => builder => builder.MinDimensions(1024, 768),
+            _ => builder => builder.Dimensions(1024, 768)
+        };
+
+        Assert.Equal(expected, await FileErrorAsync(FileUpload.Create(content), rule));
     }
 
     // A decoder decodes the whole 20000 x 20000 coded image before it crops it to 100 x 100.
