@@ -155,6 +155,121 @@ public sealed class ImageDimensionsReaderTests
         Assert.Null(await ReadAsync(ImageBytes.GifAnimation(100, 80, ImageBytes.GifFrame(0, 0, 100, 80), [0x00])));
     }
 
+    // Each extension is a valid sub-block chain, but a decoder reads its layout differently and lands on an image descriptor of
+    // 65535 x 65535 that the chain hides: ImageSharp reads a graphic control extension as a fixed 6 bytes, a 3-byte first
+    // application sub-block without its terminator, XMP data up to its first 0 byte and one byte more, and the blocks after an
+    // unknown label; libnsgif, giflib and ImageSharp read the chain after an empty first sub-block; SkiaSharp 2.x reads at least
+    // 3 bytes from each sub-block of a NETSCAPE2.0 or ANIMEXTS1.0 extension. An application or plain text extension whose first
+    // block has another size than the format gives is refused too.
+    [Theory]
+    [InlineData("emptyApplicationExtension")]
+    [InlineData("graphicControlOfAnotherSize")]
+    [InlineData("graphicControlWithAnotherSubBlock")]
+    [InlineData("unknownLabel")]
+    [InlineData("emptyApplicationData")]
+    [InlineData("loopCountWithAnotherSubBlock")]
+    [InlineData("xmpWithoutItsTrailer")]
+    [InlineData("emptyComment")]
+    [InlineData("plainTextOfAnotherBlockSize")]
+    [InlineData("applicationOfAnotherBlockSize")]
+    [InlineData("graphicControlOfSmallerSubBlocks")]
+    [InlineData("loopSubBlockOfOneByte")]
+    [InlineData("loopSubBlockOfTwoBytes")]
+    [InlineData("laterLoopSubBlockOfTwoBytes")]
+    [InlineData("animextsSubBlockOfTwoBytes")]
+    [InlineData("xmpOf257BytesBeforeItsFirstZero")]
+    public async Task TryReadAsync_WhenADecoderReadsAGifExtensionDifferently_ReturnsNull(string extension)
+    {
+        byte[] content = extension switch
+        {
+            "emptyApplicationExtension" => ImageBytes.Concat([0x21, 0xFF, 0], GifCommentHidingADescriptor()),
+            "graphicControlOfAnotherSize" => ImageBytes.Concat([0x21, 0xF9, 16, 0, 10, 0, 0, 0], GifHiddenDescriptor(), [0, 0]),
+            "graphicControlWithAnotherSubBlock" => ImageBytes.Concat([0x21, 0xF9, 4, 0, 10, 0, 0, 11], GifHiddenDescriptor(), [0, 0]),
+            "unknownLabel" => ImageBytes.Concat([0x21, 0x02, 11], GifHiddenDescriptor(), [0, 0]),
+            "emptyApplicationData" => ImageBytes.Concat(GifApplicationBlock("NETSCAPE2.0"), [0], GifCommentHidingADescriptor()),
+            "loopCountWithAnotherSubBlock" => ImageBytes.Concat(
+                GifApplicationBlock("NETSCAPE2.0"),
+                [3, 1, 0, 0, 11],
+                GifHiddenDescriptor(),
+                [0, 0]
+            ),
+            "xmpWithoutItsTrailer" => ImageBytes.Concat(
+                GifApplicationBlock("XMP DataXMP"),
+                ImageBytes.GifSubBlocks([.. Enumerable.Repeat((byte)'a', 300)]),
+                [0x21, 0xFE, 11],
+                GifHiddenDescriptor(),
+                [0, 0]
+            ),
+            "emptyComment" => ImageBytes.Concat([0x21, 0xFE, 0], GifCommentHidingADescriptor()),
+            "plainTextOfAnotherBlockSize" => ImageBytes.Concat([0x21, 0x01, 11], GifHiddenDescriptor(), [0, 0]),
+            "graphicControlOfSmallerSubBlocks" => [0x21, 0xF9, 1, 0, 2, 10, 0, 0],
+            "loopSubBlockOfOneByte" => ImageBytes.Concat(GifApplicationBlock("NETSCAPE2.0"), [1, 1, 12, 0, 0], GifHiddenDescriptor(), [0]),
+            "loopSubBlockOfTwoBytes" => ImageBytes.Concat(GifApplicationBlock("NETSCAPE2.0"), [2, 1, 0, 11, 0], GifHiddenDescriptor(), [0]),
+            "laterLoopSubBlockOfTwoBytes" => ImageBytes.Concat(
+                GifApplicationBlock("NETSCAPE2.0"),
+                [5, 2, 0, 0, 0, 0, 2, 1, 0, 11, 0],
+                GifHiddenDescriptor(),
+                [0]
+            ),
+            "animextsSubBlockOfTwoBytes" => ImageBytes.Concat(
+                GifApplicationBlock("ANIMEXTS1.0"),
+                [2, 1, 0, 11, 0],
+                GifHiddenDescriptor(),
+                [0]
+            ),
+            "xmpOf257BytesBeforeItsFirstZero" => ImageBytes.Concat(
+                GifApplicationBlock("XMP DataXMP"),
+                [254],
+                Enumerable.Repeat((byte)'a', 254).ToArray(),
+                [1, (byte)'a', 0],
+                [0x21, 0xFE, 11],
+                GifHiddenDescriptor(),
+                [0, 0]
+            ),
+            _ => ImageBytes.Concat([0x21, 0xFF, 10], ImageBytes.Ascii("NETSCAPE2."), [3, 1, 0, 0, 0])
+        };
+
+        Assert.Null(await ReadAsync(ImageBytes.GifAnimation(100, 80, ImageBytes.GifFrame(0, 0, 100, 80), content)));
+    }
+
+    [Theory]
+    [InlineData("loopCount")]
+    [InlineData("xmp")]
+    [InlineData("shortXmpChain")]
+    [InlineData("xmpOf256BytesBeforeItsFirstZero")]
+    [InlineData("loopBufferingBlock")]
+    [InlineData("animextsLoopCount")]
+    [InlineData("comment")]
+    [InlineData("plainText")]
+    [InlineData("otherApplication")]
+    public async Task TryReadAsync_WhenTheGifHasAnExtensionThatEveryDecoderReadsAlike_ReturnsTheScreenSize(string extension)
+    {
+        byte[] xmp = ImageBytes.Ascii("<?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?><x:xmpmeta xmlns:x='adobe:ns:meta/'/>");
+
+        // The magic trailer of XMP data: 1, then 255 down to 0, before the block terminator.
+        byte[] trailer = [1, .. Enumerable.Range(0, 256).Reverse().Select(value => (byte)value)];
+
+        byte[] content = extension switch
+        {
+            "loopCount" => ImageBytes.Concat(GifApplicationBlock("NETSCAPE2.0"), [3, 1, 5, 0, 0]),
+            "xmp" => ImageBytes.Concat(GifApplicationBlock("XMP DataXMP"), xmp, trailer, [0]),
+            "shortXmpChain" => ImageBytes.Concat(GifApplicationBlock("XMP DataXMP"), ImageBytes.GifSubBlocks(xmp)),
+            "xmpOf256BytesBeforeItsFirstZero" => ImageBytes.Concat(
+                GifApplicationBlock("XMP DataXMP"),
+                [255],
+                Enumerable.Repeat((byte)'a', 255).ToArray(),
+                [0]
+            ),
+            "loopBufferingBlock" => ImageBytes.Concat(GifApplicationBlock("NETSCAPE2.0"), [5, 2, 0, 0, 1, 0, 0]),
+            "animextsLoopCount" => ImageBytes.Concat(GifApplicationBlock("ANIMEXTS1.0"), [3, 1, 0, 0, 0]),
+            "comment" => ImageBytes.Concat([0x21, 0xFE], ImageBytes.GifSubBlocks(ImageBytes.Ascii("A comment"))),
+            "plainText" => ImageBytes.Concat([0x21, 0x01, 12], new byte[12], ImageBytes.GifSubBlocks(ImageBytes.Ascii("Text"))),
+            _ => ImageBytes.Concat(GifApplicationBlock("ICCRGBG1012"), ImageBytes.GifSubBlocks(new byte[600]))
+        };
+
+        Assert.Equal(Size(100, 80), await ReadAsync(ImageBytes.GifAnimation(100, 80, ImageBytes.GifFrame(0, 0, 100, 80), content)));
+    }
+
     // ImageMagick stops at the sub-block that gives the last pixel of the 1 x 1 frame and reads the bytes after it as blocks: the
     // size byte 0x2C of the next sub-block starts an image descriptor whose frame is wider than, or outside, the screen.
     [Theory]
@@ -4264,6 +4379,23 @@ public sealed class ImageDimensionsReaderTests
         }
 
         return ImageBytes.Concat([classAndId], counts, new byte[codeCount]);
+    }
+
+    // The introducer and 11-byte block of a GIF application extension with the identifier and authentication code.
+    private static byte[] GifApplicationBlock(string identifier) => ImageBytes.Concat([0x21, 0xFF, 11], ImageBytes.Ascii(identifier));
+
+    // A GIF image descriptor of 65535 x 65535 at the origin, with no local color table.
+    private static byte[] GifHiddenDescriptor() => [0x2C, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0];
+
+    // A comment of one 64-byte sub-block. A decoder that reads a sub-block chain from its introducer 0x21 skips 34 bytes and
+    // lands on a 0 byte in the data, the terminator of that chain, which an image descriptor follows.
+    private static byte[] GifCommentHidingADescriptor()
+    {
+        var data = new byte[64];
+
+        GifHiddenDescriptor().CopyTo(data, 32);
+
+        return ImageBytes.Concat([0x21, 0xFE, 64], data, [0]);
     }
 
     private static ImageDimensionRange Size(int width, int height) => new(width, height, width, height);
