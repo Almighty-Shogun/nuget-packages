@@ -280,8 +280,9 @@ internal static class ImageDimensionsReader
     ///
     /// <remarks>
     /// Every frame must lie inside the logical screen and hold LZW data for each of its pixels, with no other block inside
-    /// that data, and the trailer must be within <paramref name="header"/>. For a screen that libnsgif replaces with 1 x 1, the
-    /// smallest size is the extent of the first frame, its offset plus its size.
+    /// that data, every extension must pass <see cref="TrySkipGifExtension"/>, and the trailer must be within
+    /// <paramref name="header"/>. For a screen that libnsgif replaces with 1 x 1, the smallest size is the extent of the first
+    /// frame, its offset plus its size.
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
@@ -324,8 +325,14 @@ internal static class ImageDimensionsReader
                     return true;
                 }
                 case 0x21 when offset + 2 <= header.Length:
-                    offset = SkipGifSubBlocks(header, offset + 2);
+                {
+                    if (!TrySkipGifExtension(header, offset + 1, out int extensionEnd))
+                        return false;
+
+                    offset = extensionEnd;
+
                     break;
+                }
                 case 0x2C when offset + 10 <= header.Length:
                 {
                     if (!IsGifFrameInsideScreen(header.Slice(offset + 1, 8), screen))
@@ -407,6 +414,108 @@ internal static class ImageDimensionsReader
     /// <author>Almighty-Shogun</author>
     /// <since>Unreleased</since>
     private static int GifColorTableSize(byte packedFields) => (packedFields & 0x80) is 0 ? 0 : 3 << ((packedFields & 0x07) + 1);
+
+    /// <summary>
+    /// Attempts to skip a GIF extension whose layout every decoder reads the same way.
+    /// </summary>
+    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <param name="labelOffset">The offset of the extension label.</param>
+    /// <param name="end">The offset after the block terminator of the extension when successful.</param>
+    ///
+    /// <returns>
+    /// <c>true</c> if the extension ends before the last byte of <paramref name="header"/>, its first sub-block is not empty, and
+    /// it is a graphic control extension of one 4-byte sub-block, an application extension that starts with an 11-byte block and passes
+    /// <see cref="IsGifApplicationDataReadAlike"/>, a plain text extension that starts with a 12-byte block, or a comment
+    /// extension; otherwise, <c>false</c>.
+    /// </returns>
+    ///
+    /// <remarks>
+    /// ImageSharp reads a graphic control extension as a fixed 6 bytes and skips an extension with another label without its
+    /// sub-blocks, and libnsgif and giflib read the sub-block after an empty first one.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool TrySkipGifExtension(ReadOnlySpan<byte> header, int labelOffset, out int end)
+    {
+        int dataOffset = labelOffset + 1;
+
+        end = SkipGifSubBlocks(header, dataOffset);
+
+        if (end >= header.Length || header[dataOffset] is 0)
+            return false;
+
+        int firstBlockSize = header[dataOffset];
+
+        return header[labelOffset] switch
+        {
+            0xF9 => firstBlockSize is 4 && end == dataOffset + 6,
+            0xFF => firstBlockSize is 11 && IsGifApplicationDataReadAlike(header, dataOffset + 1, end),
+            0x01 => firstBlockSize is 12,
+            0xFE => true,
+            _ => false
+        };
+    }
+
+    /// <summary>
+    /// Determines whether ImageSharp and SkiaSharp 2.x read the sub-blocks after the 11-byte block of a GIF application extension
+    /// the same way as other decoders.
+    /// </summary>
+    ///
+    /// <param name="header">The image header bytes.</param>
+    /// <param name="identifierOffset">The offset of the application identifier and authentication code.</param>
+    /// <param name="end">The offset after the block terminator of the extension.</param>
+    ///
+    /// <returns>
+    /// <c>true</c> if the first sub-block is not empty, a first sub-block of 3 bytes is followed by the block terminator, every
+    /// sub-block of a <c>NETSCAPE2.0</c> or <c>ANIMEXTS1.0</c> extension holds at least 3 bytes, and, for an <c>XMP DataXMP</c>
+    /// extension, the block terminator directly follows the first 0 byte when more than 256 bytes come before that byte;
+    /// otherwise, <c>false</c>.
+    /// </returns>
+    ///
+    /// <remarks>
+    /// ImageSharp reads the first sub-block of 3 bytes as a loop count without its terminator, and reads XMP data up to its first
+    /// 0 byte and skips the byte after it when more than 256 bytes come before it. SkiaSharp 2.x reads at least 3 bytes from
+    /// every sub-block of a <c>NETSCAPE2.0</c> or <c>ANIMEXTS1.0</c> extension.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool IsGifApplicationDataReadAlike(ReadOnlySpan<byte> header, int identifierOffset, int end)
+    {
+        int dataOffset = identifierOffset + 11;
+        int firstBlockSize = header[dataOffset];
+
+        switch (firstBlockSize)
+        {
+            case 0:
+            case 3 when end != dataOffset + 5:
+                return false;
+        }
+
+        ReadOnlySpan<byte> identifier = header.Slice(identifierOffset, 11);
+
+        bool isLoopExtension = identifier.SequenceEqual("NETSCAPE2.0"u8) || identifier.SequenceEqual("ANIMEXTS1.0"u8);
+
+        if (isLoopExtension)
+        {
+            // SkiaSharp 2.x reads at least 3 bytes from each sub-block, so a shorter one would take the next size byte as data.
+            for (int blockOffset = dataOffset; header[blockOffset] is not 0; blockOffset += header[blockOffset] + 1)
+            {
+                if (header[blockOffset] < 3)
+                    return false;
+            }
+        }
+
+        if (!identifier.SequenceEqual("XMP DataXMP"u8))
+            return true;
+
+        // The block terminator is the last byte of the chain, so the data holds a 0 byte.
+        int firstZero = header[dataOffset..end].IndexOf((byte)0);
+
+        return firstZero <= 256 || dataOffset + firstZero + 2 == end;
+    }
 
     /// <summary>
     /// Skips a chain of GIF data sub-blocks up to and past its block terminator.
