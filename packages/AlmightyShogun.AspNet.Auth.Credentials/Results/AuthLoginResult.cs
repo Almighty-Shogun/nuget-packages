@@ -6,15 +6,31 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 /// Represents a successful login or a pending two-factor challenge.
 /// </summary>
 ///
-/// <typeparam name="TUser">The application's user entity. </typeparam>
+/// <typeparam name="TUser">The application's user entity.</typeparam>
 ///
 /// <author>Almighty-Shogun</author>
 /// <since>4.1.0</since>
 public sealed class AuthLoginResult<TUser> where TUser : AuthUser
 {
     /// <summary>
-    /// The authenticated user.
+    /// The two-factor challenge token, or null when no challenge is required.
     /// </summary>
+    ///
+    /// <remarks>
+    /// Treat the challenge as a credential. Do not expose it in logs or URLs.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.1.0</since>
+    public string? Challenge { get; init; }
+
+    /// <summary>
+    /// The user whose password was verified.
+    /// </summary>
+    ///
+    /// <remarks>
+    /// This is the database entity <see cref="AuthUser"/>. Never return it from an endpoint; map it to a DTO first.
+    /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.1.0</since>
@@ -27,18 +43,6 @@ public sealed class AuthLoginResult<TUser> where TUser : AuthUser
     /// <author>Almighty-Shogun</author>
     /// <since>4.1.0</since>
     public AuthSessionResult<TUser>? Session { get; init; }
-
-    /// <summary>
-    /// The two-factor challenge token, or null when no challenge is required.
-    /// </summary>
-    ///
-    /// <remarks>
-    /// Treat the challenge as a credential. Do not expose it in logs or URLs.
-    /// </remarks>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.1.0</since>
-    public string? Challenge { get; init; }
 
     /// <summary>
     /// Indicates whether two-factor authentication must be completed.

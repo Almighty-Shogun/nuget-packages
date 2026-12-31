@@ -9,9 +9,10 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 /// </summary>
 ///
 /// <remarks>
-/// Applications can inherit from this class to extend the user entity.
+/// Applications can inherit from this class to extend the user entity. Never return this entity from an endpoint: it
+/// serializes with the password hash and any loaded sessions. Map it to a DTO first.
 /// </remarks>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 [Table("users")]
@@ -26,7 +27,7 @@ public class AuthUser
     /// <remarks>
     /// Use <see cref="Identifier"/> for public user identification.
     /// </remarks>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public int Id { get; set; }
@@ -69,7 +70,7 @@ public class AuthUser
     /// <remarks>
     /// Email verification is not enforced automatically during authentication.
     /// </remarks>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.1.0</since>
     public DateTimeOffset? EmailVerifiedAt { get; set; }
@@ -99,7 +100,7 @@ public class AuthUser
     /// <remarks>
     /// Do not allow clients to assign roles directly.
     /// </remarks>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     [MaxLength(255)]

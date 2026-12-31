@@ -7,7 +7,7 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 /// <remarks>
 /// Does not distinguish unknown users from incorrect passwords.
 /// </remarks>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed class InvalidCredentialsException : Exception;

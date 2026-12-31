@@ -20,13 +20,13 @@ internal static class AuthClaimFactory
     /// </param>
     ///
     /// <returns>The user's identity, role, and applicable permission claims.</returns>
-    /// 
+    ///
     /// <remarks>
     /// Application-scoped permissions are matched case-insensitively and
     /// have their application prefix removed. Without an application scope,
     /// all permissions are included unchanged.
     /// </remarks>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     internal static List<Claim> Create(AuthUser user, string? app)

@@ -1,4 +1,3 @@
-
 using Microsoft.AspNetCore.Http;
 using AlmightyShogun.AspNet.Core;
 
@@ -37,15 +36,30 @@ public interface IAuthSessionService<TUser> where TUser : AuthUser
     /// rotation conflicts or detected token replay.
     /// </exception>
     /// <exception cref="AccountDisabledException">The account is disabled.</exception>
-    /// <exception cref="AccountLockedException">The account is locked.</exception>
+    /// <exception cref="ConcurrentSessionUpdateException">
+    /// Every attempt at the refresh was lost to a concurrency conflict, such as a deadlock.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The scope's context has an open transaction, or an ambient transaction exists.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
     ///
     /// <remarks>
-    /// Only the immediately previous refresh token is tracked for replay detection.
-    /// Reuse after 30 seconds revokes all user sessions; earlier reuse is refused
-    /// without revocation. Older tokens are treated as unknown.
-    ///
-    /// Rotation is transactional. Detected replay revocations are committed
+    /// <para>
+    /// Reuse of the immediately previous refresh token more than 30 seconds after the session's last refresh revokes all
+    /// user sessions; earlier reuse is refused without revocation. Reuse of an older token of the session always revokes
+    /// them. An older token issued before tokens carried the session's key is treated as unknown. A detected reuse revokes once: afterwards
+    /// every token of that session is refused as unknown. A locked account can still refresh.
+    /// </para>
+    /// <para>
+    /// Rotation is transactional, and a refresh rolled back by a deadlock starts over. Detected replay revocations are committed
     /// before refusal, with concurrency handling and logging if revocation fails.
+    /// </para>
+    /// <para>
+    /// The returned user is tracked by the scope's context, as by <see cref="IAuthUserService{TUser}.LoginAsync"/>.
+    /// </para>
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
@@ -62,6 +76,13 @@ public interface IAuthSessionService<TUser> where TUser : AuthUser
     ///
     /// <param name="refreshToken">The refresh token; unknown tokens are ignored.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
+    ///
+    /// <exception cref="InvalidOperationException">
+    /// The scope's context has an open transaction, or an ambient transaction exists.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
     ///
     /// <remarks>
     /// Revocation uses an atomic database update and preserves the previous
@@ -83,12 +104,23 @@ public interface IAuthSessionService<TUser> where TUser : AuthUser
     ///
     /// <returns>The issued tokens and their associated user.</returns>
     ///
+    /// <exception cref="InvalidOperationException">
+    /// The scope's context has an open transaction, or an ambient transaction exists.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
+    ///
     /// <remarks>
+    /// <para>
     /// Callers must validate account status and authentication requirements
     /// before creating a session. Only the refresh-token hash is stored.
-    ///
+    /// </para>
+    /// <para>
     /// Session expiry respects both the refresh window and absolute lifetime.
-    /// This method saves changes but does not start its own transaction.
+    /// This method deletes the user's expired sessions and saves the new one through a context of its own, so it saves none
+    /// of the scope context's pending changes and takes no part in its transaction.
+    /// </para>
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>

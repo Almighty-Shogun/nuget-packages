@@ -7,7 +7,7 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 /// </summary>
 ///
 /// <typeparam name="TUser">The application's user entity type.</typeparam>
-/// <param name="options"> The database context options.</param>
+/// <param name="options">The database context options.</param>
 ///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
@@ -30,20 +30,12 @@ public abstract class AuthDbContext<TUser>(DbContextOptions options) : DbContext
     public DbSet<UserSession> UserSessions => Set<UserSession>();
 
     /// <summary>
-    /// The password reset tokens, including redeemed tokens.
+    /// The user lockout records.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
-
-    /// <summary>
-    /// The email verification tokens, including redeemed tokens.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    public DbSet<EmailVerificationToken> EmailVerificationTokens => Set<EmailVerificationToken>();
+    public DbSet<UserLockout> UserLockouts => Set<UserLockout>();
 
     /// <summary>
     /// The user two-factor enrollments, including pending enrollments.
@@ -54,12 +46,20 @@ public abstract class AuthDbContext<TUser>(DbContextOptions options) : DbContext
     public DbSet<UserTwoFactor> UserTwoFactors => Set<UserTwoFactor>();
 
     /// <summary>
-    /// The user lockout records.
+    /// The password reset tokens, including redeemed tokens.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    public DbSet<UserLockout> UserLockouts => Set<UserLockout>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+
+    /// <summary>
+    /// The two-factor login challenges, including redeemed challenges.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.1.0</since>
+    public DbSet<TwoFactorChallenge> TwoFactorChallenges => Set<TwoFactorChallenge>();
 
     /// <summary>
     /// The two-factor recovery codes.
@@ -70,12 +70,12 @@ public abstract class AuthDbContext<TUser>(DbContextOptions options) : DbContext
     public DbSet<TwoFactorRecoveryCode> TwoFactorRecoveryCodes => Set<TwoFactorRecoveryCode>();
 
     /// <summary>
-    /// The two-factor login challenges, including redeemed challenges.
+    /// The email verification tokens, including redeemed tokens.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
-    /// <since>4.1.0</since>
-    public DbSet<TwoFactorChallenge> TwoFactorChallenges => Set<TwoFactorChallenge>();
+    /// <since>4.0.0</since>
+    public DbSet<EmailVerificationToken> EmailVerificationTokens => Set<EmailVerificationToken>();
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -92,6 +92,13 @@ public abstract class AuthDbContext<TUser>(DbContextOptions options) : DbContext
         modelBuilder.Entity<UserSession>()
             .HasIndex(session => session.RefreshTokenHash)
             .IsUnique();
+
+        modelBuilder.Entity<UserSession>()
+            .HasIndex(session => session.TokenKey)
+            .IsUnique();
+
+        modelBuilder.Entity<UserSession>()
+            .HasIndex(session => session.PreviousRefreshTokenHash);
 
         modelBuilder.Entity<UserSession>()
             .HasIndex(session => new { session.UserId, session.App, session.ExpiresAt });

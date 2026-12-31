@@ -31,6 +31,16 @@ public sealed class UserSession
     public int UserId { get; set; }
 
     /// <summary>
+    /// The hash of the key every refresh token of the session starts with (64 characters), or <c>null</c> for a session
+    /// created before keys that has not been refreshed since, or whose token reuse was detected.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    [MaxLength(64)]
+    public string? TokenKey { get; set; }
+
+    /// <summary>
     /// The hash of the current refresh token.
     /// </summary>
     ///
@@ -72,7 +82,7 @@ public sealed class UserSession
     /// <remarks>
     /// Also used to determine the refresh token rotation grace period.
     /// </remarks>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public DateTimeOffset LastActiveAt { get; set; } = DateTimeOffset.UtcNow;
@@ -135,25 +145,13 @@ public sealed class UserSession
     /// </summary>
     ///
     /// <remarks>
-    /// Cleared when reuse of the previous token is detected.
+    /// Cleared when reuse of a token of the session is detected.
     /// </remarks>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     [MaxLength(64)]
     public string? PreviousRefreshTokenHash { get; set; }
-
-    /// <summary>
-    /// The concurrency token used to prevent conflicting session rotations.
-    /// </summary>
-    ///
-    /// <remarks>
-    /// Updated on rotation and persisted as an EF Core concurrency token.
-    /// </remarks>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    internal Guid ConcurrencyToken { get; set; } = Guid.NewGuid();
 
     /// <summary>
     /// Indicates whether the session has expired.
@@ -172,4 +170,16 @@ public sealed class UserSession
     /// <since>4.0.0</since>
     [NotMapped]
     public bool IsActive => !IsRevoked && !IsExpired;
+
+    /// <summary>
+    /// The concurrency token used to prevent conflicting session rotations.
+    /// </summary>
+    ///
+    /// <remarks>
+    /// Updated on rotation and persisted as an EF Core concurrency token.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    internal Guid ConcurrencyToken { get; set; } = Guid.NewGuid();
 }

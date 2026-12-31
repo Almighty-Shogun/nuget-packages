@@ -1,4 +1,3 @@
-
 namespace AlmightyShogun.AspNet.Auth.Credentials;
 
 /// <summary>
@@ -21,17 +20,27 @@ public interface IAuthTwoFactorService<TUser> where TUser : AuthUser
     /// </summary>
     ///
     /// <param name="identifier">The user's public identifier.</param>
-    /// <param name="issuer">The issuer name, overridden by <see cref="TwoFactorPolicy.Issuer"/> when configured.</param>
+    /// <param name="issuer">The issuer name, overridden by <see cref="TwoFactorOptions.Issuer"/> when configured.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     ///
     /// <returns>The TOTP secret and authenticator URI.</returns>
     ///
     /// <exception cref="InvalidCredentialsException">The user does not exist.</exception>
+    /// <exception cref="ConcurrentSessionUpdateException">
+    /// Concurrent requests kept creating and deleting the enrolment through every attempt.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The scope's context has an open transaction, or an ambient transaction exists.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
     ///
     /// <remarks>
     /// A new request replaces the previous pending secret without affecting
     /// an active enrolment. Pending secrets expire after
-    /// <see cref="TwoFactorPolicy.PendingSecretMinutes"/>.
+    /// <see cref="TwoFactorOptions.PendingSecretMinutes"/>. Concurrent first requests of one user share one enrolment,
+    /// whose pending secret the last of them sets.
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
@@ -50,7 +59,16 @@ public interface IAuthTwoFactorService<TUser> where TUser : AuthUser
     ///
     /// <exception cref="InvalidCredentialsException">The user does not exist.</exception>
     /// <exception cref="InvalidTwoFactorCodeException">
-    /// The code is invalid or the pending enrolment is missing or expired.
+    /// The code is invalid, the pending enrolment is missing or expired, or a concurrent completion used it first.
+    /// </exception>
+    /// <exception cref="ConcurrentSessionUpdateException">
+    /// Every attempt at the transaction was lost to a concurrency conflict, such as a deadlock.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The scope's context has an open transaction, or an ambient transaction exists.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
     /// </exception>
     ///
     /// <remarks>
@@ -75,12 +93,35 @@ public interface IAuthTwoFactorService<TUser> where TUser : AuthUser
     ///
     /// <exception cref="InvalidCredentialsException">The user does not exist.</exception>
     /// <exception cref="InvalidTwoFactorCodeException">The user has no enrolment.</exception>
-    /// <exception cref="AccountLockedException">The account is locked.</exception>
+    /// <exception cref="AccountLockedException">
+    /// The account is locked, or the user's codes are blocked after five wrong codes in a row.
+    /// </exception>
+    /// <exception cref="ConcurrentSessionUpdateException">
+    /// Concurrent updates outlasted every retry of a reservation or of the code claim.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The scope's context has an open transaction, or an ambient transaction exists.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
     ///
     /// <remarks>
-    /// Successful verification clears the shared authentication failure count.
+    /// <para>
+    /// Successful verification clears the shared authentication failure count and the user's wrong codes.
     /// Failed attempts count toward lockout when enabled. TOTP time steps and
-    /// recovery codes are claimed atomically to prevent reuse.
+    /// recovery codes are claimed atomically to prevent reuse; a claim rolled back by a deadlock is retried, and a claim
+    /// that fails with an exception gives the attempt back.
+    /// </para>
+    /// <para>
+    /// Wrong codes, TOTP and recovery alike, share one count per user with
+    /// <see cref="IAuthUserService{TUser}.CompleteTwoFactorLoginAsync"/>, whether lockout is enabled or not. Five in a row
+    /// refuse every code for 15 minutes without checking it; after that the count starts over.
+    /// </para>
+    /// <para>
+    /// The attempt and the guess are reserved in their own database statements before the code is checked, through a
+    /// context of the package's own, so a transaction of the scope's context neither includes nor undoes them.
+    /// </para>
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
@@ -95,6 +136,12 @@ public interface IAuthTwoFactorService<TUser> where TUser : AuthUser
     /// <param name="cancellationToken">The cancellation token.</param>
     ///
     /// <exception cref="InvalidCredentialsException">The user does not exist.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The scope's context has an open transaction, or an ambient transaction exists.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
     ///
     /// <remarks>
     /// Deletes the secret and recovery codes. Re-enabling requires a new enrolment.

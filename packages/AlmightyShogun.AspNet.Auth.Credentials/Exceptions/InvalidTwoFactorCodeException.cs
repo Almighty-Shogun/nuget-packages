@@ -7,7 +7,7 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 /// <remarks>
 /// Includes expired enrollment secrets, replayed codes, and used recovery codes.
 /// </remarks>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed class InvalidTwoFactorCodeException : Exception;

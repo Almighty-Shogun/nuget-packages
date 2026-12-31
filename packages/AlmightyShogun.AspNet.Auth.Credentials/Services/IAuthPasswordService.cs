@@ -1,4 +1,3 @@
-
 namespace AlmightyShogun.AspNet.Auth.Credentials;
 
 /// <summary>
@@ -7,7 +6,7 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 ///
 /// <remarks>
 /// Password updates revoke affected sessions and retire outstanding
-/// two-factor challenges to invalidate access established with the old password.
+/// two-factor challenges and email-change tokens to invalidate access established with the old password.
 /// </remarks>
 ///
 /// <author>Almighty-Shogun</author>
@@ -30,14 +29,22 @@ public interface IAuthPasswordService
     /// </exception>
     /// <exception cref="PasswordMismatchException">The confirmation does not match.</exception>
     /// <exception cref="PasswordReusedException">The replacement matches the current password.</exception>
+    /// <exception cref="AccountLockedException">The account is locked.</exception>
     /// <exception cref="ConcurrentSessionUpdateException">
     /// All concurrent update retries failed.
     /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The scope's context has an open transaction, or an ambient transaction exists.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
     ///
     /// <remarks>
-    /// Password replacement, session revocation, and challenge retirement are
+    /// Password replacement, session revocation, and retirement of challenges and email-change tokens are
     /// atomic. Concurrent changes are retried with a guarded password update.
-    /// Incorrect current passwords do not count toward account lockout.
+    /// When lockout is enabled, an incorrect current password counts toward it as a failed sign-in does, and a
+    /// completed change clears the failure count.
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
@@ -57,11 +64,19 @@ public interface IAuthPasswordService
     /// <param name="requestIpAddress">The requesting IP address for auditing.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     ///
-    /// <returns>The plaintext reset token, or null if no account matches.</returns>
+    /// <returns>The plaintext reset token, or <c>null</c> if no account matches or the token could not be issued.</returns>
+    ///
+    /// <exception cref="InvalidOperationException">
+    /// The scope's context has an open transaction, or an ambient transaction exists.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
     ///
     /// <remarks>
-    /// Replaces previous reset tokens and pads response time to
-    /// <see cref="AuthCredentialsSettings.ForgotPasswordMinimumMilliseconds"/>.
+    /// Replaces previous reset tokens and pads every outcome to
+    /// <see cref="AuthCredentialsOptions.ForgotPasswordMinimumMilliseconds"/>. A token write that fails in the database,
+    /// also after its conflict retries, is logged and answered as for an unknown address; any other exception propagates.
     /// Callers must send the token by email and return identical client responses
     /// for existing and unknown accounts to prevent account enumeration.
     /// </remarks>
@@ -89,10 +104,16 @@ public interface IAuthPasswordService
     /// <exception cref="ConcurrentSessionUpdateException">
     /// All concurrent update retries failed.
     /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The scope's context has an open transaction, or an ambient transaction exists.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
     ///
     /// <remarks>
     /// Token redemption, password replacement, revocation of all sessions,
-    /// and retirement of outstanding two-factor challenges are atomic.
+    /// and retirement of outstanding two-factor challenges and email-change tokens are atomic.
     /// Concurrent updates are retried within a fixed limit.
     /// </remarks>
     ///
