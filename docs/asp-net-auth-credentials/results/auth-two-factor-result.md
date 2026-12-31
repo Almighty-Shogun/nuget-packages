@@ -11,7 +11,7 @@ fields:
 
 # AuthTwoFactorResult
 
-What [`BeginEnrolmentAsync`](../services/auth-two-factor-service#beginenrolmentasync) returns: the new shared secret in the two forms an authenticator app accepts.
+What [`BeginEnrolmentAsync`](../services/auth-two-factor-service#beginenrolmentasync) returns: the new shared secret in the two forms an authenticator app accepts. Its `ToString()` writes `***` in place of both, so logging the record does not leak the secret.
 
 ::: warning
 Both values are the secret itself. Return them only to the authenticated user enrolling, over the response to their own request, and never write them to a log.

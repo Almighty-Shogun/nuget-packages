@@ -1,4 +1,3 @@
-
 using OtpNet;
 using System.Linq.Expressions;
 using Microsoft.Extensions.Options;
@@ -6,7 +5,6 @@ using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace AlmightyShogun.AspNet.Auth.Credentials;
 
@@ -15,26 +13,40 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 /// </summary>
 ///
 /// <typeparam name="TUser">The application's user entity.</typeparam>
-/// <param name="databaseContext">The authentication database context.</param>
-/// <param name="credentialOptions">The two-factor authentication settings.</param>
+/// <param name="contextFactory">Creates the contexts the two-factor reads and writes run on.</param>
+/// <param name="credentialOptions">The two-factor authentication options.</param>
 /// <param name="dataProtectionProvider">Protects stored TOTP secrets.</param>
 /// <param name="lockoutGuard">Enforces the shared authentication failure limit.</param>
+/// <param name="attemptGuard">Enforces the limit of wrong two-factor codes.</param>
+/// <param name="transactionRunner">Runs the enrolment transactions.</param>
+/// <param name="transactionGuard">Refuses a call while the caller holds an open transaction.</param>
 ///
 /// <remarks>
 /// TOTP secrets are encrypted, recovery codes are hashed, and new enrolments
 /// remain pending until verified. Code verification shares the password lockout
-/// budget, while enrolment operations do not.
+/// budget and counts toward the user's limit of wrong codes, while enrolment operations do neither.
 /// </remarks>
 ///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class AuthTwoFactorService<TUser>(
-    AuthDbContext<TUser> databaseContext,
-    IOptions<AuthCredentialsSettings> credentialOptions,
+    IAuthDbContextFactory<TUser> contextFactory,
+    IOptions<AuthCredentialsOptions> credentialOptions,
     IDataProtectionProvider dataProtectionProvider,
-    AuthLockoutGuard<TUser> lockoutGuard
+    AuthLockoutGuard<TUser> lockoutGuard,
+    AuthTwoFactorAttemptGuard<TUser> attemptGuard,
+    AuthTransactionRunner<TUser> transactionRunner,
+    AuthCallerTransactionGuard<TUser> transactionGuard
 ) : IAuthTwoFactorService<TUser> where TUser : AuthUser
 {
+    /// <summary>
+    /// The configured two-factor authentication options.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    private readonly TwoFactorOptions _options = credentialOptions.Value.TwoFactor;
+
     /// <summary>
     /// Protects TOTP secrets using a fixed encryption purpose.
     /// </summary>
@@ -45,16 +57,7 @@ internal sealed class AuthTwoFactorService<TUser>(
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    private readonly IDataProtector _protector =
-        dataProtectionProvider.CreateProtector("AlmightyShogun.Auth.Credentials.TwoFactor");
-
-    /// <summary>
-    /// The configured two-factor authentication policy.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private readonly TwoFactorPolicy _policy = credentialOptions.Value.TwoFactor;
+    private readonly IDataProtector _protector = dataProtectionProvider.CreateProtector("AlmightyShogun.Auth.Credentials.TwoFactor");
 
     /// <inheritdoc />
     public async Task<AuthTwoFactorResult> BeginEnrolmentAsync(
@@ -63,23 +66,29 @@ internal sealed class AuthTwoFactorService<TUser>(
         CancellationToken cancellationToken = default
     )
     {
-        TUser user = await GetUserAsync(candidate => candidate.Identifier == identifier, cancellationToken);
+        transactionGuard.EnsureNoTransaction(nameof(BeginEnrolmentAsync));
+
+        await using AuthDbContext<TUser> database = contextFactory.Create();
+
+        TUser user = await GetUserAsync(database, candidate => candidate.Identifier == identifier, cancellationToken);
 
         byte[] secret = RandomNumberGenerator.GetBytes(20);
+
         var base32Secret = Base32Encoding.ToString(secret);
 
-        UserTwoFactor enrolment = await GetOrCreateEnrolmentAsync(user, cancellationToken);
+        await SavePendingSecretAsync(
+            database,
+            user.Id,
+            _protector.Protect(base32Secret),
+            DateTimeOffset.UtcNow.AddMinutes(_options.PendingSecretMinutes),
+            cancellationToken
+        );
 
-        enrolment.PendingSecret = _protector.Protect(base32Secret);
-        enrolment.PendingSecretExpiresAt = DateTimeOffset.UtcNow.AddMinutes(_policy.PendingSecretMinutes);
-
-        await databaseContext.SaveChangesAsync(cancellationToken);
-
-        string label = string.IsNullOrWhiteSpace(_policy.Issuer) ? issuer : _policy.Issuer;
+        string label = string.IsNullOrWhiteSpace(_options.Issuer) ? issuer : _options.Issuer;
 
         string uri = $"otpauth://totp/{Uri.EscapeDataString(label)}:{Uri.EscapeDataString(user.Email)}"
                      + $"?secret={base32Secret}&issuer={Uri.EscapeDataString(label)}"
-                     + $"&digits={_policy.Digits}&period={_policy.PeriodSeconds}";
+                     + $"&digits={_options.Digits}&period={_options.PeriodSeconds}";
 
         return new AuthTwoFactorResult
         {
@@ -95,182 +104,403 @@ internal sealed class AuthTwoFactorService<TUser>(
         CancellationToken cancellationToken = default
     )
     {
-        await using IDbContextTransaction transaction = await databaseContext.Database.BeginTransactionAsync(cancellationToken);
+        transactionGuard.EnsureNoTransaction(nameof(CompleteEnrolmentAsync));
 
-        UserTwoFactor enrolment = await GetEnrolmentAsync(identifier, tracked: true, cancellationToken);
-
-        if (enrolment.PendingSecret is null || enrolment.PendingSecretExpiresAt is not { } expiresAt || expiresAt <= DateTimeOffset.UtcNow)
-            throw new InvalidTwoFactorCodeException();
-
-        string pendingSecret = enrolment.PendingSecret;
-
-        if (!TryVerifyTotp(pendingSecret, code, out long window))
-            throw new InvalidTwoFactorCodeException();
-
-        databaseContext.TwoFactorRecoveryCodes.RemoveRange(enrolment.RecoveryCodes);
-
-        List<string> recoveryCodes = [];
-
-        for (var index = 0; index < _policy.RecoveryCodeCount; index++)
+        return await transactionRunner.CommitWithRetryAsync<IReadOnlyList<string>>(async database =>
         {
-            string recoveryCode = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(12));
+            UserTwoFactor enrolment = await GetEnrolmentAsync(database, identifier, cancellationToken);
 
-            recoveryCodes.Add(recoveryCode);
+            if (enrolment.PendingSecret is null || enrolment.PendingSecretExpiresAt is not { } expiresAt ||
+                expiresAt <= DateTimeOffset.UtcNow)
+                throw new InvalidTwoFactorCodeException();
 
-            enrolment.RecoveryCodes.Add(new TwoFactorRecoveryCode { CodeHash = TokenHasher.Hash(recoveryCode) });
-        }
+            string pendingSecret = enrolment.PendingSecret;
 
-        enrolment.Secret = pendingSecret;
-        enrolment.PendingSecret = null;
-        enrolment.PendingSecretExpiresAt = null;
-        enrolment.LastWindow = window;
-        enrolment.IsEnabled = true;
+            if (!TryVerifyTotp(pendingSecret, code, out long window))
+                throw new InvalidTwoFactorCodeException();
 
-        await databaseContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+            // Takes the enrolment row before the codes, and only while the verified pending secret is still stored, so
+            // concurrent completions run one after the other and only the first one enables it.
+            int completed = await database.UserTwoFactors
+                .Where(twoFactor => twoFactor.Id == enrolment.Id && twoFactor.PendingSecret == pendingSecret)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(twoFactor => twoFactor.Secret, pendingSecret)
+                        .SetProperty(twoFactor => twoFactor.PendingSecret, (string?)null)
+                        .SetProperty(twoFactor => twoFactor.PendingSecretExpiresAt, (DateTimeOffset?)null)
+                        .SetProperty(twoFactor => twoFactor.LastWindow, window)
+                        .SetProperty(twoFactor => twoFactor.IsEnabled, true),
+                    cancellationToken
+                );
 
-        return recoveryCodes;
+            if (completed is not 1)
+                throw new InvalidTwoFactorCodeException();
+
+            await database.TwoFactorRecoveryCodes
+                .Where(recoveryCode => recoveryCode.UserTwoFactorId == enrolment.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            List<string> recoveryCodes = [];
+            List<TwoFactorRecoveryCode> rows = [];
+
+            for (var index = 0; index < _options.RecoveryCodeCount; index++)
+            {
+                string recoveryCode = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(12));
+
+                recoveryCodes.Add(recoveryCode);
+                rows.Add(new TwoFactorRecoveryCode { UserTwoFactorId = enrolment.Id, CodeHash = TokenHasher.Hash(recoveryCode) });
+            }
+
+            database.TwoFactorRecoveryCodes.AddRange(rows);
+
+            await database.SaveChangesAsync(cancellationToken);
+
+            return recoveryCodes;
+        }, null, cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task<bool> VerifyAsync(Guid identifier, string code, CancellationToken cancellationToken = default)
     {
-        UserTwoFactor enrolment = await GetEnrolmentAsync(identifier, tracked: false, cancellationToken);
+        transactionGuard.EnsureNoTransaction(nameof(VerifyAsync));
 
-        if (!enrolment.IsEnabled || string.IsNullOrWhiteSpace(enrolment.Secret))
-            return false;
+        await using AuthDbContext<TUser> database = contextFactory.Create();
 
-        await lockoutGuard.ReserveAttemptAsync(enrolment.UserId, cancellationToken);
-
-        if (TryVerifyTotp(enrolment.Secret, code, out long window))
-        {
-            int affected = await databaseContext.UserTwoFactors
-                .Where(twoFactor => twoFactor.Id == enrolment.Id && (twoFactor.LastWindow == null || twoFactor.LastWindow < window))
-                .ExecuteUpdateAsync(setters => setters.SetProperty(twoFactor => twoFactor.LastWindow, window), cancellationToken);
-
-            if (affected != 1)
-                return false;
-
-            await lockoutGuard.ClearLockoutAsync(enrolment.UserId, cancellationToken);
-
-            return true;
-        }
-
-        string codeHash = TokenHasher.Hash(code);
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-
-        int recoveryCodeAffected = await databaseContext.TwoFactorRecoveryCodes
-            .Where(recoveryCode => recoveryCode.UserTwoFactorId == enrolment.Id)
-            .Where(recoveryCode => recoveryCode.CodeHash == codeHash && recoveryCode.UsedAt == null)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(recoveryCode => recoveryCode.UsedAt, now), cancellationToken);
-
-        if (recoveryCodeAffected != 1)
-            return false;
-
-        await lockoutGuard.ClearLockoutAsync(enrolment.UserId, cancellationToken);
-
-        return true;
+        return await VerifyCodeAsync(database, identifier, code, true, cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task DisableAsync(Guid identifier, CancellationToken cancellationToken = default)
     {
-        TUser user = await GetUserAsync(candidate => candidate.Identifier == identifier, cancellationToken);
+        transactionGuard.EnsureNoTransaction(nameof(DisableAsync));
 
-        UserTwoFactor? enrolment = await databaseContext.UserTwoFactors
-            .Include(twoFactor => twoFactor.RecoveryCodes)
-            .FirstOrDefaultAsync(twoFactor => twoFactor.UserId == user.Id, cancellationToken);
+        TUser user;
 
-        if (enrolment is null)
-            return;
+        await using (AuthDbContext<TUser> database = contextFactory.Create())
+        {
+            user = await GetUserAsync(database, candidate => candidate.Identifier == identifier, cancellationToken);
+        }
 
-        databaseContext.TwoFactorRecoveryCodes.RemoveRange(enrolment.RecoveryCodes);
-        databaseContext.UserTwoFactors.Remove(enrolment);
+        // Bulk deletes, so a concurrent disable that removed the rows first is no failure.
+        await transactionRunner.CommitAsync(async database =>
+        {
+            await database.TwoFactorRecoveryCodes
+                .Where(recoveryCode => database.UserTwoFactors
+                    .Any(twoFactor => twoFactor.Id == recoveryCode.UserTwoFactorId && twoFactor.UserId == user.Id))
+                .ExecuteDeleteAsync(cancellationToken);
 
-        await databaseContext.SaveChangesAsync(cancellationToken);
+            return await database.UserTwoFactors
+                .Where(twoFactor => twoFactor.UserId == user.Id)
+                .ExecuteDeleteAsync(cancellationToken);
+        }, null, cancellationToken);
     }
 
     /// <summary>
     /// Retrieves a matching user.
     /// </summary>
     ///
+    /// <param name="database">The context to run on.</param>
     /// <param name="predicate">The user lookup predicate.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     ///
-    /// <returns>The matching tracked user.</returns>
+    /// <returns>The matching user, read without tracking.</returns>
     ///
     /// <exception cref="InvalidCredentialsException">No matching user exists.</exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    private async Task<TUser> GetUserAsync(Expression<Func<TUser, bool>> predicate, CancellationToken cancellationToken)
+    private static async Task<TUser> GetUserAsync(
+        AuthDbContext<TUser> database,
+        Expression<Func<TUser, bool>> predicate,
+        CancellationToken cancellationToken
+    )
     {
-        TUser? user = await databaseContext.Users.FirstOrDefaultAsync(predicate, cancellationToken);
+        TUser? user = await database.Users.AsNoTracking().FirstOrDefaultAsync(predicate, cancellationToken);
 
         return user ?? throw new InvalidCredentialsException();
     }
 
     /// <summary>
-    /// Retrieves a user's two-factor enrolment and recovery codes.
+    /// Retrieves a user's two-factor enrolment without tracking.
     /// </summary>
     ///
+    /// <param name="database">The context to run on.</param>
     /// <param name="identifier">The user's public identifier.</param>
-    /// <param name="tracked">Whether to track the enrolment for updates.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     ///
-    /// <returns>The enrolment with its recovery codes.</returns>
+    /// <returns>The enrolment, without its recovery codes.</returns>
     ///
+    /// <exception cref="InvalidCredentialsException">The user does not exist.</exception>
     /// <exception cref="InvalidTwoFactorCodeException">No enrolment exists.</exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
     ///
     /// <remarks>
-    /// Untracked reads avoid relationship fixup on existing tracked users.
+    /// Every write to the enrolment is a bulk update, which would leave a tracked enrolment stale.
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    private async Task<UserTwoFactor> GetEnrolmentAsync(Guid identifier, bool tracked, CancellationToken cancellationToken)
+    private static async Task<UserTwoFactor> GetEnrolmentAsync(
+        AuthDbContext<TUser> database,
+        Guid identifier,
+        CancellationToken cancellationToken
+    )
     {
-        TUser user = await GetUserAsync(candidate => candidate.Identifier == identifier, cancellationToken);
+        TUser user = await GetUserAsync(database, candidate => candidate.Identifier == identifier, cancellationToken);
 
-        IQueryable<UserTwoFactor> enrolments = databaseContext.UserTwoFactors.Include(twoFactor => twoFactor.RecoveryCodes);
+        UserTwoFactor? twoFactor = await database.UserTwoFactors
+            .AsNoTracking()
+            .FirstOrDefaultAsync(twoFactor => twoFactor.UserId == user.Id, cancellationToken);
 
-        if (!tracked)
-            enrolments = enrolments.AsNoTracking();
-
-        return await enrolments.FirstOrDefaultAsync(twoFactor => twoFactor.UserId == user.Id, cancellationToken)
-               ?? throw new InvalidTwoFactorCodeException();
+        return twoFactor ?? throw new InvalidTwoFactorCodeException();
     }
 
     /// <summary>
-    /// Retrieves or creates a user's two-factor enrolment.
+    /// Stores a pending secret on the user's enrolment, creating a disabled enrolment when the user has none.
     /// </summary>
     ///
-    /// <param name="user">The user enrolling in two-factor authentication.</param>
+    /// <param name="database">The context to run on.</param>
+    /// <param name="userId">The user's database identifier.</param>
+    /// <param name="pendingSecret">The protected pending secret.</param>
+    /// <param name="expiresAt">The pending secret's expiration timestamp.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     ///
-    /// <returns>The enrolment with its recovery codes.</returns>
+    /// <exception cref="ConcurrentSessionUpdateException">
+    /// The enrolment kept being created and removed concurrently through every attempt.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
     ///
     /// <remarks>
-    /// Newly created enrolments remain disabled until confirmation.
+    /// A failed insert while another enrolment of the user now exists counts as a concurrent first enrolment, and the
+    /// next attempt updates that row; with no row, the insert failure is rethrown.
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private async Task<UserTwoFactor> GetOrCreateEnrolmentAsync(TUser user, CancellationToken cancellationToken)
+    /// <since>Unreleased</since>
+    private async Task SavePendingSecretAsync(
+        AuthDbContext<TUser> database,
+        int userId,
+        string pendingSecret,
+        DateTimeOffset expiresAt,
+        CancellationToken cancellationToken
+    )
     {
-        UserTwoFactor? enrolment = await databaseContext.UserTwoFactors
-            .Include(twoFactor => twoFactor.RecoveryCodes)
-            .FirstOrDefaultAsync(twoFactor => twoFactor.UserId == user.Id, cancellationToken);
+        for (var attempt = 1;; attempt++)
+        {
+            int updated = await database.UserTwoFactors
+                .Where(twoFactor => twoFactor.UserId == userId)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(twoFactor => twoFactor.PendingSecret, pendingSecret)
+                        .SetProperty(twoFactor => twoFactor.PendingSecretExpiresAt, expiresAt),
+                    cancellationToken
+                );
 
-        if (enrolment is not null)
-            return enrolment;
+            if (updated is 1) return;
 
-        enrolment = new UserTwoFactor { UserId = user.Id };
+            UserTwoFactor enrolment = new()
+            {
+                UserId = userId,
+                PendingSecret = pendingSecret,
+                PendingSecretExpiresAt = expiresAt
+            };
 
-        await databaseContext.UserTwoFactors.AddAsync(enrolment, cancellationToken);
+            try
+            {
+                // Inserts on a context of its own, so a failed insert stays out of the next one.
+                await using AuthDbContext<TUser> insertContext = contextFactory.Create();
 
-        return enrolment;
+                insertContext.UserTwoFactors.Add(enrolment);
+
+                await insertContext.SaveChangesAsync(cancellationToken);
+
+                return;
+            }
+            catch (DbUpdateException exception)
+            {
+                bool existingEnrolment = await database.UserTwoFactors
+                    .AsNoTracking()
+                    .AnyAsync(twoFactor => twoFactor.UserId == userId, cancellationToken);
+
+                if (!existingEnrolment) throw;
+
+                if (attempt >= AuthSessionDefaults.CredentialWriteAttempts)
+                    throw new ConcurrentSessionUpdateException(exception);
+            }
+        }
     }
+
+    /// <summary>
+    /// Verifies a TOTP or unused recovery code and claims it against reuse.
+    /// </summary>
+    ///
+    /// <param name="database">The context to run on.</param>
+    /// <param name="identifier">The user's public identifier.</param>
+    /// <param name="code">The submitted TOTP or recovery code.</param>
+    /// <param name="settleAttempts">Whether to reserve a lockout attempt and a guess first, and settle both afterwards.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    ///
+    /// <returns>True if accepted; otherwise, false.</returns>
+    ///
+    /// <exception cref="InvalidCredentialsException">The user does not exist.</exception>
+    /// <exception cref="InvalidTwoFactorCodeException">The user has no enrolment.</exception>
+    /// <exception cref="AccountLockedException">
+    /// <paramref name="settleAttempts"/> is <c>true</c> and the account is locked or the user's codes are blocked.
+    /// </exception>
+    /// <exception cref="ConcurrentSessionUpdateException">
+    /// <paramref name="settleAttempts"/> is <c>true</c> and a reservation or every attempt at the claim was lost to
+    /// concurrent updates.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
+    ///
+    /// <remarks>
+    /// With <paramref name="settleAttempts"/> set this runs outside a transaction, so a claim lost to a deadlock is retried
+    /// here, and the attempt and guess are given back when the claim fails with any exception; otherwise the deadlock
+    /// propagates to the caller's transaction retry. A wrong code keeps both, and an accepted one clears both; a failed
+    /// clear leaves the failures counted and still returns <c>true</c>.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private async Task<bool> VerifyCodeAsync(
+        AuthDbContext<TUser> database,
+        Guid identifier,
+        string code,
+        bool settleAttempts,
+        CancellationToken cancellationToken
+    )
+    {
+        UserTwoFactor enrolment = await GetEnrolmentAsync(database, identifier, cancellationToken);
+
+        if (!IsVerifiable(enrolment))
+            return false;
+
+        if (!settleAttempts)
+            return await ClaimCodeAsync(database, enrolment, code, cancellationToken);
+
+        await ReserveAttemptsAsync(enrolment.UserId, cancellationToken);
+
+        var accepted = false;
+
+        try
+        {
+            await ConflictRetry.RunAsync(async () =>
+            {
+                accepted = await ClaimCodeAsync(database, enrolment, code, cancellationToken);
+
+                return true;
+            });
+        }
+        catch (Exception)
+        {
+            await ReleaseVerificationAttemptAsync(enrolment.UserId);
+
+            throw;
+        }
+
+        if (accepted)
+        {
+            await ClearVerificationAttemptsAsync(enrolment.UserId);
+        }
+        else
+        {
+            await RejectVerificationAttemptAsync(enrolment.UserId);
+        }
+
+        return accepted;
+    }
+
+    /// <summary>
+    /// Checks a TOTP or recovery code and claims the matching time step or recovery code against reuse.
+    /// </summary>
+    ///
+    /// <param name="database">The context to run on.</param>
+    /// <param name="enrolment">The verifiable two-factor enrolment.</param>
+    /// <param name="code">The submitted TOTP or recovery code.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    ///
+    /// <returns>True if the code matched and this call claimed it; otherwise, false.</returns>
+    ///
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
+    ///
+    /// <remarks>
+    /// A provider write conflict on the claim counts as a concurrent request having claimed it first. A deadlock
+    /// propagates, since it rolled the claim back without anything being claimed.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private async Task<bool> ClaimCodeAsync(
+        AuthDbContext<TUser> database,
+        UserTwoFactor enrolment,
+        string code,
+        CancellationToken cancellationToken
+    )
+    {
+        if (TryVerifyTotp(enrolment.Secret!, code, out long window))
+        {
+            int affected;
+
+            try
+            {
+                affected = await database.UserTwoFactors
+                    .Where(twoFactor => twoFactor.Id == enrolment.Id && (twoFactor.LastWindow == null || twoFactor.LastWindow < window))
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(twoFactor => twoFactor.LastWindow, window), cancellationToken);
+            }
+            catch (Exception exception) when (ConcurrencyConflict.IsConflict(exception) && !ConcurrencyConflict.IsDeadlock(exception))
+            {
+                // A write conflict means a concurrent request claimed the time step first, such as MariaDB error 1020.
+                return false;
+            }
+
+            return affected is 1;
+        }
+
+        string codeHash = TokenHasher.Hash(code);
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        int recoveryCodeAffected;
+
+        try
+        {
+            recoveryCodeAffected = await database.TwoFactorRecoveryCodes
+                .Where(recoveryCode => recoveryCode.UserTwoFactorId == enrolment.Id)
+                .Where(recoveryCode => recoveryCode.CodeHash == codeHash && recoveryCode.UsedAt == null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(recoveryCode => recoveryCode.UsedAt, now), cancellationToken);
+        }
+        catch (Exception exception) when (ConcurrencyConflict.IsConflict(exception) && !ConcurrencyConflict.IsDeadlock(exception))
+        {
+            // A write conflict means a concurrent request claimed the recovery code first.
+            return false;
+        }
+
+        return recoveryCodeAffected is 1;
+    }
+
+    /// <summary>
+    /// Determines whether an enrolment can verify sign-in codes.
+    /// </summary>
+    ///
+    /// <param name="enrolment">The two-factor enrolment.</param>
+    ///
+    /// <returns>True if the enrolment is enabled and has a secret; otherwise, false.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool IsVerifiable(UserTwoFactor enrolment)
+        => enrolment.IsEnabled && !string.IsNullOrWhiteSpace(enrolment.Secret);
 
     /// <summary>
     /// Verifies a TOTP code against a protected secret.
@@ -307,8 +537,222 @@ internal sealed class AuthTwoFactorService<TUser>(
             return false;
         }
 
-        Totp totp = new(secret, step: _policy.PeriodSeconds, totpSize: _policy.Digits);
+        Totp totp = new(secret, _options.PeriodSeconds, totpSize: _options.Digits);
 
         return totp.VerifyTotp(code, out window, VerificationWindow.RfcSpecifiedNetworkDelay);
+    }
+
+    /// <summary>
+    /// Reserves a guess and a lockout attempt for a code that is checked next.
+    /// </summary>
+    ///
+    /// <param name="userId">The user's database identifier.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    ///
+    /// <exception cref="AccountLockedException">
+    /// The user's codes are blocked or the account is locked.
+    /// </exception>
+    /// <exception cref="InvalidTwoFactorCodeException">
+    /// The user has no enrolment.
+    /// </exception>
+    /// <exception cref="ConcurrentSessionUpdateException">
+    /// Concurrent changes outlasted every reservation round.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
+    ///
+    /// <remarks>
+    /// A failed lockout reservation gives the guess back. Must run outside a transaction.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private async Task ReserveAttemptsAsync(int userId, CancellationToken cancellationToken)
+    {
+        // Reserves the guess first, so a blocked code leaves the account lockout untouched.
+        await attemptGuard.ReserveAttemptAsync(userId, cancellationToken);
+
+        try
+        {
+            await lockoutGuard.ReserveAttemptAsync(userId, cancellationToken);
+        }
+        catch (Exception)
+        {
+            try
+            {
+                await attemptGuard.ReleaseAttemptAsync(userId, CancellationToken.None);
+            }
+            catch (Exception)
+            {
+                // Keeps the lockout's failure as the outcome; a failed release only leaves the guess counted.
+            }
+
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Reserves a lockout attempt and a guess for a sign-in code that is checked later.
+    /// </summary>
+    ///
+    /// <param name="identifier">The user's public identifier.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    ///
+    /// <returns>True if both were reserved; false if the enrolment is disabled or has no secret.</returns>
+    ///
+    /// <exception cref="InvalidCredentialsException">The user does not exist.</exception>
+    /// <exception cref="InvalidTwoFactorCodeException">The user has no enrolment.</exception>
+    /// <exception cref="AccountLockedException">The account is locked or the user's codes are blocked.</exception>
+    /// <exception cref="ConcurrentSessionUpdateException">
+    /// Concurrent changes to the lockout record or the enrolment outlasted every reservation round.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
+    ///
+    /// <remarks>
+    /// Must run outside a transaction; the caller checks the code with <see cref="VerifyReservedAsync"/> and settles both with
+    /// <see cref="RejectVerificationAttemptAsync"/>, <see cref="ReleaseVerificationAttemptAsync"/> or
+    /// <see cref="ClearVerificationAttemptsAsync"/>.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    internal async Task<bool> ReserveVerificationAttemptAsync(Guid identifier, CancellationToken cancellationToken)
+    {
+        UserTwoFactor enrolment;
+
+        await using (AuthDbContext<TUser> database = contextFactory.Create())
+        {
+            enrolment = await GetEnrolmentAsync(database, identifier, cancellationToken);
+        }
+
+        if (!IsVerifiable(enrolment))
+            return false;
+
+        await ReserveAttemptsAsync(enrolment.UserId, cancellationToken);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Verifies a TOTP or unused recovery code against an attempt and a guess the caller already reserved.
+    /// </summary>
+    ///
+    /// <param name="database">The context to run on.</param>
+    /// <param name="identifier">The user's public identifier.</param>
+    /// <param name="code">The submitted TOTP or recovery code.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    ///
+    /// <returns>True if accepted; otherwise, false.</returns>
+    ///
+    /// <exception cref="InvalidCredentialsException">The user does not exist.</exception>
+    /// <exception cref="InvalidTwoFactorCodeException">The user has no enrolment.</exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
+    ///
+    /// <remarks>
+    /// Neither reserves nor settles a lockout attempt or a guess, so it can run inside the caller's transaction.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    internal async Task<bool> VerifyReservedAsync(
+        AuthDbContext<TUser> database,
+        Guid identifier,
+        string code,
+        CancellationToken cancellationToken
+    ) => await VerifyCodeAsync(database, identifier, code, false, cancellationToken);
+
+    /// <summary>
+    /// Settles a rejected code without letting a failure replace the caller's outcome.
+    /// </summary>
+    ///
+    /// <param name="userId">The user's database identifier.</param>
+    ///
+    /// <remarks>
+    /// Keeps the reserved guess and lockout attempt, and starts the block when every guess is taken.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    internal async Task RejectVerificationAttemptAsync(int userId)
+    {
+        try
+        {
+            await attemptGuard.RejectAttemptAsync(userId, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // Keeps the rejection as the outcome; the next reservation blocks a run whose every guess is taken.
+        }
+    }
+
+    /// <summary>
+    /// Gives back the reserved guess and lockout attempt without letting a failed release replace the caller's outcome.
+    /// </summary>
+    ///
+    /// <param name="userId">The user's database identifier.</param>
+    ///
+    /// <remarks>
+    /// Callers must invoke this at most once per reservation.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    internal async Task ReleaseVerificationAttemptAsync(int userId)
+    {
+        try
+        {
+            await attemptGuard.ReleaseAttemptAsync(userId, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // Keeps the caller's outcome; a failed release only leaves the guess counted.
+        }
+
+        try
+        {
+            await lockoutGuard.ReleaseAttemptAsync(userId, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // Keeps the caller's outcome; a failed release only leaves the attempt counted.
+        }
+    }
+
+    /// <summary>
+    /// Clears the user's wrong codes and lockout failures without letting a failed clear replace the caller's outcome.
+    /// </summary>
+    ///
+    /// <param name="userId">The user's database identifier.</param>
+    ///
+    /// <remarks>
+    /// Called after a code is accepted, once its unit has committed.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    internal async Task ClearVerificationAttemptsAsync(int userId)
+    {
+        try
+        {
+            await attemptGuard.ClearAttemptsAsync(userId, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // The code is spent; a failed clear only leaves the wrong codes counted until the next success.
+        }
+
+        try
+        {
+            await lockoutGuard.ClearLockoutAsync(userId, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // The code is spent; a failed clear only leaves the failures counted until the next success.
+        }
     }
 }

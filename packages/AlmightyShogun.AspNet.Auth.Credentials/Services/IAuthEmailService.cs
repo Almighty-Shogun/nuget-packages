@@ -1,4 +1,3 @@
-
 namespace AlmightyShogun.AspNet.Auth.Credentials;
 
 /// <summary>
@@ -24,6 +23,12 @@ public interface IAuthEmailService
     /// <returns>The plaintext verification token.</returns>
     ///
     /// <exception cref="InvalidCredentialsException">The user does not exist.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The scope's context has an open transaction, or an ambient transaction exists.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
     ///
     /// <remarks>
     /// Previous unused registration tokens are retired transactionally.
@@ -45,7 +50,15 @@ public interface IAuthEmailService
     /// <returns>The plaintext verification token.</returns>
     ///
     /// <exception cref="InvalidCredentialsException">The user does not exist.</exception>
-    /// <exception cref="EmailTakenException">The email address is already registered.</exception>
+    /// <exception cref="EmailTakenException">
+    /// Another user has the address as an email address or a username.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The scope's context has an open transaction, or an ambient transaction exists.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
     ///
     /// <remarks>
     /// Callers must authorize the change before requesting a token and send
@@ -72,6 +85,12 @@ public interface IAuthEmailService
     /// <exception cref="ConcurrentSessionUpdateException">
     /// All concurrent update retries failed.
     /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The scope's context has an open transaction, or an ambient transaction exists.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
     ///
     /// <remarks>
     /// Token redemption and verification are atomic, with bounded retries
@@ -96,17 +115,25 @@ public interface IAuthEmailService
     /// The token is invalid, expired, already used, or intended for registration.
     /// </exception>
     /// <exception cref="InvalidCredentialsException">The user no longer exists.</exception>
-    /// <exception cref="EmailTakenException">The proposed email is already registered.</exception>
+    /// <exception cref="EmailTakenException">
+    /// Another user has the proposed address as an email address or a username.
+    /// </exception>
     /// <exception cref="ConcurrentSessionUpdateException">
     /// All concurrent update retries failed.
     /// </exception>
     /// <exception cref="System.Data.Common.DbException">
-    /// A database write failed, including a possible concurrent uniqueness violation.
+    /// A database write failed.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The scope's context has an open transaction, or an ambient transaction exists.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
     /// </exception>
     ///
     /// <remarks>
-    /// The address update, token redemption, registration-token retirement,
-    /// and session revocations are atomic. Concurrent conflicts are retried
+    /// The address update, token redemption, registration-token retirement, retirement of the password reset token
+    /// sent to the old address, and session revocations are atomic. Concurrent conflicts are retried
     /// within a fixed limit.
     /// </remarks>
     ///

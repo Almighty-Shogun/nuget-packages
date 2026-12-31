@@ -11,7 +11,7 @@ fields:
 
 # CompleteTwoFactorLoginRequest
 
-What [`CompleteTwoFactorLoginAsync`](../services/auth-user-service#completetwofactorloginasync) takes to finish a sign-in the second factor stopped. Validation only checks that both values are present; whether the challenge is still redeemable and whether the code verifies are decided by the service.
+What [`CompleteTwoFactorLoginAsync`](../services/auth-user-service#completetwofactorloginasync) takes to finish a sign-in the second factor stopped. Validation only checks that both values are present; whether the challenge is still redeemable and whether the code verifies are decided by the service. Its `ToString()` writes `***` in place of `Challenge` and `Code`, so logging the record does not leak them.
 
 <FrontmatterDocs/>
 
@@ -20,7 +20,7 @@ What [`CompleteTwoFactorLoginAsync`](../services/auth-user-service#completetwofa
 ```csharp
 public sealed record CompleteTwoFactorLoginRequest
 {
-    public string Challenge { get; set; } = "";
-    public string Code { get; set; } = "";
+    public string Challenge { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
 }
 ```

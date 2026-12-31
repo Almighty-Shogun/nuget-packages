@@ -4,14 +4,26 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 /// Contains the authentication tokens and user returned after a successful session operation.
 /// </summary>
 ///
-/// <typeparam name="TUser"> The application's user entity. </typeparam>
+/// <typeparam name="TUser">The application's user entity.</typeparam>
 ///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed class AuthSessionResult<TUser> where TUser : AuthUser
 {
     /// <summary>
-    ///  The JWT access token issued to the client.
+    /// The user associated with the issued tokens.
+    /// </summary>
+    ///
+    /// <remarks>
+    /// This is the database entity <see cref="AuthUser"/>. Never return it from an endpoint; map it to a DTO first.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    public required TUser User { get; init; }
+
+    /// <summary>
+    /// The JWT access token issued to the client.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
@@ -25,12 +37,4 @@ public sealed class AuthSessionResult<TUser> where TUser : AuthUser
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public required string RefreshToken { get; init; }
-
-    /// <summary>
-    /// The user associated with the issued tokens.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    public required TUser User { get; init; }
 }

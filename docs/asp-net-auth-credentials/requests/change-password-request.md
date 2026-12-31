@@ -9,13 +9,13 @@ fields:
       type: string
 
     - name: ConfirmPassword
-      description: The new password typed again. Compared by the service, not during validation, so a mismatch arrives as `PasswordMismatchException`.
+      description: The new password typed again, at least 8 characters and required to equal `NewPassword` through `[SameAs(nameof(NewPassword))]`, so request validation rejects a mismatch. The service compares the two again and raises `PasswordMismatchException` when validation is not wired in.
       type: string
 ---
 
 # ChangePasswordRequest
 
-What [`ChangePasswordAsync`](../services/auth-password-service#changepasswordasync) takes from a signed-in user. Validation checks shape and strength only; the three password comparisons are made by the service against the stored hash.
+What [`ChangePasswordAsync`](../services/auth-password-service#changepasswordasync) takes from a signed-in user. Validation checks shape, strength, and that the confirmation matches; the current password and reuse checks are made by the service against the stored hash.
 
 <FrontmatterDocs/>
 
@@ -24,8 +24,8 @@ What [`ChangePasswordAsync`](../services/auth-password-service#changepasswordasy
 ```csharp
 public sealed class ChangePasswordRequest
 {
-    public string CurrentPassword { get; set; } = "";
-    public string NewPassword { get; set; } = "";
-    public string ConfirmPassword { get; set; } = "";
+    public string CurrentPassword { get; set; } = string.Empty;
+    public string NewPassword { get; set; } = string.Empty;
+    public string ConfirmPassword { get; set; } = string.Empty;
 }
 ```

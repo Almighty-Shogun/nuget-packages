@@ -26,7 +26,7 @@ fields:
       type: DateTimeOffset
 
     - name: UsedAt
-      description: When the challenge was spent, or null while it is still redeemable. Stamped when a code completes the sign-in, when a later sign-in for the same user retires it, so only the newest row is ever live, and when [`ChangePasswordAsync`](../services/auth-password-service#changepasswordasync) or [`CompleteForgotPasswordAsync`](../services/auth-password-service#completeforgotpasswordasync) sets a new password. The first two stamps are written by an update statement that bypasses the change tracker, so the row in the database carries the new value while an instance loaded beforehand keeps the one it was read with.
+      description: When the challenge was spent, or null while it is still redeemable. Stamped when a code completes the sign-in, when a later sign-in for the same user retires it, so only the newest row is ever live, and when [`ChangePasswordAsync`](../services/auth-password-service#changepasswordasync) or [`CompleteForgotPasswordAsync`](../services/auth-password-service#completeforgotpasswordasync) sets a new password. All three stamps are written by an update statement that bypasses the change tracker, so the row in the database carries the new value while an instance loaded beforehand keeps the one it was read with.
       type: DateTimeOffset?
       default: 'null'
 
@@ -68,3 +68,20 @@ public sealed class TwoFactorChallengeCleanup(AppDbContext database)
 ```
 
 <FrontmatterDocs/>
+
+## Type signature
+
+```csharp
+public sealed class TwoFactorChallenge
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public string TokenHash { get; set; } = string.Empty;
+    public string? App { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset? UsedAt { get; set; }
+    public string? RequestedIpAddress { get; set; }
+    public bool IsActive { get; }
+}
+```

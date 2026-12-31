@@ -70,8 +70,8 @@ public sealed class TwoFactorChallenge
     /// </summary>
     ///
     /// <remarks>
-    /// Completing a login, issuing another challenge, or changing the password
-    /// invalidates the challenge. Some updates bypass change tracking.
+    /// Completing a login, issuing another challenge, or changing the password invalidates the challenge. Some updates
+    /// bypass change tracking.
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>

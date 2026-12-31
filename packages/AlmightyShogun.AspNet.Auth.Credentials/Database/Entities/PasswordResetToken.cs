@@ -59,11 +59,11 @@ public sealed class PasswordResetToken
     /// <summary>
     /// The token redemption timestamp, or null if unused.
     /// </summary>
-    /// 
+    ///
     /// <remarks>
     /// Reset when a new password reset token is issued.
     /// </remarks>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public DateTimeOffset? UsedAt { get; set; }

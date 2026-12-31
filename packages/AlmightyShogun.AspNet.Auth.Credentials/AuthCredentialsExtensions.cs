@@ -13,8 +13,10 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 public static class AuthCredentialsExtensions
 {
     /// <summary>
-    /// Registers credential authentication services.
+    /// Provides credential authentication service registration extensions.
     /// </summary>
+    ///
+    /// <param name="serviceCollection">The service collection.</param>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
@@ -42,19 +44,28 @@ public static class AuthCredentialsExtensions
         {
             serviceCollection
                 .AddHttpContextAccessor()
-                .AddConfiguration<AuthCredentialsSettings>(configuration.GetSection("AuthCredentials"))
+                .AddConfiguration<AuthCredentialsOptions>(configuration.GetSection("AuthCredentials"))
                 .AddSingleton<AuthCredentialsExceptionMapper>();
 
             if (registerExceptionHandler)
+            {
                 serviceCollection.AddExceptionHandler<AuthCredentialsExceptionHandler>();
+            }
 
             return serviceCollection
                 .AddScoped<AuthDbContext<TUser>>(serviceProvider => serviceProvider.GetRequiredService<TDbContext>())
+                .AddScoped<IAuthDbContextFactory<TUser>, AuthDbContextFactory<TDbContext, TUser>>()
                 .AddScoped<AuthLockoutGuard<TUser>>()
+                .AddScoped<AuthTwoFactorAttemptGuard<TUser>>()
+                .AddScoped<AuthTransactionRunner<TUser>>()
+                .AddScoped<AuthUserTracker<TUser>>()
+                .AddScoped<AuthCallerTransactionGuard<TUser>>()
                 .AddScoped<IAuthUserService<TUser>, AuthUserService<TUser>>()
-                .AddScoped<IAuthSessionService<TUser>, AuthSessionService<TUser>>()
+                .AddScoped<AuthSessionService<TUser>>()
+                .AddScoped<IAuthSessionService<TUser>>(provider => provider.GetRequiredService<AuthSessionService<TUser>>())
                 .AddScoped<IAuthPasswordService, AuthPasswordService<TUser>>()
-                .AddScoped<IAuthTwoFactorService<TUser>, AuthTwoFactorService<TUser>>()
+                .AddScoped<AuthTwoFactorService<TUser>>()
+                .AddScoped<IAuthTwoFactorService<TUser>>(provider => provider.GetRequiredService<AuthTwoFactorService<TUser>>())
                 .AddScoped<IAuthEmailService, AuthEmailService<TUser>>();
         }
     }

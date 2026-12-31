@@ -12,8 +12,8 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 /// </summary>
 ///
 /// <param name="exceptionMapper">Maps authentication exceptions to error responses.</param>
-/// <param name="messageResolver"> Resolves localized error messages. </param>
-/// <param name="responseWriter"> Writes standardized HTTP error responses. </param>
+/// <param name="messageResolver">Resolves localized error messages.</param>
+/// <param name="responseWriter">Writes standardized HTTP error responses.</param>
 /// <param name="logger">Logs handled exceptions.</param>
 ///
 /// <remarks>

@@ -36,7 +36,7 @@ fields:
       default: User
 
     - name: Permissions
-      description: The permission values written into the token, one claim each. Store `api:users.read` style values only when routes are scoped per application; otherwise store plain values such as `users.read`.
+      description: The permission values written into the token, one claim each. With app scoping on, a token holds only the values with the `{app}:` prefix of the resolved application, without that prefix, and values without a prefix are left out. A user holding `store:products:delete` gets `products:delete` in a token for `store.example.com`, where the store uses it to hide a product, and nothing for `backoffice.example.com`, where `backoffice:products:delete` is the permission that removes a product for good, so that user cannot delete in the backoffice. Without app scoping every value is written as stored, such as `users.read`.
       type: 'string[]'
       default: '[]'
 
@@ -77,3 +77,23 @@ public sealed class AppUser : AuthUser
 ```
 
 <FrontmatterDocs/>
+
+## Type signature
+
+```csharp
+public class AuthUser
+{
+    public int Id { get; set; }
+    public Guid Identifier { get; set; } = Guid.CreateVersion7();
+    public required string Username { get; set; }
+    public required string Email { get; set; }
+    public DateTimeOffset? EmailVerifiedAt { get; set; }
+    public string Password { get; set; } = string.Empty;
+    public List<UserSession> Sessions { get; set; } = [];
+    public string Role { get; set; } = "User";
+    public string[] Permissions { get; set; } = [];
+    public bool IsActive { get; set; } = true;
+    public UserLockout? Lockout { get; set; }
+    public UserTwoFactor? TwoFactor { get; set; }
+}
+```

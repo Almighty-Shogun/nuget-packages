@@ -16,20 +16,24 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 internal static class AuthTimingDefence
 {
     /// <summary>
-    /// The temporary user used for decoy password verification.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private static readonly AuthUser _decoyUser = new() { Username = "decoy", Email = "decoy" };
-
-    /// <summary>
     /// The password hasher used for decoy verification.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     private static readonly PasswordHasher<AuthUser> _decoyHasher = new();
+
+    /// <summary>
+    /// The temporary user used for decoy password verification.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    private static readonly AuthUser _decoyUser = new()
+    {
+        Username = "decoy",
+        Email = "decoy"
+    };
 
     /// <summary>
     /// The lazily initialized decoy hash used to simulate password verification.
@@ -41,6 +45,7 @@ internal static class AuthTimingDefence
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
+    // Static initializers run in declaration order, so this field stays after the two it reads.
     private static readonly string _decoyHash = _decoyHasher.HashPassword(_decoyUser, "decoy");
 
     /// <summary>

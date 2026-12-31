@@ -13,16 +13,7 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 internal static class AuthSessionDefaults
 {
     /// <summary>
-    /// Grace period before a reused refresh token triggers session revocation.
-    /// Reuse within this period is rejected without revoking sessions.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    internal static readonly TimeSpan RotationGrace = TimeSpan.FromSeconds(30);
-
-    /// <summary>
-    /// Maximum attempts to persist session revocations after token reuse.
+    /// The maximum attempts to persist session revocations after token reuse.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
@@ -30,11 +21,42 @@ internal static class AuthSessionDefaults
     internal const int RevocationSaveAttempts = 5;
 
     /// <summary>
-    /// Maximum retries for credential updates and token redemption.
-    /// Lower than <see cref="RevocationSaveAttempts"/> due to password hashing costs.
+    /// The maximum attempts for credential updates and token redemption.
     /// </summary>
+    ///
+    /// <remarks>
+    /// Lower than <see cref="RevocationSaveAttempts"/> due to password hashing costs.
+    /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>Unreleased</since>
     internal const int CredentialWriteAttempts = 3;
+
+    /// <summary>
+    /// The wrong two-factor codes in a row that block the user's codes.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    internal const int TwoFactorFailedAttempts = 5;
+
+    /// <summary>
+    /// The grace period before a reused refresh token triggers session revocation.
+    /// </summary>
+    ///
+    /// <remarks>
+    /// Reuse within this period is rejected without revoking sessions.
+    /// </remarks>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    internal static readonly TimeSpan RotationGrace = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How long the user's two-factor codes stay refused after the last allowed wrong code.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    internal static readonly TimeSpan TwoFactorBlockDuration = TimeSpan.FromMinutes(15);
 }

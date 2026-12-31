@@ -14,6 +14,7 @@
     <Project Path="packages/AlmightyShogun.Serilog/AlmightyShogun.Serilog.csproj" />
     <Project Path="packages/AlmightyShogun.Utils/AlmightyShogun.Utils.csproj" />
     <Project Path="tests/AlmightyShogun.AspNet.Auth/AlmightyShogun.AspNet.Auth.Tests.csproj" />
+    <Project Path="tests/AlmightyShogun.AspNet.Auth.Credentials/AlmightyShogun.AspNet.Auth.Credentials.Tests.csproj" />
     <Project Path="tests/AlmightyShogun.AspNet.Core/AlmightyShogun.AspNet.Core.Tests.csproj" />
     <Project Path="tests/AlmightyShogun.AspNet.Localization/AlmightyShogun.AspNet.Localization.Tests.csproj" />
     <Project Path="tests/AlmightyShogun.AspNet.RequestValidation/AlmightyShogun.AspNet.RequestValidation.Tests.csproj" />

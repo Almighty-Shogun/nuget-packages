@@ -43,7 +43,7 @@ public sealed class UserTwoFactor
     /// <remarks>
     /// Stored encrypted and activated only after enrollment confirmation.
     /// </remarks>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     [Required]
@@ -82,6 +82,22 @@ public sealed class UserTwoFactor
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>
+    /// The number of wrong two-factor codes in a row, including codes still being checked.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    public int FailedAttempts { get; set; }
+
+    /// <summary>
+    /// The time until which two-factor codes are refused, or null if not blocked.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    public DateTimeOffset? BlockedUntil { get; set; }
 
     /// <summary>
     /// The recovery codes associated with this enrollment, including used codes.

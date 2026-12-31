@@ -10,7 +10,7 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 /// Controllers should return identical responses for registered and unregistered email addresses
 /// to avoid account enumeration.
 /// </remarks>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed record ForgotPasswordRequest

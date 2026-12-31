@@ -9,20 +9,11 @@ namespace AlmightyShogun.AspNet.Auth.Credentials;
 /// <remarks>
 /// Password strength is validated by request attributes, not by the service.
 /// </remarks>
-/// 
+///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 public sealed class ChangePasswordRequest
 {
-    /// <summary>
-    /// The user's current password.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    [Required]
-    public string CurrentPassword { get; set; } = string.Empty;
-
     /// <summary>
     /// The new password.
     /// </summary>
@@ -33,6 +24,15 @@ public sealed class ChangePasswordRequest
     [Required]
     [PasswordSecure]
     public string NewPassword { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The user's current password.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    [Required]
+    public string CurrentPassword { get; set; } = string.Empty;
 
     /// <summary>
     /// Confirmation of the new password.
