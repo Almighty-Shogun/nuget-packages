@@ -187,7 +187,7 @@ A package with settings that come from `appsettings.json` gets `docs/{package}/c
 
 ```yaml
 fields:
-    - name: AuthCredentialsSettings
+    - name: AuthCredentialsOptions
       description: The `AuthCredentials` section itself. Every value has a default, so the section may be absent.
       fields:
           - name: PasswordResetLifetime
@@ -197,9 +197,9 @@ fields:
 
           - name: Lockout
             description: The lockout policy of repeated login failures.
-            type: LockoutPolicy
+            type: LockoutOptions
 
-    - name: LockoutPolicy
+    - name: LockoutOptions
       description: The nested `AuthCredentials:Lockout` section.
       fields:
           - name: Enabled
