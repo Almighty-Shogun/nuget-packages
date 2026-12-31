@@ -1,7 +1,7 @@
 ---
 fields:
     - name: User
-      description: The user whose password verified, loaded without their two-factor enrolment, so no secret rides along with it. Populated on both outcomes, so the account can be named without querying again. It is the database entity and serializes with the password hash, the surrogate key, and any loaded sessions, so map it to a DTO before returning it.
+      description: The user whose password verified, read by a tracking query on the application's context once the package has committed, so it carries only the navigations that context includes automatically, and changes to them save with its own `SaveChangesAsync`. A user that context already tracks is returned as that same instance, with the stored values of every property not modified there; a user its query filter hides is attached without its navigations. Populated on both outcomes, so the account can be named without querying again. It is the database entity and serializes with the password hash, the surrogate key, and any loaded sessions, so map it to a DTO before returning it.
       type: TUser
 
     - name: Session
@@ -23,7 +23,9 @@ fields:
 
 What [`LoginAsync`](../services/auth-user-service#loginasync) returns: either the session a correct password opened, or the challenge the account's enabled second factor has to be presented against. Exactly one of `Session` and `Challenge` is populated, and `RequiresTwoFactor` says which.
 
-::: warning
+::: danger
+`User` is the database entity. Never return it from an endpoint: it serializes with the password hash, the surrogate key, and any loaded sessions. Map it to a DTO that exposes only the fields the client needs.
+
 `Challenge` names a sign-in whose password has already verified, so it is a credential in its own right. Put it in the response body rather than in a URL, and never write it to a log.
 :::
 

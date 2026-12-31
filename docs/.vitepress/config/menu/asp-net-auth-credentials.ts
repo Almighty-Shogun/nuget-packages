@@ -36,20 +36,20 @@ export const aspNetAuthCredentials: DefaultTheme.SidebarItem[] = [
         text: 'Results',
         collapsed: false,
         items: [
-            { text: 'AuthLoginResult', link: '/asp-net-auth-credentials/results/auth-login-result' },
-            { text: 'AuthSessionResult', link: '/asp-net-auth-credentials/results/auth-session-result' },
-            { text: 'AuthTwoFactorResult', link: '/asp-net-auth-credentials/results/auth-two-factor-result' }
+            { text: 'AuthLogin', link: '/asp-net-auth-credentials/results/auth-login-result' },
+            { text: 'AuthSession', link: '/asp-net-auth-credentials/results/auth-session-result' },
+            { text: 'AuthTwoFactor', link: '/asp-net-auth-credentials/results/auth-two-factor-result' }
         ]
     },
     {
         text: 'Services',
         collapsed: false,
         items: [
-            { text: 'AuthEmailService', link: '/asp-net-auth-credentials/services/auth-email-service' },
-            { text: 'AuthPasswordService', link: '/asp-net-auth-credentials/services/auth-password-service' },
-            { text: 'AuthSessionService', link: '/asp-net-auth-credentials/services/auth-session-service' },
-            { text: 'AuthTwoFactorService', link: '/asp-net-auth-credentials/services/auth-two-factor-service' },
-            { text: 'AuthUserService', link: '/asp-net-auth-credentials/services/auth-user-service' }
+            { text: 'AuthEmail', link: '/asp-net-auth-credentials/services/auth-email-service' },
+            { text: 'AuthPassword', link: '/asp-net-auth-credentials/services/auth-password-service' },
+            { text: 'AuthSession', link: '/asp-net-auth-credentials/services/auth-session-service' },
+            { text: 'AuthTwoFactor', link: '/asp-net-auth-credentials/services/auth-two-factor-service' },
+            { text: 'AuthUser', link: '/asp-net-auth-credentials/services/auth-user-service' }
         ]
     },
     {

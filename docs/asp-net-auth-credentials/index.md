@@ -4,7 +4,7 @@ Adds username or email and password authentication to ASP.NET Core APIs, storing
 
 Use this package when an API needs first-party accounts instead of an external provider such as Discord or Google. It owns the credential side of that: verifying passwords, rotating refresh sessions, locking accounts after repeated failures, running the forgot-password flow, confirming email addresses, and enrolling a second factor. Issuing and validating the access token itself is left to [ASP.NET Auth](/asp-net-auth/), which this package builds on.
 
-Application code depends on small service contracts rather than one aggregate, so a controller only takes the part of the surface it uses. Every credential failure surfaces as a typed exception that maps to a standardized HTTP error through [ASP.NET Core](/asp-net-core/types/exception-mapper), with the text resolved per language.
+Adopting it means deriving a context from [`AuthDbContext<TUser>`](./types/auth-db-context), generating a migration for its tables, and one registration next to [`AddAuth`](/asp-net-auth/extensions/add-auth). Application code depends on small service contracts rather than one aggregate, so a controller only takes the part of the surface it uses, and every credential failure surfaces as a typed exception that becomes a standardized HTTP error with its text resolved per language.
 
 ## Categories
 
@@ -21,7 +21,7 @@ Application code depends on small service contracts rather than one aggregate, s
 ## Quick Example
 
 ::: danger
-`result.User` is the database entity. Returned as written here, it serializes with the password hash, the surrogate key, and any loaded sessions, so map it to a DTO that exposes only the fields the client needs before returning it.
+`result.User` is the database entity. Never return it from an endpoint: it serializes with the password hash, the surrogate key, and any loaded sessions. Map it to a DTO that exposes only the fields the client needs, as the example does with `DisplayName`.
 :::
 
 ::: code-group
@@ -36,12 +36,16 @@ using AlmightyShogun.AspNet.RequestValidation;
 
 builder.Services
     .AddMessageLocalization(builder.Configuration)
-    .AddHttpErrorResponseWriter()
-    .AddExceptionHandling()
     .AddAuth(builder.Configuration)
     .AddAspNetValidation()
-    .AddDbContext<AppDbContext>(options => ...)
-    .AddAuthCredentials<AppDbContext, AppUser>(builder.Configuration);
+    .AddDbContext<AppDbContext>(options => options.UseSqlServer(builder.Configuration.GetConnectionString("Default")))
+    .AddAuthCredentials<AppDbContext, AppUser>(builder.Configuration)
+    .AddExceptionHandling();
+
+WebApplication app = builder.Build();
+
+app.UseHttpErrorResponses();
+app.UseAspNetValidation();
 ```
 
 ```csharp [AuthController.cs]
@@ -51,35 +55,29 @@ using AlmightyShogun.AspNet.Auth.Credentials;
 
 [ApiController]
 [Route("auth")]
-public sealed class AuthController(
-    IAuthUserService<AppUser> authUsers
-) : ControllerBase
+public sealed class AuthController(IAuthUserService<AppUser> authUsers) : ControllerBase
 {
     [HttpPost("login")]
-    public async Task<ActionResult<AppUser>> Login(LoginRequest request)
+    public async Task<IActionResult> Login(LoginRequest request)
     {
-        AuthLoginResult<AppUser> result = await authUsers
-            .LoginAsync(request, HttpContext);
+        AuthLoginResult<AppUser> result = await authUsers.LoginAsync(request, HttpContext);
 
         if (result.RequiresTwoFactor)
             return Accepted(new { challenge = result.Challenge });
 
         Response.SetRefreshTokenCookie(result.Session.RefreshToken, 30);
 
-        return Ok(result.User);
+        return Ok(new { accessToken = result.Session.AccessToken, displayName = result.User.DisplayName });
     }
 
     [HttpPost("login/two-factor")]
-    public async Task<ActionResult<AppUser>> CompleteTwoFactorLogin(
-        CompleteTwoFactorLoginRequest request
-    )
+    public async Task<IActionResult> CompleteTwoFactorLogin(CompleteTwoFactorLoginRequest request)
     {
-        AuthSessionResult<AppUser> result = await authUsers
-            .CompleteTwoFactorLoginAsync(request, HttpContext);
+        AuthSessionResult<AppUser> result = await authUsers.CompleteTwoFactorLoginAsync(request, HttpContext);
 
         Response.SetRefreshTokenCookie(result.RefreshToken, 30);
 
-        return Ok(result.User);
+        return Ok(new { accessToken = result.AccessToken, displayName = result.User.DisplayName });
     }
 }
 ```
@@ -88,9 +86,7 @@ public sealed class AuthController(
 using Microsoft.EntityFrameworkCore;
 using AlmightyShogun.AspNet.Auth.Credentials;
 
-public sealed class AppDbContext(
-    DbContextOptions<AppDbContext> options
-) : AuthDbContext<AppUser>(options);
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : AuthDbContext<AppUser>(options);
 ```
 
 ```csharp [AppUser.cs]

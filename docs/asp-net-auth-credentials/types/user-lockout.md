@@ -9,7 +9,7 @@ fields:
       type: int
 
     - name: AccessFailedCount
-      description: How many credential checks have failed in a row, counting wrong two-factor codes alongside wrong passwords. It stands at the limit while the lockout it earned runs, and is zeroed by the first attempt made after that lockout has expired, so it counts towards the next lockout rather than a lifetime total. A correct password does not clear it while the account owes a second factor, and does not add to it either; the run survives untouched until that code is accepted.
+      description: How many credential checks have failed in a row, counting wrong two-factor codes and the wrong current passwords of a password change alongside wrong sign-in passwords. It stands at the limit while the lockout it earned runs, and is zeroed by the first attempt made after that lockout has expired, so it counts towards the next lockout rather than a lifetime total. A correct password does not clear it while the account owes a second factor, and does not add to it either; the run survives untouched until that code is accepted.
       type: int
       default: '0'
 
@@ -25,10 +25,10 @@ fields:
 
 # UserLockout
 
-One account's run of failed sign-ins and the lockout it earned. Held in its own table, so a deployment that leaves [lockout](../configuration) disabled never writes here and the user table carries no columns it does not use.
+One account's run of failed sign-ins and the lockout it earned, held in its own table, so a deployment that leaves [lockout](../configuration) disabled never writes here. A row exists only between the first failure and the next completed sign-in or password change, which deletes it rather than zeroing it, and for an account owing a second factor that sign-in completes with the code, not the password. An account with no row has nothing counted against it.
 
 ::: danger
-`UserLockout` is a database entity. Never return it from an endpoint: it carries the surrogate keys and the failed-attempt count, so map it to a DTO that exposes only the fields the client needs. A row exists only between the first failure and the next completed sign-in, which deletes it rather than zeroing it. For an account owing a second factor that is the code, not the password. An account with no row has nothing against it, which is not the same as having been reset.
+`UserLockout` is a database entity. Never return it from an endpoint: it carries the surrogate keys and the failed-attempt count, so map it to a DTO that exposes only the fields the client needs.
 :::
 
 ## Usage
@@ -47,3 +47,16 @@ public sealed class LockoutAdmin(AppDbContext database)
 ```
 
 <FrontmatterDocs/>
+
+## Type signature
+
+```csharp
+public sealed class UserLockout
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public int AccessFailedCount { get; set; }
+    public DateTimeOffset? LockoutEnd { get; set; }
+    public bool IsLocked { get; }
+}
+```

@@ -1,11 +1,11 @@
 ---
 fields:
     - name: Username
-      description: The account name to claim. Refused with `UsernameTakenException` when another account already holds it.
+      description: The account name to claim. Refused with `UsernameTakenException` when it is already another account's username or email address.
       type: string
 
     - name: Email
-      description: The address to claim, checked for a valid shape by `[Email]`. Refused with `EmailTakenException` when another account already holds it.
+      description: The address to claim, checked for a valid shape by `[Email]`. Refused with `EmailTakenException` when it is already another account's email address or username.
       type: string
 
     - name: Password
@@ -15,7 +15,7 @@ fields:
 
 # RegisterRequest
 
-The three values a user may supply about themselves when signing up. It carries no role or permission field on purpose, since anything a client can send there ends up as claims in its own access token.
+The three values a user may supply about themselves when signing up, for [`RegisterAsync`](../services/auth-user-service#registerasync). It carries no role or permission field, so a public sign-up cannot grant itself claims and the account keeps the [`AuthUser`](../types/auth-user) defaults. Its `ToString()` writes `***` in place of `Password`, so logging the record does not leak it.
 
 <FrontmatterDocs/>
 
@@ -24,8 +24,8 @@ The three values a user may supply about themselves when signing up. It carries 
 ```csharp
 public sealed record RegisterRequest
 {
-    public string Username { get; set; } = "";
-    public string Email { get; set; } = "";
-    public string Password { get; set; } = "";
+    public string Username { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
 }
 ```

@@ -8,12 +8,17 @@ fields:
       description: The owning user. Sessions cascade with the user, so deleting an account takes its sessions with it.
       type: int
 
+    - name: TokenKey
+      description: The [`TokenHasher`](../utilities/token-hasher) hash of the key every refresh token of the session starts with, 64 characters and uniquely indexed; the key itself is never stored. The key stays with the session through every rotation, so presenting an older token of the session is recognised as reuse and revokes every session for the user, with no grace period, even seconds after a rotation. Cleared when reuse is detected, so it revokes once. Null on a session whose token carries no key, until its next refresh gives it one.
+      type: string?
+      default: 'null'
+
     - name: RefreshTokenHash
       description: Hash of the current refresh token, uniquely indexed. The token itself is never stored, so a database copy cannot be used to refresh.
       type: string
 
     - name: PreviousRefreshTokenHash
-      description: Hash of the token this one replaced. Presenting it again after the grace period is what identifies a stolen token and revokes every session for the user. Cleared as that fires, so one retired hash triggers detection once.
+      description: Hash of the token this one replaced, indexed but not unique. Presenting it again after the grace period revokes every session for the user, and within it is only refused. Cleared together with `TokenKey` as that fires, so it revokes once; older tokens are recognised by `TokenKey` instead.
       type: string?
       default: 'null'
 
@@ -23,7 +28,7 @@ fields:
       default: 'null'
 
     - name: ExpiresAt
-      description: When the session stops refreshing. Set a refresh window ahead of the moment the session opens and set the same way again on each refresh rather than accumulating, and never past the ceiling set by `AbsoluteSessionLifetimeDays`.
+      description: When the session stops refreshing. Set [`RefreshTokenDays`](/asp-net-auth/configuration) ahead when the session opens and again on each refresh rather than accumulating, and never past the [`AbsoluteSessionLifetimeDays`](../configuration) ceiling.
       type: DateTimeOffset
 
     - name: CreatedAt
@@ -35,7 +40,7 @@ fields:
       type: DateTimeOffset
 
     - name: IsRevoked
-      description: Whether the session was ended deliberately, by logout, a password change, or reuse detection. Revoked rows are kept rather than deleted.
+      description: Whether the session was ended deliberately, by logout, a password change, a password reset, an email change, or reuse detection. Revoked rows are kept rather than deleted.
       type: bool
       default: 'false'
 
@@ -45,7 +50,7 @@ fields:
       default: 'null'
 
     - name: UserAgent
-      description: The raw User-Agent header, kept alongside the parsed values because parsing loses detail that matters when auditing.
+      description: The raw User-Agent header truncated to 512 characters, or null when the request sent none, kept alongside the parsed values for auditing.
       type: string?
       default: 'null'
 
@@ -75,10 +80,10 @@ fields:
 
 # UserSession
 
-One refresh-token session. Created at login and registration, rotated on refresh, and revoked by logout, a password change, or reuse detection.
+One refresh-token session. Created at login and registration, rotated on refresh, and revoked by logout, a password change, a password reset, an email change, or reuse detection.
 
 ::: danger
-`UserSession` is a database entity. Never return it from an endpoint: it carries the current and previous refresh-token hashes and the surrogate keys. Map it to a DTO that exposes only the fields the client needs, such as `Device`, `Browser`, `Os`, and `LastActiveAt` for a session list.
+`UserSession` is a database entity. Never return it from an endpoint: it carries the session key hash, the current and previous refresh-token hashes, and the surrogate keys. Map it to a DTO that exposes only the fields the client needs, such as `Device`, `Browser`, `Os`, and `LastActiveAt` for a session list.
 :::
 
 ## Usage
@@ -99,3 +104,28 @@ public sealed class SessionAuditService(AppDbContext database)
 ```
 
 <FrontmatterDocs/>
+
+## Type signature
+
+```csharp
+public sealed class UserSession
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public string? TokenKey { get; set; }
+    public string RefreshTokenHash { get; set; } = string.Empty;
+    public string? App { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset LastActiveAt { get; set; } = DateTimeOffset.UtcNow;
+    public bool IsRevoked { get; set; }
+    public string? IpAddress { get; set; }
+    public string? UserAgent { get; set; }
+    public string? Device { get; set; }
+    public string? Browser { get; set; }
+    public string? Os { get; set; }
+    public string? PreviousRefreshTokenHash { get; set; }
+    public bool IsExpired { get; }
+    public bool IsActive { get; }
+}
+```

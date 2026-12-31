@@ -30,7 +30,7 @@ fields:
       type: DateTimeOffset
 
     - name: UsedAt
-      description: When the token was spent, or null while it is still usable. Stamped at redemption, when a later request of the same purpose retires it, and, on a registration token, when a change of email is redeemed, whether or not that change moves the account off the address the token names, so the row stays in the table every time.
+      description: When the token was spent, or null while it is still usable. Stamped at redemption, on a change token when the password is changed or reset, and, on a registration token, when a change of email is redeemed, whether or not that change moves the account off the address the token names, so the row stays in the table until the user's next token request deletes it.
       type: DateTimeOffset?
       default: 'null'
 
@@ -41,7 +41,7 @@ fields:
 
 # EmailVerificationToken
 
-One issued email verification, written and spent by [`IAuthEmailService`](../services/auth-email-service). A spent row is kept rather than deleted, so a second click on the same link is refused exactly as an expired one is. Requesting a token retires the user's unspent ones of that purpose, so requests made one after another leave a single live token per `Purpose`; two arriving at once can leave both, since no index enforces the limit.
+One issued email verification, written and spent by [`IAuthEmailService`](../services/auth-email-service). A spent row is kept until the user requests another token, and a second click on the same link is refused exactly as an expired one is. Requesting a token deletes the user's other tokens of that purpose and every used or expired token of the user, so requests made one after another leave a single live token per `Purpose`; two arriving at once can leave both, since no index enforces the limit.
 
 ::: danger
 `EmailVerificationToken` is a database entity. Never return it from an endpoint: it carries the token hash and the surrogate keys, so map it to a DTO that exposes only the fields the client needs. Query it by token hash rather than by the emailed value, which the table never holds; [`TokenHasher.Hash`](../utilities/token-hasher#hash) produces the form `TokenHash` holds.
@@ -59,8 +59,7 @@ public sealed class PendingEmailChangeReader(AppDbContext database)
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
-        EmailVerificationToken? pending = await database
-            .EmailVerificationTokens
+        EmailVerificationToken? pending = await database.EmailVerificationTokens
             .Where(token => token.UserId == userId && token.UsedAt == null)
             .Where(token => token.Purpose == EmailVerificationPurpose.EmailChange)
             .FirstOrDefaultAsync(token => token.ExpiresAt > now);
@@ -71,3 +70,20 @@ public sealed class PendingEmailChangeReader(AppDbContext database)
 ```
 
 <FrontmatterDocs/>
+
+## Type signature
+
+```csharp
+public sealed class EmailVerificationToken
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public string TokenHash { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public EmailVerificationPurpose Purpose { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset ExpiresAt { get; set; }
+    public DateTimeOffset? UsedAt { get; set; }
+    public bool IsActive { get; }
+}
+```

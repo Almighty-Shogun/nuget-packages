@@ -4,15 +4,19 @@ Auth Credentials resolves the message for each of its [exceptions](./exceptions)
 
 ## Auth Messages
 
-Create `messages/{language}/auth.json` for every language the API should support. The code-group labels below use language codes, but each block is the content for that language's `auth.json` file. `locked-out` receives the lockout expiry as `{0}`; every other key takes no parameters, so a `{0}` placed in one of them is written out to the client literally.
+Create `messages/{language}/auth.json` for every language the API should support. `locked-out` receives the lockout expiry as `{0}`; every other key takes no parameters, so a `{0}` placed in one of them is written out to the client literally.
+
+::: warning
+The `auth` file is shared with [ASP.NET Auth](/asp-net-auth/localization), which this package always brings along. Add these keys alongside the ones that page lists rather than replacing the file, or that package's messages resolve to their raw keys.
+:::
 
 ::: code-group
 
-```json [en.json]
+```json [messages/en/auth.json]
 {
     "failed": "These credentials do not match our records.",
     "session-invalid": "This session is no longer valid. Please sign in again.",
-    "session-update-conflict": "Your sessions changed while this was being saved. Please try again.",
+    "session-update-conflict": "Your account changed while this was being processed. Please try again.",
     "two-factor-invalid": "This verification code is incorrect.",
     "two-factor-challenge-invalid": "This sign-in is no longer valid. Please sign in again.",
     "disabled": "This account has been deactivated.",
@@ -23,11 +27,11 @@ Create `messages/{language}/auth.json` for every language the API should support
 }
 ```
 
-```json [nl.json]
+```json [messages/nl/auth.json]
 {
     "failed": "Deze inloggegevens komen niet overeen met onze gegevens.",
     "session-invalid": "Deze sessie is niet langer geldig. Log opnieuw in.",
-    "session-update-conflict": "Je sessies zijn gewijzigd tijdens het opslaan. Probeer het opnieuw.",
+    "session-update-conflict": "Je account is gewijzigd tijdens het verwerken. Probeer het opnieuw.",
     "two-factor-invalid": "Deze verificatiecode is onjuist.",
     "two-factor-challenge-invalid": "Deze inlogpoging is niet langer geldig. Log opnieuw in.",
     "disabled": "Dit account is gedeactiveerd.",
@@ -38,11 +42,11 @@ Create `messages/{language}/auth.json` for every language the API should support
 }
 ```
 
-```json [fr.json]
+```json [messages/fr/auth.json]
 {
     "failed": "Ces identifiants ne correspondent pas à nos données.",
     "session-invalid": "Cette session n'est plus valide. Veuillez vous reconnecter.",
-    "session-update-conflict": "Vos sessions ont changé pendant l'enregistrement. Veuillez réessayer.",
+    "session-update-conflict": "Votre compte a changé pendant le traitement. Veuillez réessayer.",
     "two-factor-invalid": "Ce code de vérification est incorrect.",
     "two-factor-challenge-invalid": "Cette connexion n'est plus valide. Veuillez vous reconnecter.",
     "disabled": "Ce compte a été désactivé.",
@@ -55,17 +59,13 @@ Create `messages/{language}/auth.json` for every language the API should support
 
 :::
 
-::: warning
-The `auth` file is shared with [ASP.NET Auth](/asp-net-auth/localization) when both packages are installed. Add these keys alongside the ones that page lists rather than replacing the file.
-:::
-
 ## Password Messages
 
 Create `messages/{language}/passwords.json` for the password-change and password-reset flows.
 
 ::: code-group
 
-```json [en.json]
+```json [messages/en/passwords.json]
 {
     "mismatch": "The provided passwords do not match.",
     "reused": "The new password must be different from your current password.",
@@ -73,7 +73,7 @@ Create `messages/{language}/passwords.json` for the password-change and password
 }
 ```
 
-```json [nl.json]
+```json [messages/nl/passwords.json]
 {
     "mismatch": "De opgegeven wachtwoorden komen niet overeen.",
     "reused": "Het nieuwe wachtwoord moet anders zijn dan je huidige wachtwoord.",
@@ -81,7 +81,7 @@ Create `messages/{language}/passwords.json` for the password-change and password
 }
 ```
 
-```json [fr.json]
+```json [messages/fr/passwords.json]
 {
     "mismatch": "Les mots de passe saisis ne correspondent pas.",
     "reused": "Le nouveau mot de passe doit être différent de votre mot de passe actuel.",

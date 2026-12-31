@@ -1,6 +1,6 @@
 # TokenHasher
 
-Hashes the tokens the package stores. Refresh tokens, password reset tokens, and recovery codes are all kept as a digest, so this is what turns a token an application holds into the value a row is found by. It is a plain SHA-256 digest rather than a password hash.
+Hashes the tokens the package stores. Refresh tokens, password reset tokens, email verification tokens, two-factor challenges, and recovery codes are all kept as a digest, so this is what turns a token an application holds into the value a row is found by. It is a plain SHA-256 digest rather than a password hash.
 
 ## Hash
 
@@ -20,7 +20,7 @@ public sealed class PasswordResetTokenChecker(AppDbContext database)
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         return database.PasswordResetTokens
-            .Where(stored.UsedAt == null && stored.ExpiresAt > now)
+            .Where(stored => stored.UsedAt == null && stored.ExpiresAt > now)
             .AnyAsync(stored => stored.TokenHash == hash);
     }
 }

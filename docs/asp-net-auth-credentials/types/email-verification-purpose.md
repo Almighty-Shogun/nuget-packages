@@ -15,14 +15,20 @@ List<EmailVerificationToken> live = await database.EmailVerificationTokens
     .Where(token => token.ExpiresAt > now)
     .ToListAsync();
 
-bool awaitingSignupConfirmation = live
-    .Any(token => token.Purpose == EmailVerificationPurpose.Registration);
+bool awaitingSignupConfirmation = live.Any(token => token.Purpose == EmailVerificationPurpose.Registration);
 
 string? pendingAddress = live
     .Where(token => token.Purpose == EmailVerificationPurpose.EmailChange)
     .Select(token => token.Email)
     .FirstOrDefault();
 ```
+
+## Members
+
+| Member | Value | Description |
+|---|---|---|
+| `Registration` | `0` | Confirms the address the account already holds, and is redeemed by [`CompleteVerificationAsync`](../services/auth-email-service#completeverificationasync). |
+| `EmailChange` | `1` | Confirms an address the account asked to move to, and is redeemed by [`CompleteEmailChangeAsync`](../services/auth-email-service#completeemailchangeasync). |
 
 ## Type signature
 

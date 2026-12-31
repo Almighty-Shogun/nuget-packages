@@ -1,6 +1,6 @@
 # AuthDbContext
 
-The EF Core base context the package queries through. An application derives its own context from `AuthDbContext<TUser>`, so credential data shares the application's provider and migrations instead of living in a database of its own, though most credential operations open a transaction of their own on that context and throw `InvalidOperationException` when one is already open, while the ones whose whole write is a single statement or a single save open none and run inside the transaction the application has. Every entity names its own snake_case table, and `OnModelCreating` adds the cascades and the unique indexes on username, email, public identifier, and every token hash. The package ships no migrations, so every table below is created by one generated against the derived context.
+The EF Core base context of the credential tables, which an application derives its own context from so credential data shares the application's provider and migrations instead of living in a database of its own. Every entity names its own snake_case table, and `OnModelCreating` adds the cascades and the unique indexes on username, email, public identifier, session key hash, and every token hash except recovery codes, whose index on `UserTwoFactorId` and `CodeHash` is not unique. The package ships no migrations, so every table below is created by one generated against the derived context, and with SQLite every `DateTimeOffset` needs a value converter, as `AppDbContext.Sqlite.cs` shows, or the timestamp comparisons in the credential queries, such as the lockout checks, throw `InvalidOperationException`.
 
 ## Usage
 
@@ -10,10 +10,23 @@ The EF Core base context the package queries through. An application derives its
 using Microsoft.EntityFrameworkCore;
 using AlmightyShogun.AspNet.Auth.Credentials;
 
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
-    : AuthDbContext<AppUser>(options)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : AuthDbContext<AppUser>(options)
 {
     public DbSet<Project> Projects => Set<Project>();
+}
+```
+
+```csharp [AppDbContext.Sqlite.cs]
+using Microsoft.EntityFrameworkCore;
+using AlmightyShogun.AspNet.Auth.Credentials;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : AuthDbContext<AppUser>(options)
+{
+    public DbSet<Project> Projects => Set<Project>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        => configurationBuilder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>();
 }
 ```
 
@@ -48,8 +61,7 @@ The credential users in `users`, typed as the application's own `TUser`. Login m
 using Microsoft.EntityFrameworkCore;
 using AlmightyShogun.AspNet.Auth.Credentials;
 
-AppUser? user = await database.Users
-    .FirstOrDefaultAsync(candidate => candidate.Email == email);
+AppUser? user = await database.Users.FirstOrDefaultAsync(candidate => candidate.Email == email);
 ```
 
 ### Type signature
@@ -60,7 +72,7 @@ public DbSet<TUser> Users { get; }
 
 ## UserSessions
 
-The refresh-token sessions in `user_sessions`. Query it to show a user their signed-in devices; use [`IAuthSessionService<TUser>`](../services/auth-session-service) to create, rotate, or revoke one.
+The refresh-token sessions in `user_sessions`, uniquely indexed on `RefreshTokenHash` and `TokenKey` and indexed, not uniquely, on `PreviousRefreshTokenHash` for reuse detection. Query it to show a user their signed-in devices; use [`IAuthSessionService<TUser>`](../services/auth-session-service) to create, rotate, or revoke one.
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
@@ -98,7 +110,7 @@ public DbSet<PasswordResetToken> PasswordResetTokens { get; }
 
 ## EmailVerificationTokens
 
-The issued email verifications in `email_verification_tokens`, written and spent by [`IAuthEmailService`](../services/auth-email-service). A row is marked used rather than deleted, whether it is redeemed, retired by a later request of the same purpose, or retired as a registration link when a change of email is completed, so a cleanup job is what eventually removes them. Those stamps are written by an update statement that bypasses the change tracker, so the row in the database carries the new `UsedAt` while an `EmailVerificationToken` you loaded beforehand keeps the one it was read with. Requests made one after another leave one unspent row per user per purpose; two arriving at once can leave more, since no index enforces the limit.
+The issued email verifications in `email_verification_tokens`, written and spent by [`IAuthEmailService`](../services/auth-email-service). A row is marked used rather than deleted, whether it is redeemed, retired as a change link when the password is changed or reset, or retired as a registration link when a change of email is completed. Issuing a token deletes the user's other tokens of that purpose and every used or expired token of the user, so rows accumulate only for users who request no further token, which a cleanup job removes. Those stamps are written by an update statement that bypasses the change tracker, so the row in the database carries the new `UsedAt` while an `EmailVerificationToken` you loaded beforehand keeps the one it was read with. Requests made one after another leave one unspent row per user per purpose; two arriving at once can leave more, since no index enforces the limit.
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
@@ -119,7 +131,7 @@ public DbSet<EmailVerificationToken> EmailVerificationTokens { get; }
 
 ## UserLockouts
 
-The lockout rows in `user_lockouts`, one per account currently failing sign-in. Empty when lockout is disabled, and the row for an account is deleted the moment a sign-in completes, which for an account owing a second factor is when the code is accepted rather than when the password verifies.
+The lockout rows in `user_lockouts`, one per account currently failing sign-in. Empty when lockout is disabled, and the row for an account is deleted the moment a sign-in or a password change completes, which for an account owing a second factor is when the code is accepted rather than when the password verifies.
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
@@ -140,7 +152,7 @@ public DbSet<UserLockout> UserLockouts { get; }
 
 ## UserTwoFactors
 
-The TOTP enrolments in `user_two_factors`, one per user at most. Read it to ask whether a user is enrolled; everything that changes an enrolment goes through [`IAuthTwoFactorService<TUser>`](../services/auth-two-factor-service).
+The TOTP enrolments in `user_two_factors`, one per user at most, each also carrying the user's run of wrong two-factor codes. Read it to ask whether a user is enrolled; everything that changes an enrolment goes through [`IAuthTwoFactorService<TUser>`](../services/auth-two-factor-service).
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
