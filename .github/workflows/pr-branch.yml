@@ -1,8 +1,8 @@
 name: 🧹 Delete merged branch
 
 on:
-    # Runs the workflow from main, never from the pull request's branch.
-    pull_request_target:
+    # Not pull_request_target: GitHub blocks it on public repositories. A branch of this repository still gets a write token.
+    pull_request:
         types: [ closed ]
 
 permissions:
