@@ -1,12 +1,12 @@
 namespace AlmightyShogun.ConsoleCommands;
 
 /// <summary>
-/// Declares alternative names for a console command.
+/// Declares alternative names for a console command or sub-command.
 /// </summary>
 ///
 /// <author>Almighty-Shogun</author>
 /// <since>1.0.0</since>
-[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, Inherited = false)]
 public sealed class AliasAttribute : Attribute
 {
     /// <summary>
@@ -18,7 +18,7 @@ public sealed class AliasAttribute : Attribute
     public IReadOnlyList<string> Aliases { get; }
 
     /// <summary>
-    /// Creates an alias declaration for a console command.
+    /// Creates an alias declaration for a console command or sub-command.
     /// </summary>
     ///
     /// <param name="aliases">The aliases to declare.</param>

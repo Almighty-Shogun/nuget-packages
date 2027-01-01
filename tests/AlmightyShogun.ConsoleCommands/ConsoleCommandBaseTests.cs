@@ -57,6 +57,52 @@ public sealed class ConsoleCommandBaseTests
         Assert.Equal("CollidingCommand declares the command name or alias 'STATUS' more than once.", exception.Message);
     }
 
+    [Fact]
+    public void Constructor_WhenTheCommandHasOnlySubCommands_ExposesItsName()
+    {
+        Type commandType = DynamicCommandAssembly.CreateType(new DynamicCommand("GateCommand", "gate")
+        {
+            HasHandler = false,
+            Aliases = ["g"],
+            SubCommands = [new DynamicSubCommand("OpenAsync", "open")]
+        });
+
+        IConsoleCommand command = Assert.IsAssignableFrom<IConsoleCommand>(Activator.CreateInstance(commandType));
+
+        Assert.Equal("gate", command.Name);
+        Assert.Equal(["g"], command.Aliases);
+    }
+
+    [Theory]
+    [InlineData(
+        "EmptyCommand",
+        "EmptyCommand must define a public instance method named ExecuteAsync or a method with ConsoleSubCommandAttribute."
+    )]
+    [InlineData("RepeatedNameCommand", "RepeatedNameCommand.MapAsync declares the sub-command name or alias 'MAP' more than once.")]
+    [InlineData(
+        "UnbindableCommand",
+        "UnbindableCommand.MapAsync cannot declare the parameter 'stream' of type Stream, because a console argument cannot be "
+        + "converted to it."
+    )]
+    [InlineData(
+        "SpacedExampleCommand",
+        "SpacedExampleCommand.MapAsync declares an empty example argument or one containing whitespace, which Spaces parsing cannot "
+        + "represent."
+    )]
+    [InlineData(
+        "ClassExampleCommand",
+        "ClassExampleCommand declares ExampleAttribute on the class without an ExecuteAsync method for it to match. Declare examples on "
+        + "the sub-command methods instead."
+    )]
+    public void Constructor_WhenASubCommandShapeIsInvalid_ThrowsInvalidOperationException(string typeName, string expected)
+    {
+        Type commandType = DynamicCommandAssembly.CreateType(InvalidSubCommandShapes.Create(typeName));
+
+        InvalidOperationException exception = AssertConstructionFails(commandType);
+
+        Assert.Equal(expected, exception.Message);
+    }
+
     private static InvalidOperationException AssertConstructionFails(Type commandType)
     {
         TargetInvocationException exception = Assert.Throws<TargetInvocationException>(() => Activator.CreateInstance(commandType));

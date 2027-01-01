@@ -22,6 +22,7 @@ export const consoleCommands: DefaultTheme.SidebarItem[] = [
         items: [
             { text: 'Alias', link: '/console-commands/attributes/alias-attribute' },
             { text: 'ConsoleCommand', link: '/console-commands/attributes/console-command-attribute' },
+            { text: 'ConsoleSubCommand', link: '/console-commands/attributes/console-sub-command-attribute' },
             { text: 'Example', link: '/console-commands/attributes/example-attribute' }
         ]
     },
@@ -46,7 +47,8 @@ export const consoleCommands: DefaultTheme.SidebarItem[] = [
             { text: 'ArgumentParsingMode', link: '/console-commands/types/argument-parsing-mode' },
             { text: 'ConsoleCommand', link: '/console-commands/types/console-command' },
             { text: 'ConsoleCommandBase', link: '/console-commands/types/console-command-base' },
-            { text: 'ConsoleCommandErrorEvent', link: '/console-commands/types/console-command-error-event' }
+            { text: 'ConsoleCommandErrorEvent', link: '/console-commands/types/console-command-error-event' },
+            { text: 'ConsoleSubCommand', link: '/console-commands/types/console-sub-command' }
         ]
     },
 ];

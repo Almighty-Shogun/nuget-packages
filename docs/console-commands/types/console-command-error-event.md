@@ -1,7 +1,7 @@
 ---
 fields:
     - name: CommandName
-      description: The name as the user typed it, so a command reached through an alias reports the alias rather than its declared name.
+      description: The command name or alias as the user typed it, so a command reached through an alias reports the alias rather than its declared name. It is the command alone also when a sub-command fails, so `cache clear sessions` reports `cache`.
       type: string
 
     - name: Exception

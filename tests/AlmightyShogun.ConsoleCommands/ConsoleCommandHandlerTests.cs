@@ -323,4 +323,76 @@ public sealed class ConsoleCommandHandlerTests
         Assert.NotSame(dependencies[0], dependencies[1]);
         Assert.All(dependencies, dependency => Assert.True(dependency.IsDisposed));
     }
+
+    [Fact]
+    public async Task StartAsync_WhenASubCommandThrows_RaisesCommandFailedWithTheTypedNameAndKeepsReading()
+    {
+        using CommandHost host = new(typeof(VaultCommand), typeof(EchoCommand));
+        using FakeConsoleInput input = FakeConsoleInput.EndingAfter("VAULT break", "echo after");
+
+        IConsoleCommandHandler handler = host.Handler;
+        List<ConsoleCommandErrorEvent> failures = [];
+
+        handler.CommandFailed += (_, failure) => failures.Add(failure);
+
+        await handler.StartAsync(Token).WaitAsync(_timeout, Token);
+
+        ConsoleCommandErrorEvent raised = Assert.Single(failures);
+
+        Assert.Equal("VAULT", raised.CommandName);
+        Assert.Equal("Broken", Assert.IsType<InvalidOperationException>(raised.Exception).Message);
+        Assert.Equal(new object?[] { "after" }, Assert.Single(host.Probe.Calls));
+
+        LogEntry entry = Assert.Single(host.Logger.Entries);
+
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Equal("The VAULT console command failed", entry.Message);
+    }
+
+    [Fact]
+    public async Task StartAsync_WhenASubCommandLineIsInvalid_LogsItAndKeepsReading()
+    {
+        using CommandHost host = new(typeof(DoorCommand), typeof(UnlockCommand), typeof(EchoCommand));
+        using FakeConsoleInput input = FakeConsoleInput.EndingAfter("door zzzz", "unlock map", "echo after");
+
+        await host.Handler.StartAsync(Token).WaitAsync(_timeout, Token);
+
+        Assert.Equal(new object?[] { "after" }, Assert.Single(host.Probe.Calls));
+        Assert.Equal(2, host.Logger.Entries.Count(entry => entry.Level is LogLevel.Warning));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task StartAsync_WhenASubCommandStopsBecauseOfShutdown_StopsQuietly(bool linked, bool byStartToken)
+    {
+        using CommandHost host = new(typeof(VaultCommand));
+        using FakeConsoleInput input = FakeConsoleInput.BlockingAfter($"vault wait {linked}");
+        using CancellationTokenSource shutdown = new();
+
+        IConsoleCommandHandler handler = host.Handler;
+        var raised = false;
+
+        handler.CommandFailed += (_, _) => raised = true;
+
+        Task run = handler.StartAsync(shutdown.Token);
+
+        await host.Probe.Started.WaitAsync(_timeout, Token);
+
+        if (byStartToken)
+        {
+            await shutdown.CancelAsync();
+        }
+        else
+        {
+            handler.Stop();
+        }
+
+        await run.WaitAsync(_timeout, Token);
+
+        Assert.False(raised);
+        Assert.Empty(host.Logger.Entries);
+    }
 }

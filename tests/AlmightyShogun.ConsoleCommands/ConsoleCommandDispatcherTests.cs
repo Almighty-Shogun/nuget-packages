@@ -406,4 +406,356 @@ public sealed class ConsoleCommandDispatcherTests
 
         Assert.Empty(host.Logger.Entries);
     }
+
+    [Theory]
+    [InlineData("unlock map 5")]
+    [InlineData("UNLOCK MAP 5")]
+    [InlineData("unlock Map 5")]
+    [InlineData("unlock m 5")]
+    [InlineData("unlock M 5")]
+    [InlineData("  unlock \t map\t 5  ")]
+    public async Task DispatchAsync_WhenTheNextWordIsASubCommandOrAliasInAnyCase_RunsItWithTheRemainingWords(string input)
+    {
+        using CommandHost host = new(typeof(UnlockCommand));
+
+        Assert.Null(await host.Dispatcher.DispatchAsync(input, Token));
+
+        Assert.Equal(new object?[] { "map", 5u }, Assert.Single(host.Probe.Calls));
+        Assert.Empty(host.Logger.Entries);
+    }
+
+    [Theory]
+    [InlineData("unlock all")]
+    [InlineData("unlock ALL")]
+    public async Task DispatchAsync_WhenExecuteAsyncCouldTakeTheSubCommandName_RunsTheSubCommand(string input)
+    {
+        using CommandHost host = new(typeof(UnlockCommand));
+
+        await host.Dispatcher.DispatchAsync(input, Token);
+
+        Assert.Equal(new object?[] { "all" }, Assert.Single(host.Probe.Calls));
+    }
+
+    [Theory]
+    [InlineData("unlock", new string[0])]
+    [InlineData("unlock   ", new string[0])]
+    [InlineData("unlock 5 map", new[] { "5", "map" })]
+    [InlineData("unlock maps 5", new[] { "maps", "5" })]
+    [InlineData("unlock mx", new[] { "mx" })]
+    public async Task DispatchAsync_WhenNoSubCommandMatchesTheNextWord_RunsExecuteAsyncWithAllWords(string input, string[] words)
+    {
+        using CommandHost host = new(typeof(UnlockCommand));
+
+        Assert.Null(await host.Dispatcher.DispatchAsync(input, Token));
+
+        object?[] expected = ["unlock", .. words];
+
+        Assert.Equal(expected, Assert.Single(host.Probe.Calls));
+        Assert.Empty(host.Logger.Entries);
+    }
+
+    [Theory]
+    [InlineData("hero level 7")]
+    [InlineData("hero L 7")]
+    public async Task DispatchAsync_WhenTheSubCommandOverridesABaseSubCommand_RunsTheOverride(string input)
+    {
+        using CommandHost host = new(typeof(HeroCommand));
+
+        Assert.Null(await host.Dispatcher.DispatchAsync(input, Token));
+
+        Assert.Equal(new object?[] { "level", 7 }, Assert.Single(host.Probe.Calls));
+        Assert.Empty(host.Logger.Entries);
+    }
+
+    [Theory]
+    [InlineData("self self")]
+    [InlineData("SELF Self")]
+    public async Task DispatchAsync_WhenTheSubCommandIsNamedLikeItsCommand_RunsTheSubCommand(string input)
+    {
+        using CommandHost host = new(typeof(SelfNamedCommand));
+
+        Assert.Null(await host.Dispatcher.DispatchAsync(input, Token));
+
+        Assert.Equal(new object?[] { "self" }, Assert.Single(host.Probe.Calls));
+    }
+
+    [Fact]
+    public async Task DispatchAsync_WhenTheSubCommandEndsInParams_CollectsTheRemainingWords()
+    {
+        using CommandHost host = new(typeof(ProfileCommand));
+
+        await host.Dispatcher.DispatchAsync("profile tag x 1 2", Token);
+        await host.Dispatcher.DispatchAsync("profile tag y", Token);
+
+        Assert.Equal("x", host.Probe.Calls[0][1]);
+        Assert.Equal([1, 2], Assert.IsType<int[]>(host.Probe.Calls[0][2]));
+        Assert.Equal("y", host.Probe.Calls[1][1]);
+        Assert.Empty(Assert.IsType<int[]>(host.Probe.Calls[1][2]));
+        Assert.Empty(host.Logger.Entries);
+    }
+
+    [Theory]
+    [InlineData("profile level 3", 3, 5)]
+    [InlineData("profile level 3 7", 3, 7)]
+    public async Task DispatchAsync_WhenTheSubCommandHasAnOptionalParameter_UsesItsDefaultWhenLeftOut(string input, int level, int bonus)
+    {
+        using CommandHost host = new(typeof(ProfileCommand));
+
+        await host.Dispatcher.DispatchAsync(input, Token);
+
+        Assert.Equal(new object?[] { "level", level, bonus }, Assert.Single(host.Probe.Calls));
+    }
+
+    [Fact]
+    public async Task DispatchAsync_WhenTheSubCommandTakesAToken_PassesTheDispatchToken()
+    {
+        using CommandHost host = new(typeof(ProfileCommand));
+        using CancellationTokenSource source = new();
+
+        await host.Dispatcher.DispatchAsync("profile token hello", source.Token);
+
+        Assert.Equal(new object?[] { "token", "hello", source.Token }, Assert.Single(host.Probe.Calls));
+    }
+
+    [Fact]
+    public async Task DispatchAsync_WhenTheSubCommandIgnoresExtraArguments_RunsWithTheDeclaredOnes()
+    {
+        using CommandHost host = new(typeof(ProfileCommand));
+
+        await host.Dispatcher.DispatchAsync("profile loose 4 extra more", Token);
+
+        Assert.Equal(new object?[] { "loose", 4 }, Assert.Single(host.Probe.Calls));
+        Assert.Empty(host.Logger.Entries);
+    }
+
+    [Fact]
+    public async Task DispatchAsync_WhenOnlyTheCommandIgnoresExtraArguments_RejectsThemForTheSubCommand()
+    {
+        using CommandHost host = new(typeof(ProfileCommand));
+
+        Assert.Null(await host.Dispatcher.DispatchAsync("profile exact 4 extra", Token));
+
+        LogEntry entry = Assert.Single(host.Logger.Entries);
+
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Equal("Invalid number of parameters on command profile exact. Expected 1, got 2", entry.Message);
+        Assert.Empty(host.Probe.Calls);
+    }
+
+    [Theory]
+    [InlineData("unlock map", "Invalid number of parameters on command unlock map. Expected 1, got 0")]
+    [InlineData("unlock M 1 2", "Invalid number of parameters on command unlock map. Expected 1, got 2")]
+    [InlineData("UNLOCK Map 1 2", "Invalid number of parameters on command unlock map. Expected 1, got 2")]
+    [InlineData("profile tag", "Invalid number of parameters on command profile tag. Expected at least 1, got 0")]
+    public async Task DispatchAsync_WhenTheSubCommandArgumentCountIsWrong_LogsTheSubCommandAndDoesNotConstructTheCommand(
+        string input,
+        string expected
+    )
+    {
+        using CommandHost host = new(typeof(UnlockCommand), typeof(ProfileCommand));
+
+        Assert.Null(await host.Dispatcher.DispatchAsync(input, Token));
+
+        LogEntry entry = Assert.Single(host.Logger.Entries);
+
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Equal(expected, entry.Message);
+        Assert.Equal(0, host.Probe.Constructions);
+    }
+
+    [Theory]
+    [InlineData($"unlock map {_secret}", "Cannot convert the value for parameter uid to type UInt32")]
+    [InlineData("unlock map -1", "Cannot convert the value for parameter uid to type UInt32")]
+    [InlineData($"profile tag x 1 {_secret}", "Cannot convert the value for parameter values to type Int32")]
+    [InlineData($"profile paint {_secret}", "Invalid enum value for parameter color. Valid values are: Red, Green")]
+    [InlineData($"unlock map 1 {_secret}", "Invalid number of parameters on command unlock map. Expected 1, got 2")]
+    public async Task DispatchAsync_WhenASubCommandArgumentCannotBeBound_LogsTheParameterAndTypeButNotTheValue(string input, string expected)
+    {
+        using CommandHost host = new(typeof(UnlockCommand), typeof(ProfileCommand));
+
+        Assert.Null(await host.Dispatcher.DispatchAsync(input, Token));
+
+        LogEntry entry = Assert.Single(host.Logger.Entries);
+
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Equal(expected, entry.Message);
+        Assert.DoesNotContain(_secret, entry.Message);
+        Assert.Equal(0, host.Probe.Constructions);
+    }
+
+    [Theory]
+    [InlineData("profile paint green", Color.Green)]
+    [InlineData("profile paint Red", Color.Red)]
+    public async Task DispatchAsync_WhenTheSubCommandArgumentsBind_RunsItWithTheConvertedValues(string input, Color expected)
+    {
+        using CommandHost host = new(typeof(ProfileCommand));
+
+        await host.Dispatcher.DispatchAsync(input, Token);
+
+        Assert.Equal(new object?[] { "paint", expected }, Assert.Single(host.Probe.Calls));
+    }
+
+    [Fact]
+    public async Task DispatchAsync_WhenTheSubCommandReturnsValueTask_AwaitsIt()
+    {
+        using CommandHost host = new(typeof(ProfileCommand));
+
+        Assert.Null(await host.Dispatcher.DispatchAsync("profile value 5", Token));
+
+        Assert.Equal(new object?[] { "value", 5 }, Assert.Single(host.Probe.Calls));
+    }
+
+    [Theory]
+    [InlineData("say map \"a b\" c", new[] { "map", "a b", "c" })]
+    [InlineData("say MAP \"\"", new[] { "map", "" })]
+    [InlineData("say \"map\" x", new[] { "say", "map", "x" })]
+    [InlineData("say \"a b\"", new[] { "say", "a b" })]
+    public async Task DispatchAsync_WhenTheCommandUsesQuotes_MatchesOnlyAnUnquotedSubCommandName(string input, string[] expected)
+    {
+        using CommandHost host = new(typeof(SayCommand));
+
+        await host.Dispatcher.DispatchAsync(input, Token);
+
+        Assert.Equal(expected, Assert.Single(host.Probe.Calls).Cast<string>());
+    }
+
+    [Fact]
+    public async Task DispatchAsync_WhenASubCommandQuoteIsNotClosed_LogsTheSubCommandAndDoesNotRunIt()
+    {
+        using CommandHost host = new(typeof(SayCommand));
+
+        Assert.Null(await host.Dispatcher.DispatchAsync("say map \"a b", Token));
+
+        LogEntry entry = Assert.Single(host.Logger.Entries);
+
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Equal("Invalid arguments on command say map. Unterminated quoted argument.", entry.Message);
+        Assert.Empty(host.Probe.Calls);
+    }
+
+    [Fact]
+    public async Task DispatchAsync_WhenSubCommandsRun_GivesEachItsOwnScopeAndDisposesIt()
+    {
+        using CommandHost host = new(typeof(LedgerCommand));
+
+        await host.Dispatcher.DispatchAsync("ledger show", Token);
+        await host.Dispatcher.DispatchAsync("ledger show", Token);
+
+        ScopedDependency first = Assert.IsType<ScopedDependency>(host.Probe.Calls[0][0]);
+        ScopedDependency second = Assert.IsType<ScopedDependency>(host.Probe.Calls[1][0]);
+
+        Assert.NotSame(first, second);
+        Assert.Equal(false, host.Probe.Calls[0][1]);
+        Assert.True(first.IsDisposed);
+        Assert.True(second.IsDisposed);
+    }
+
+    [Theory]
+    [InlineData("door")]
+    [InlineData("DOOR")]
+    [InlineData("  door \t ")]
+    public async Task DispatchAsync_WhenACommandWithoutExecuteAsyncIsTypedAlone_LogsItsSubCommands(string input)
+    {
+        using CommandHost host = new(typeof(DoorCommand));
+
+        Assert.Null(await host.Dispatcher.DispatchAsync(input, Token));
+
+        IReadOnlyList<LogEntry> entries = host.Logger.Entries;
+
+        Assert.All(entries, entry => Assert.Equal(LogLevel.Information, entry.Level));
+        Assert.Equal(["Sub-commands of door:", "close", "open: Opens the door"], entries.Select(entry => entry.Message));
+        Assert.Equal(0, host.Probe.Constructions);
+    }
+
+    [Theory]
+    [InlineData("opn", "open")]
+    [InlineData("OPN", "open")]
+    [InlineData("clos", "close")]
+    [InlineData("x", "o")]
+    public async Task DispatchAsync_WhenAnUnknownSubCommandIsCloseToOne_LogsAWarningThatSuggestsIt(string word, string suggestion)
+    {
+        using CommandHost host = new(typeof(DoorCommand));
+
+        Assert.Null(await host.Dispatcher.DispatchAsync($"door {word} {_secret}", Token));
+
+        LogEntry entry = Assert.Single(host.Logger.Entries);
+
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Equal($"{word} is not a sub-command of door. Did you mean {suggestion}?", entry.Message);
+        Assert.DoesNotContain(_secret, entry.Message);
+        Assert.Equal(0, host.Probe.Constructions);
+    }
+
+    [Theory]
+    [InlineData("zzzz")]
+    [InlineData("xy")]
+    [InlineData("shut")]
+    public async Task DispatchAsync_WhenAnUnknownSubCommandIsFarFromEveryOne_LogsAWarningWithoutASuggestion(string word)
+    {
+        using CommandHost host = new(typeof(DoorCommand));
+
+        Assert.Null(await host.Dispatcher.DispatchAsync($"door {word} {_secret}", Token));
+
+        LogEntry entry = Assert.Single(host.Logger.Entries);
+
+        Assert.Equal(LogLevel.Warning, entry.Level);
+        Assert.Equal($"{word} is not a sub-command of door", entry.Message);
+        Assert.DoesNotContain(_secret, entry.Message);
+        Assert.Equal(0, host.Probe.Constructions);
+    }
+
+    [Theory]
+    [InlineData(64, false)]
+    [InlineData(65, true)]
+    [InlineData(1_000_000, true)]
+    public async Task DispatchAsync_WhenAnUnknownSubCommandIsLong_LogsAtMost64CharactersOfIt(int length, bool cut)
+    {
+        using CommandHost host = new(typeof(DoorCommand));
+        string word = new('q', length);
+
+        await host.Dispatcher.DispatchAsync($"door {word}", Token);
+
+        string expectedWord = cut ? $"{new string('q', 64)}..." : word;
+
+        Assert.Equal($"{expectedWord} is not a sub-command of door", Assert.Single(host.Logger.Entries).Message);
+    }
+
+    [Theory]
+    [InlineData("vault break", "vault")]
+    [InlineData("VAULT Break", "VAULT")]
+    [InlineData("Vault b", "Vault")]
+    public async Task DispatchAsync_WhenTheSubCommandThrows_LogsTheErrorAndReturnsTheFailureWithTheTypedName(string input, string commandName)
+    {
+        using CommandHost host = new(typeof(VaultCommand));
+
+        ConsoleCommandErrorEvent? failure = await host.Dispatcher.DispatchAsync(input, Token);
+
+        Assert.NotNull(failure);
+        Assert.Equal(commandName, failure.CommandName);
+        Assert.Equal("Broken", Assert.IsType<InvalidOperationException>(failure.Exception).Message);
+
+        LogEntry entry = Assert.Single(host.Logger.Entries);
+
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Equal($"The {commandName} console command failed", entry.Message);
+        Assert.Same(failure.Exception, entry.Exception);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DispatchAsync_WhenTheSubCommandStopsBecauseOfShutdown_ThrowsCancellationWithoutLogging(bool linked)
+    {
+        using CommandHost host = new(typeof(VaultCommand));
+        using CancellationTokenSource shutdown = new();
+
+        Task<ConsoleCommandErrorEvent?> dispatch = host.Dispatcher.DispatchAsync($"vault wait {linked}", shutdown.Token);
+
+        await host.Probe.Started.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        await shutdown.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => dispatch.WaitAsync(TimeSpan.FromSeconds(10), Token));
+
+        Assert.Empty(host.Logger.Entries);
+    }
 }

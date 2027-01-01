@@ -262,6 +262,82 @@ public sealed class ConsoleCommandExtensionsTests
         Assert.Empty(logger.Entries);
     }
 
+    [Fact]
+    public async Task RegisterConsoleCommands_WhenACommandHasOnlySubCommands_RegistersAndDispatchesIt()
+    {
+        RecordingLogger<ConsoleCommandHandler> logger = new();
+        ServiceCollection services = new();
+
+        services.AddSingleton<ILogger<ConsoleCommandHandler>>(logger);
+        services.RegisterConsoleCommands([
+            DynamicCommandAssembly.Create(new DynamicCommand("GateCommand", "gate")
+            {
+                HasHandler = false,
+                SubCommands = [new DynamicSubCommand("OpenAsync", "open") { Parameters = [new DynamicParameter("count", typeof(int))] }]
+            })
+        ]).AddConsoleCommands();
+
+        ConsoleCommandDescriptor descriptor = Assert.Single(Descriptors(services));
+
+        Assert.Null(descriptor.HandlerMethod);
+        Assert.Equal("open", Assert.Single(descriptor.SubCommands).Name);
+
+        await using ServiceProvider provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+
+        ConsoleCommandErrorEvent? failure = await provider.GetRequiredService<ConsoleCommandDispatcher>()
+            .DispatchAsync("GATE open 3", TestContext.Current.CancellationToken);
+
+        Assert.Null(failure);
+        Assert.Empty(logger.Entries);
+    }
+
+    [Fact]
+    public void RegisterConsoleCommands_WhenASubCommandIsNamedLikeAnotherCommand_RegistersBoth()
+    {
+        ServiceCollection services = new();
+
+        services.RegisterConsoleCommands([
+            DynamicCommandAssembly.Create(
+                new DynamicCommand("GateCommand", "gate") { SubCommands = [new DynamicSubCommand("OpenAsync", "open")] },
+                new DynamicCommand("OpenCommand", "open")
+            )
+        ]);
+
+        Assert.Equal(["gate", "open"], Descriptors(services).Select(descriptor => descriptor.Name).Order());
+    }
+
+    [Theory]
+    [InlineData(
+        "EmptyCommand",
+        "EmptyCommand must define a public instance method named ExecuteAsync or a method with ConsoleSubCommandAttribute."
+    )]
+    [InlineData("RepeatedNameCommand", "RepeatedNameCommand.MapAsync declares the sub-command name or alias 'MAP' more than once.")]
+    [InlineData(
+        "UnbindableCommand",
+        "UnbindableCommand.MapAsync cannot declare the parameter 'stream' of type Stream, because a console argument cannot be "
+        + "converted to it."
+    )]
+    [InlineData(
+        "SpacedExampleCommand",
+        "SpacedExampleCommand.MapAsync declares an empty example argument or one containing whitespace, which Spaces parsing cannot "
+        + "represent."
+    )]
+    [InlineData(
+        "ClassExampleCommand",
+        "ClassExampleCommand declares ExampleAttribute on the class without an ExecuteAsync method for it to match. Declare examples on "
+        + "the sub-command methods instead."
+    )]
+    public void RegisterConsoleCommands_WhenASubCommandShapeIsInvalid_ThrowsInvalidOperationException(string typeName, string expected)
+    {
+        Assembly assembly = DynamicCommandAssembly.Create(InvalidSubCommandShapes.Create(typeName));
+        ServiceCollection services = new();
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => services.RegisterConsoleCommands([assembly]));
+
+        Assert.Equal(expected, exception.Message);
+        Assert.Empty(services);
+    }
+
     private static ConsoleCommandDescriptor[] Descriptors(IServiceCollection services) =>
     [
         .. services

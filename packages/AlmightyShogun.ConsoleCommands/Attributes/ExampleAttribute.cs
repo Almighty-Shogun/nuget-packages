@@ -3,12 +3,12 @@ using System.Globalization;
 namespace AlmightyShogun.ConsoleCommands;
 
 /// <summary>
-/// Declares example arguments for a console command.
+/// Declares example arguments for a console command or sub-command.
 /// </summary>
 ///
 /// <author>Almighty-Shogun</author>
 /// <since>1.0.0</since>
-[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, Inherited = false)]
 public sealed class ExampleAttribute : Attribute
 {
     /// <summary>
@@ -50,8 +50,7 @@ public sealed class ExampleAttribute : Attribute
             .. args.Select(static argument => argument switch
             {
                 null => string.Empty,
-                IFormattable formattable =>
-                    formattable.ToString(null, CultureInfo.InvariantCulture),
+                IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
                 _ => argument.ToString() ?? string.Empty
             })
         ];

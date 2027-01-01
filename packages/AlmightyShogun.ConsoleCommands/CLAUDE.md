@@ -21,5 +21,9 @@ Reads console input on a background thread and dispatches each line to an attrib
 - A console read cannot be cancelled, so a dedicated reader thread reads one line per request and can outlive
   `StartAsync` until that read returns. Only the thread disposes its semaphore and token source; never dispose
   them in `StartAsync`, or the running thread can use them after disposal. `_readerThread` blocks a new start until the old reader ends.
-- Registration stores one `ConsoleCommandDescriptor` singleton per command, with the validated handler method and
-  parsing mode; the dispatcher binds and invokes from it.
+- Registration stores one `ConsoleCommandDescriptor` singleton per command, with the validated handler method (`null`
+  when the class has only sub-commands), its sub-commands, its formatted example and parsing mode; the dispatcher binds
+  and invokes from it.
+- The word after the command name is matched raw, before argument parsing, against the sub-command names and aliases.
+  A match always wins over `ExecuteAsync`, so an unquoted word equal to a sub-command name or alias can never reach
+  `ExecuteAsync` as its first argument; quoting it in `Quotes` mode passes it to `ExecuteAsync`.

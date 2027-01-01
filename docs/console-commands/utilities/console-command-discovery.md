@@ -4,7 +4,7 @@ Reads the metadata of every command declared in an assembly, without constructin
 
 ## GetAllCommands
 
-Builds the metadata for each command class, reading the class attributes and the parameters of its `ExecuteAsync` method. A class that breaks a rule listed under [malformed commands](../extensions/register-console-commands#malformed-commands) throws the same exception [`RegisterConsoleCommands`](../extensions/register-console-commands) does, except for names and aliases claimed by more than one command, which this does not check.
+Builds the metadata for each command class, reading the attributes of the class and of its [sub-command](../attributes/console-sub-command-attribute) methods, and the parameters of those methods and of `ExecuteAsync`. The sub-commands are listed on `SubCommands` of each [`ConsoleCommand`](../types/console-command). A class that breaks a rule listed under [malformed commands](../extensions/register-console-commands#malformed-commands) throws the same exception [`RegisterConsoleCommands`](../extensions/register-console-commands) does, except for names and aliases claimed by more than one command, which this does not check.
 
 The overload taking no argument scans the calling assembly. Pass assemblies explicitly when the commands live in another project; an empty array yields nothing.
 
@@ -26,6 +26,11 @@ public sealed class HelpCommand : ConsoleCommandBase
             if (command.Description is not null)
             {
                 Console.WriteLine($"    {command.Description}");
+            }
+
+            foreach (ConsoleSubCommand subCommand in command.SubCommands)
+            {
+                Console.WriteLine($"  {subCommand.Usage}");
             }
         }
 

@@ -34,4 +34,23 @@ public sealed class ConsoleCommandTests
 
         Assert.Equal(expected, command.Example);
     }
+
+    [Fact]
+    public void Constructor_WhenNoSubCommandsAreGiven_HasAnEmptyList()
+    {
+        ConsoleCommand command = new("status", null, [], "", null);
+
+        Assert.Empty(command.SubCommands);
+    }
+
+    [Fact]
+    public void Constructor_WhenGivenSubCommands_KeepsThemInOrder()
+    {
+        ConsoleSubCommand first = new("status", "all", null, [], "", null);
+        ConsoleSubCommand second = new("status", "map", null, [], "", null);
+
+        ConsoleCommand command = new("status", null, [], "", null, [first, second]);
+
+        Assert.Equal([first, second], command.SubCommands);
+    }
 }

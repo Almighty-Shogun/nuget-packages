@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace AlmightyShogun.ConsoleCommands.Tests;
 
 public sealed class AliasAttributeTests
@@ -58,5 +60,21 @@ public sealed class AliasAttributeTests
 
         Assert.Equal("aliases", exception.ParamName);
         Assert.StartsWith($"Alias '{second}' is declared more than once.", exception.Message);
+    }
+
+    [Fact]
+    public void AttributeUsage_WhenRead_AllowsClassesAndMethods()
+    {
+        AttributeUsageAttribute usage = typeof(AliasAttribute).GetCustomAttribute<AttributeUsageAttribute>()!;
+
+        Assert.Equal(AttributeTargets.Class | AttributeTargets.Method, usage.ValidOn);
+    }
+
+    [Fact]
+    public void Constructor_WhenDeclaredOnASubCommandMethod_KeepsItsAliases()
+    {
+        MethodInfo method = typeof(UnlockCommand).GetMethod(nameof(UnlockCommand.UnlockMapAsync))!;
+
+        Assert.Equal(["m"], method.GetCustomAttribute<AliasAttribute>()!.Aliases);
     }
 }
