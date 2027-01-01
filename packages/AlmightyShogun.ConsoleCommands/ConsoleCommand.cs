@@ -49,6 +49,14 @@ public sealed class ConsoleCommand
     public IReadOnlyList<string> Aliases { get; }
 
     /// <summary>
+    /// Gets the sub-commands sorted by name, or an empty list when the command has none.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    public IReadOnlyList<ConsoleSubCommand> SubCommands { get; }
+
+    /// <summary>
     /// Creates console command metadata.
     /// </summary>
     ///
@@ -57,15 +65,24 @@ public sealed class ConsoleCommand
     /// <param name="aliases">The command aliases.</param>
     /// <param name="usage">The usage text without the command name.</param>
     /// <param name="example">The example arguments without the command name, if any.</param>
+    /// <param name="subCommands">The sub-commands, or <c>null</c> when the command has none.</param>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>1.0.0</since>
-    internal ConsoleCommand(string name, string? description, IReadOnlyList<string> aliases, string usage, string? example)
+    internal ConsoleCommand(
+        string name,
+        string? description,
+        IReadOnlyList<string> aliases,
+        string usage,
+        string? example,
+        IReadOnlyList<ConsoleSubCommand>? subCommands = null
+    )
     {
         Name = name;
         Description = description;
         Aliases = aliases;
         Usage = string.IsNullOrWhiteSpace(usage) ? name : $"{name} {usage}";
         Example = string.IsNullOrWhiteSpace(example) ? null : $"{name} {example}";
+        SubCommands = subCommands ?? [];
     }
 }

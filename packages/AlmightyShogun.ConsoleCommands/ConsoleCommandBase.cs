@@ -46,10 +46,10 @@ public abstract class ConsoleCommandBase : IConsoleCommand
     /// </summary>
     ///
     /// <exception cref="ArgumentException">
-    /// Thrown when the command attribute declares a blank name or alias, one that contains whitespace, or the same alias twice.
+    /// Thrown when a command or sub-command attribute declares a blank name or alias, one with whitespace, or the same alias twice.
     /// </exception>
     /// <exception cref="ArgumentNullException">
-    /// Thrown when the command attribute declares a <c>null</c> name or alias.
+    /// Thrown when a command or sub-command attribute declares a <c>null</c> name or alias.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the derived command does not satisfy the required command shape.

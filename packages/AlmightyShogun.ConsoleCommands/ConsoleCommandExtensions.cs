@@ -40,10 +40,10 @@ public static class ConsoleCommandExtensions
         /// <returns>The service collection.</returns>
         ///
         /// <exception cref="ArgumentException">
-        /// Thrown when a command attribute declares a blank name or alias, one that contains whitespace, or the same alias twice.
+        /// Thrown when a command or sub-command attribute declares a blank name or alias, one with whitespace, or the same alias twice.
         /// </exception>
         /// <exception cref="ArgumentNullException">
-        /// Thrown when a command attribute declares a <c>null</c> name, alias or example.
+        /// Thrown when a command or sub-command attribute declares a <c>null</c> name, alias or example.
         /// </exception>
         /// <exception cref="InvalidOperationException">
         /// Thrown when a discovered command or its example is invalid or when a command name or alias is claimed by multiple
@@ -64,10 +64,10 @@ public static class ConsoleCommandExtensions
         /// <returns>The service collection.</returns>
         ///
         /// <exception cref="ArgumentException">
-        /// Thrown when a command attribute declares a blank name or alias, one that contains whitespace, or the same alias twice.
+        /// Thrown when a command or sub-command attribute declares a blank name or alias, one with whitespace, or the same alias twice.
         /// </exception>
         /// <exception cref="ArgumentNullException">
-        /// Thrown when a command attribute declares a <c>null</c> name, alias or example.
+        /// Thrown when a command or sub-command attribute declares a <c>null</c> name, alias or example.
         /// </exception>
         /// <exception cref="InvalidOperationException">
         /// Thrown when a discovered command or its example is invalid or when a command name or alias is claimed by multiple
@@ -114,9 +114,6 @@ public static class ConsoleCommandExtensions
                 if (registeredTypes.Contains(commandType)) continue;
 
                 ConsoleCommandDescriptor descriptor = CommandMetadata.Describe(commandType);
-
-                // Describing the public metadata validates the [Example], so an invalid example stops startup too.
-                _ = ConsoleCommandDiscovery.Describe(descriptor);
 
                 Claim(descriptor.Name, commandType, claimedNames);
 

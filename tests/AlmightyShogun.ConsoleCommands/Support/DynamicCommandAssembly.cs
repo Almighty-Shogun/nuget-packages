@@ -62,7 +62,16 @@ public static class DynamicCommandAssembly
         }
 
         DefineConstructor(type);
-        DefineHandler(type, command.Parameters);
+
+        if (command.HasHandler)
+        {
+            DefineMethod(type, "ExecuteAsync", command.Parameters);
+        }
+
+        foreach (DynamicSubCommand subCommand in command.SubCommands)
+        {
+            DefineSubCommand(type, subCommand);
+        }
 
         type.CreateType();
     }
@@ -79,10 +88,30 @@ public static class DynamicCommandAssembly
         generator.Emit(OpCodes.Ret);
     }
 
-    private static void DefineHandler(TypeBuilder type, DynamicParameter[] parameters)
+    private static void DefineSubCommand(TypeBuilder type, DynamicSubCommand subCommand)
+    {
+        MethodBuilder method = DefineMethod(type, subCommand.MethodName, subCommand.Parameters);
+
+        method.SetCustomAttribute(Attribute<ConsoleSubCommandAttribute>(
+            [typeof(string), typeof(string), typeof(bool)],
+            [subCommand.Name, subCommand.Description, false]
+        ));
+
+        if (subCommand.Aliases.Length > 0)
+        {
+            method.SetCustomAttribute(Attribute<AliasAttribute>([typeof(string[])], [subCommand.Aliases]));
+        }
+
+        if (subCommand.Example is not null)
+        {
+            method.SetCustomAttribute(Attribute<ExampleAttribute>([typeof(object[])], [subCommand.Example]));
+        }
+    }
+
+    private static MethodBuilder DefineMethod(TypeBuilder type, string name, DynamicParameter[] parameters)
     {
         MethodBuilder method = type.DefineMethod(
-            "ExecuteAsync",
+            name,
             MethodAttributes.Public,
             typeof(Task),
             [.. parameters.Select(parameter => parameter.Type)]
@@ -104,6 +133,8 @@ public static class DynamicCommandAssembly
 
         generator.Emit(OpCodes.Call, typeof(Task).GetProperty(nameof(Task.CompletedTask))!.GetMethod!);
         generator.Emit(OpCodes.Ret);
+
+        return method;
     }
 
     private static CustomAttributeBuilder Attribute<TAttribute>(Type[] parameterTypes, object?[] arguments)

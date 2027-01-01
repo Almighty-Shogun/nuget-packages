@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Globalization;
 
 namespace AlmightyShogun.ConsoleCommands.Tests;
@@ -47,5 +48,21 @@ public sealed class ExampleAttributeTests
 
         Assert.Empty(attribute.Arguments);
         Assert.Equal(string.Empty, attribute.Example);
+    }
+
+    [Fact]
+    public void AttributeUsage_WhenRead_AllowsClassesAndMethods()
+    {
+        AttributeUsageAttribute usage = typeof(ExampleAttribute).GetCustomAttribute<AttributeUsageAttribute>()!;
+
+        Assert.Equal(AttributeTargets.Class | AttributeTargets.Method, usage.ValidOn);
+    }
+
+    [Fact]
+    public void Constructor_WhenDeclaredOnASubCommandMethod_KeepsItsExample()
+    {
+        MethodInfo method = typeof(UnlockCommand).GetMethod(nameof(UnlockCommand.UnlockMapAsync))!;
+
+        Assert.Equal("5", method.GetCustomAttribute<ExampleAttribute>()!.Example);
     }
 }

@@ -84,7 +84,9 @@ internal sealed class ConsoleCommandDispatcher
     /// <param name="input">The non-empty input line to dispatch.</param>
     /// <param name="cancellationToken">The cancellation token forwarded to the command.</param>
     ///
-    /// <returns>The command failure, or <c>null</c> when the command ran or the line was rejected with a warning.</returns>
+    /// <returns>
+    /// The command failure, or <c>null</c> when the command ran, its sub-commands were listed, or the line was rejected with a warning.
+    /// </returns>
     ///
     /// <exception cref="OperationCanceledException">
     /// The operation was canceled.
@@ -108,13 +110,88 @@ internal sealed class ConsoleCommandDispatcher
             return null;
         }
 
-        if (!TryParseArguments(descriptor, argumentText, out string[] arguments))
+        string subCommandText = argumentText.TrimStart();
+
+        int subCommandSeparatorIndex = subCommandText.AsSpan().IndexOfAnyWhiteSpace();
+        string subCommandName = subCommandSeparatorIndex < 0 ? subCommandText : subCommandText[..subCommandSeparatorIndex];
+
+        if (FindSubCommand(descriptor, subCommandName) is { } subCommand)
+        {
+            string subCommandArgumentText = subCommandSeparatorIndex < 0 ? string.Empty : subCommandText[(subCommandSeparatorIndex + 1)..];
+
+            return await RunAsync(
+                commandName,
+                descriptor,
+                $"{descriptor.Name} {subCommand.Name}",
+                subCommand.HandlerMethod,
+                subCommand.IgnoreExtraArgs,
+                subCommandArgumentText,
+                cancellationToken
+            );
+        }
+
+        if (descriptor.HandlerMethod is { } handlerMethod)
+        {
+            return await RunAsync(
+                commandName,
+                descriptor,
+                descriptor.Name,
+                handlerMethod,
+                descriptor.IgnoreExtraArgs,
+                argumentText,
+                cancellationToken
+            );
+        }
+
+        if (subCommandName.Length is 0)
+        {
+            LogSubCommands(descriptor);
+        }
+        else
+        {
+            LogUnknownSubCommand(descriptor, subCommandName);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Parses, binds and invokes one command or sub-command handler in its own scope.
+    /// </summary>
+    ///
+    /// <param name="commandName">The command name or alias as typed.</param>
+    /// <param name="descriptor">The command descriptor.</param>
+    /// <param name="displayName">The name logged for argument errors, with the sub-command name for a sub-command.</param>
+    /// <param name="handlerMethod">The <c>ExecuteAsync</c> or sub-command method.</param>
+    /// <param name="ignoreExtraArgs">Whether arguments beyond the handler parameters are ignored.</param>
+    /// <param name="argumentText">The text after the command or sub-command name.</param>
+    /// <param name="cancellationToken">The cancellation token forwarded to the handler.</param>
+    ///
+    /// <returns>The command failure, or <c>null</c> when the handler ran or the line was rejected with a warning.</returns>
+    ///
+    /// <exception cref="OperationCanceledException">
+    /// The operation was canceled.
+    /// </exception>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private async Task<ConsoleCommandErrorEvent?> RunAsync(
+        string commandName,
+        ConsoleCommandDescriptor descriptor,
+        string displayName,
+        MethodInfo handlerMethod,
+        bool ignoreExtraArgs,
+        string argumentText,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!TryParseArguments(displayName, descriptor.ArgumentParsing, argumentText, out string[] arguments))
             return null;
 
-        ParameterInfo[] parameters = descriptor.HandlerMethod.GetParameters();
+        ParameterInfo[] parameters = handlerMethod.GetParameters();
         ParameterInfo[] argumentParameters = CommandMetadata.GetArgumentParameters(parameters);
 
-        if (!TryBindArguments(descriptor, argumentParameters, arguments, out object?[] values))
+        if (!TryBindArguments(displayName, ignoreExtraArgs, argumentParameters, arguments, out object?[] values))
             return null;
 
         object?[] invocationValues = argumentParameters.Length < parameters.Length ? [.. values, cancellationToken] : values;
@@ -125,7 +202,7 @@ internal sealed class ConsoleCommandDispatcher
 
             object command = scope.ServiceProvider.GetRequiredService(descriptor.ImplementationType);
 
-            await InvokeAsync(descriptor.HandlerMethod, command, invocationValues);
+            await InvokeAsync(handlerMethod, command, invocationValues);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -185,9 +262,9 @@ internal sealed class ConsoleCommandDispatcher
     {
         if (!_logger.IsEnabled(LogLevel.Warning)) return;
 
-        string? suggestion = FindClosestCommand(commandName);
+        string? suggestion = FindClosest(commandName, _commands.Keys);
 
-        string loggedName = commandName.Length <= _maxLoggedNameLength ? commandName : $"{commandName[.._maxLoggedNameLength]}...";
+        string loggedName = CutForLog(commandName);
 
         if (suggestion is null)
         {
@@ -204,26 +281,88 @@ internal sealed class ConsoleCommandDispatcher
     }
 
     /// <summary>
-    /// Attempts to split the argument text by the command's parsing mode, logging a warning when it is malformed.
+    /// Logs the sub-commands of a command, each with its description.
     /// </summary>
     ///
     /// <param name="descriptor">The command descriptor.</param>
-    /// <param name="argumentText">The text after the command name.</param>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private void LogSubCommands(ConsoleCommandDescriptor descriptor)
+    {
+        if (!_logger.IsEnabled(LogLevel.Information)) return;
+
+        _logger.LogInformation("Sub-commands of {CommandName:c}:", descriptor.Name);
+
+        foreach (ConsoleSubCommandDescriptor subCommand in descriptor.SubCommands)
+        {
+            if (string.IsNullOrWhiteSpace(subCommand.Description))
+            {
+                _logger.LogInformation("{SubCommandName:c}", subCommand.Name);
+            }
+            else
+            {
+                _logger.LogInformation("{SubCommandName:c}: {Description}", subCommand.Name, subCommand.Description);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Logs an unknown sub-command name, with the closest sub-command name or alias when one is close enough.
+    /// </summary>
+    ///
+    /// <param name="descriptor">The command descriptor.</param>
+    /// <param name="subCommandName">The unknown sub-command name; only its first characters are logged.</param>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private void LogUnknownSubCommand(ConsoleCommandDescriptor descriptor, string subCommandName)
+    {
+        if (!_logger.IsEnabled(LogLevel.Warning)) return;
+
+        IEnumerable<string> candidates = descriptor.SubCommands.SelectMany(subCommand => subCommand.Aliases.Prepend(subCommand.Name));
+
+        string? suggestion = FindClosest(subCommandName, candidates);
+
+        string loggedName = CutForLog(subCommandName);
+
+        if (suggestion is null)
+        {
+            _logger.LogWarning("{SubCommandName:y} is not a sub-command of {CommandName:c}", loggedName, descriptor.Name);
+        }
+        else
+        {
+            _logger.LogWarning(
+                "{SubCommandName:y} is not a sub-command of {CommandName:c}. Did you mean {Suggestion:c}?",
+                loggedName,
+                descriptor.Name,
+                suggestion
+            );
+        }
+    }
+
+    /// <summary>
+    /// Attempts to split the argument text by the command's parsing mode, logging a warning when it is malformed.
+    /// </summary>
+    ///
+    /// <param name="commandName">The name logged when parsing fails.</param>
+    /// <param name="parsingMode">The parsing mode of the command.</param>
+    /// <param name="argumentText">The text after the command or sub-command name.</param>
     /// <param name="arguments">The parsed arguments, or an empty array when parsing fails.</param>
     ///
     /// <returns><c>true</c> if the arguments were parsed; otherwise, <c>false</c>.</returns>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>Unreleased</since>
-    private bool TryParseArguments(ConsoleCommandDescriptor descriptor, string argumentText, out string[] arguments)
+    private bool TryParseArguments(string commandName, ArgumentParsingMode parsingMode, string argumentText, out string[] arguments)
     {
         try
         {
-            arguments = descriptor.ArgumentParsing switch
+            arguments = parsingMode switch
             {
                 ArgumentParsingMode.Spaces => argumentText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries),
                 ArgumentParsingMode.Quotes => TokenizeQuoted(argumentText),
-                _ => throw new InvalidOperationException($"Unknown argument parsing mode: {descriptor.ArgumentParsing}")
+                _ => throw new InvalidOperationException($"Unknown argument parsing mode: {parsingMode}")
             };
 
             return true;
@@ -232,7 +371,7 @@ internal sealed class ConsoleCommandDispatcher
         {
             if (_logger.IsEnabled(LogLevel.Warning))
             {
-                _logger.LogWarning("Invalid arguments on command {Name:c}. {Reason}", descriptor.Name, exception.Message);
+                _logger.LogWarning("Invalid arguments on command {Name:c}. {Reason}", commandName, exception.Message);
             }
 
             arguments = [];
@@ -245,7 +384,8 @@ internal sealed class ConsoleCommandDispatcher
     /// Attempts to bind the arguments to the handler parameters, logging a warning when the count or a value is invalid.
     /// </summary>
     ///
-    /// <param name="descriptor">The command descriptor.</param>
+    /// <param name="commandName">The name logged when the argument count is invalid.</param>
+    /// <param name="ignoreExtraArgs">Whether arguments beyond the handler parameters are ignored.</param>
     /// <param name="parameters">The handler parameters, excluding a trailing cancellation token.</param>
     /// <param name="arguments">The parsed arguments.</param>
     /// <param name="values">The bound values, or an empty array when binding fails.</param>
@@ -258,13 +398,19 @@ internal sealed class ConsoleCommandDispatcher
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>Unreleased</since>
-    private bool TryBindArguments(ConsoleCommandDescriptor descriptor, ParameterInfo[] parameters, string[] arguments, out object?[] values)
+    private bool TryBindArguments(
+        string commandName,
+        bool ignoreExtraArgs,
+        ParameterInfo[] parameters,
+        string[] arguments,
+        out object?[] values
+    )
     {
-        if (!CommandArgumentBinder.IsArgumentCountValid(parameters, arguments.Length, descriptor.IgnoreExtraArgs))
+        if (!CommandArgumentBinder.IsArgumentCountValid(parameters, arguments.Length, ignoreExtraArgs))
         {
             values = [];
 
-            LogInvalidArgumentCount(descriptor.Name, parameters, arguments.Length);
+            LogInvalidArgumentCount(commandName, parameters, arguments.Length);
 
             return false;
         }
@@ -299,7 +445,7 @@ internal sealed class ConsoleCommandDispatcher
     /// Logs that a command received an invalid number of arguments.
     /// </summary>
     ///
-    /// <param name="commandName">The primary command name.</param>
+    /// <param name="commandName">The primary command name, followed by the sub-command name for a sub-command.</param>
     /// <param name="parameters">The handler parameters, excluding a trailing cancellation token.</param>
     /// <param name="argumentCount">The number of parsed arguments.</param>
     ///
@@ -330,28 +476,29 @@ internal sealed class ConsoleCommandDispatcher
     }
 
     /// <summary>
-    /// Finds the closest registered command name to the supplied input.
+    /// Finds the candidate name closest to an unmatched name.
     /// </summary>
     ///
-    /// <param name="commandName">The unmatched command name.</param>
+    /// <param name="name">The unmatched name.</param>
+    /// <param name="candidates">The names to compare against.</param>
     ///
     /// <returns>The closest acceptable match, or <c>null</c> when none is close enough.</returns>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    private string? FindClosestCommand(string commandName)
+    private static string? FindClosest(string name, IEnumerable<string> candidates)
     {
-        int threshold = Math.Max(1, commandName.Length / 3);
+        int threshold = Math.Max(1, name.Length / 3);
 
         string? closest = null;
         int closestDistance = threshold + 1;
 
-        foreach (string candidate in _commands.Keys)
+        foreach (string candidate in candidates)
         {
             // The distance is at least the length difference, so such a candidate can never be close enough.
-            if (Math.Abs(candidate.Length - commandName.Length) > threshold) continue;
+            if (Math.Abs(candidate.Length - name.Length) > threshold) continue;
 
-            int distance = Distance(commandName, candidate);
+            int distance = Distance(name, candidate);
 
             if (distance >= closestDistance) continue;
 
@@ -366,7 +513,7 @@ internal sealed class ConsoleCommandDispatcher
     /// Invokes a command handler and awaits its task, rethrowing the exception the handler threw.
     /// </summary>
     ///
-    /// <param name="handlerMethod">The <c>ExecuteAsync</c> method.</param>
+    /// <param name="handlerMethod">The <c>ExecuteAsync</c> or sub-command method.</param>
     /// <param name="command">The resolved command instance.</param>
     /// <param name="values">The bound parameter values.</param>
     ///
@@ -454,6 +601,40 @@ internal sealed class ConsoleCommandDispatcher
         }
 
         return [.. tokens];
+    }
+
+    /// <summary>
+    /// Cuts a typed name to the length written to the log.
+    /// </summary>
+    ///
+    /// <param name="name">The typed name.</param>
+    ///
+    /// <returns>The name, cut and followed by <c>...</c> when it is too long.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static string CutForLog(string name)
+        => name.Length <= _maxLoggedNameLength ? name : $"{name[.._maxLoggedNameLength]}...";
+
+    /// <summary>
+    /// Finds the sub-command whose name or alias matches the typed word.
+    /// </summary>
+    ///
+    /// <param name="descriptor">The command descriptor.</param>
+    /// <param name="subCommandName">The word after the command name, or an empty string when there is none.</param>
+    ///
+    /// <returns>The matching sub-command, or <c>null</c> when none matches.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static ConsoleSubCommandDescriptor? FindSubCommand(ConsoleCommandDescriptor descriptor, string subCommandName)
+    {
+        if (subCommandName.Length is 0)
+            return null;
+
+        return descriptor.SubCommands
+            .FirstOrDefault(subCommand => string.Equals(subCommand.Name, subCommandName, StringComparison.OrdinalIgnoreCase)
+                                          || subCommand.Aliases.Contains(subCommandName, StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>

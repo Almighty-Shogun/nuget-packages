@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace AlmightyShogun.ConsoleCommands.Tests;
 
 public sealed class ConsoleCommandDiscoveryTests
@@ -169,6 +171,146 @@ public sealed class ConsoleCommandDiscoveryTests
         );
 
         Assert.Equal("args", exception.ParamName);
+    }
+
+    [Fact]
+    public void Describe_WhenTheCommandHasSubCommands_DescribesEachWithItsUsageAndExample()
+    {
+        ConsoleCommand command = ConsoleCommandDiscovery.Describe(CommandMetadata.Describe(typeof(UnlockCommand)));
+
+        Assert.Equal("unlock <words:String...>", command.Usage);
+        Assert.Equal(["all", "map"], command.SubCommands.Select(subCommand => subCommand.Name));
+
+        ConsoleSubCommand all = command.SubCommands[0];
+        ConsoleSubCommand map = command.SubCommands[1];
+
+        Assert.Null(all.Description);
+        Assert.Empty(all.Aliases);
+        Assert.Equal("unlock all", all.Usage);
+        Assert.Null(all.Example);
+
+        Assert.Equal("Unlocks a map", map.Description);
+        Assert.Equal(["m"], map.Aliases);
+        Assert.Equal("unlock map <uid:UInt32>", map.Usage);
+        Assert.Equal("unlock map 5", map.Example);
+    }
+
+    [Theory]
+    [InlineData("tag", "profile tag <name:String> <values:Int32...>")]
+    [InlineData("token", "profile token <text:String>")]
+    [InlineData("level", "profile level <level:Int32> <bonus:Int32>")]
+    [InlineData("paint", "profile paint <color:Color>")]
+    public void Describe_WhenASubCommandHasParameters_RendersItsUsageWithoutTheToken(string name, string expected)
+    {
+        ConsoleCommand command = ConsoleCommandDiscovery.Describe(CommandMetadata.Describe(typeof(ProfileCommand)));
+
+        Assert.Equal(expected, command.SubCommands.Single(subCommand => subCommand.Name == name).Usage);
+    }
+
+    [Fact]
+    public void Describe_WhenAQuotesSubCommandExampleHasWhitespace_QuotesIt()
+    {
+        ConsoleCommand command = ConsoleCommandDiscovery.Describe(CommandMetadata.Describe(typeof(SayCommand)));
+
+        Assert.Equal("say map \"two words\"", Assert.Single(command.SubCommands).Example);
+    }
+
+    [Fact]
+    public void Describe_WhenTheCommandHasNoExecuteAsync_UsesTheNameAsItsUsageAndHasNoExample()
+    {
+        ConsoleCommand command = ConsoleCommandDiscovery.Describe(CommandMetadata.Describe(typeof(DoorCommand)));
+
+        Assert.Equal("door", command.Usage);
+        Assert.Null(command.Example);
+        Assert.Equal(["close", "open"], command.SubCommands.Select(subCommand => subCommand.Name));
+    }
+
+    [Fact]
+    public void Describe_WhenTheCommandHasNoSubCommands_HasAnEmptyList()
+    {
+        ConsoleCommand command = ConsoleCommandDiscovery.Describe(CommandMetadata.Describe(typeof(EchoCommand)));
+
+        Assert.Empty(command.SubCommands);
+    }
+
+    [Fact]
+    public void GetAllCommands_WhenACommandHasSubCommands_ListsThemSortedByNameIgnoringCase()
+    {
+        IReadOnlyList<ConsoleCommand> commands = ConsoleCommandDiscovery.GetAllCommands([
+            DynamicCommandAssembly.Create(new DynamicCommand("GateCommand", "gate")
+            {
+                HasHandler = false,
+                SubCommands =
+                [
+                    new DynamicSubCommand("GammaAsync", "gamma"),
+                    new DynamicSubCommand("BetaAsync", "Beta"),
+                    new DynamicSubCommand("AlphaAsync", "alpha")
+                ]
+            })
+        ]);
+
+        Assert.Equal(["alpha", "Beta", "gamma"], Assert.Single(commands).SubCommands.Select(subCommand => subCommand.Name));
+    }
+
+    [Fact]
+    public void GetAllCommands_WhenACommandHasOnlySubCommands_DescribesThem()
+    {
+        IReadOnlyList<ConsoleCommand> commands = ConsoleCommandDiscovery.GetAllCommands([
+            DynamicCommandAssembly.Create(new DynamicCommand("GateCommand", "gate")
+            {
+                HasHandler = false,
+                SubCommands =
+                [
+                    new DynamicSubCommand("OpenAsync", "open")
+                    {
+                        Description = "Opens the gate",
+                        Aliases = ["o"],
+                        Example = [3],
+                        Parameters = [new DynamicParameter("count", typeof(int))]
+                    }
+                ]
+            })
+        ]);
+
+        ConsoleCommand command = Assert.Single(commands);
+        ConsoleSubCommand subCommand = Assert.Single(command.SubCommands);
+
+        Assert.Equal("gate", command.Usage);
+        Assert.Equal("open", subCommand.Name);
+        Assert.Equal("Opens the gate", subCommand.Description);
+        Assert.Equal(["o"], subCommand.Aliases);
+        Assert.Equal("gate open <count:Int32>", subCommand.Usage);
+        Assert.Equal("gate open 3", subCommand.Example);
+    }
+
+    [Theory]
+    [InlineData(
+        "EmptyCommand",
+        "EmptyCommand must define a public instance method named ExecuteAsync or a method with ConsoleSubCommandAttribute."
+    )]
+    [InlineData("RepeatedNameCommand", "RepeatedNameCommand.MapAsync declares the sub-command name or alias 'MAP' more than once.")]
+    [InlineData(
+        "UnbindableCommand",
+        "UnbindableCommand.MapAsync cannot declare the parameter 'stream' of type Stream, because a console argument cannot be "
+        + "converted to it."
+    )]
+    [InlineData(
+        "SpacedExampleCommand",
+        "SpacedExampleCommand.MapAsync declares an empty example argument or one containing whitespace, which Spaces parsing cannot "
+        + "represent."
+    )]
+    [InlineData(
+        "ClassExampleCommand",
+        "ClassExampleCommand declares ExampleAttribute on the class without an ExecuteAsync method for it to match. Declare examples on "
+        + "the sub-command methods instead."
+    )]
+    public void GetAllCommands_WhenASubCommandShapeIsInvalid_ThrowsInvalidOperationException(string typeName, string expected)
+    {
+        Assembly assembly = DynamicCommandAssembly.Create(InvalidSubCommandShapes.Create(typeName));
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => ConsoleCommandDiscovery.GetAllCommands([assembly]));
+
+        Assert.Equal(expected, exception.Message);
     }
 
     private static ConsoleCommand DescribeDynamic(DynamicCommand command)
