@@ -8,21 +8,8 @@ namespace AlmightyShogun.AspNet.MaintenanceMode;
 ///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
-public sealed record MaintenanceSettings
+public sealed record MaintenanceOptions
 {
-    /// <summary>
-    /// The reserved maintenance endpoint path. Must not contain whitespace,
-    /// a query string, or a fragment.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    [RegularExpression(
-        @"^[^\s?#]+$",
-        ErrorMessage = "MaintenancePath must be a path such as '/maintenance', with no whitespace, query string, or fragment."
-    )]
-    public string MaintenancePath { get; init; } = "/maintenance";
-
     /// <summary>
     /// The default maintenance message.
     /// </summary>
@@ -48,6 +35,19 @@ public sealed record MaintenanceSettings
     public bool RedirectBlockedRequests { get; init; } = true;
 
     /// <summary>
+    /// The reserved maintenance endpoint path. Must not contain whitespace,
+    /// a query string, or a fragment.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    [RegularExpression(
+        @"^[^\s?#]+$",
+        ErrorMessage = "MaintenancePath must be a path such as '/maintenance', with no whitespace, query string, or fragment."
+    )]
+    public string MaintenancePath { get; init; } = "/maintenance";
+
+    /// <summary>
     /// Default request paths allowed during maintenance.
     /// </summary>
     ///
@@ -56,18 +56,20 @@ public sealed record MaintenanceSettings
     public IReadOnlyList<string> AllowedPaths { get; init; } = [];
 
     /// <summary>
-    /// Default request path prefixes allowed during maintenance.
+    /// Default IP addresses allowed during maintenance, each a single address without a CIDR range.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    public IReadOnlyList<string> AllowedPathPrefixes { get; init; } = [];
+    [IpAddressList]
+    public IReadOnlyList<string> AllowedIpAddresses { get; init; } = [];
 
     /// <summary>
-    /// Default IP addresses allowed during maintenance.
+    /// Default request path prefixes allowed during maintenance, other than the root path.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    public IReadOnlyList<string> AllowedIpAddresses { get; init; } = [];
+    [PathPrefixList]
+    public IReadOnlyList<string> AllowedPathPrefixes { get; init; } = [];
 }

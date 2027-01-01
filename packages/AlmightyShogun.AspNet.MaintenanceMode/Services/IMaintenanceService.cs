@@ -15,9 +15,10 @@ public interface IMaintenanceService
     /// <returns>The current maintenance state.</returns>
     ///
     /// <remarks>
-    /// An enabled window may be scheduled for a future start and not yet block requests.
+    /// An enabled window may be scheduled for a future start and not yet block requests. An expired window that ends
+    /// automatically is reported as disabled while the state file can be read.
     /// </remarks>
-    /// 
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     Task<MaintenanceState> GetAsync();
@@ -44,6 +45,16 @@ public interface IMaintenanceService
     /// </param>
     ///
     /// <returns>A task that completes when the window has been persisted.</returns>
+    ///
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="request"/> is <c>null</c>.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// Thrown when the window ends at or before its start, when
+    /// <see cref="MaintenanceRequest.AllowedIpAddresses"/> contains an entry that is not
+    /// a single IP address or whose IPv6 scope does not resolve, or when
+    /// <see cref="MaintenanceRequest.AllowedPathPrefixes"/> contains the root path. Nothing is persisted.
+    /// </exception>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>

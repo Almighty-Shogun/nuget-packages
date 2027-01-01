@@ -9,15 +9,125 @@ namespace AlmightyShogun.AspNet.MaintenanceMode;
 /// </summary>
 ///
 /// <param name="webHostEnvironment">The environment used to locate the state file.</param>
-/// <param name="logger"> Logs file and watcher failures. </param>
+/// <param name="timeProvider">The clock for the cache interval and the retry delays.</param>
+/// <param name="logger">Logs file failures.</param>
 ///
 /// <author>Almighty-Shogun</author>
 /// <since>4.0.0</since>
 internal sealed class FileMaintenanceStore(
     IWebHostEnvironment webHostEnvironment,
+    TimeProvider timeProvider,
     ILogger<FileMaintenanceStore> logger
-) : IMaintenanceStore, IDisposable
+) : IMaintenanceStore
 {
+    /// <summary>
+    /// The last check of the file, or <c>null</c> before the first read or write.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    private CachedDiskRead? _cached;
+
+    /// <summary>
+    /// 1 when the current run of unreadable reads has been logged; otherwise, 0.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private int _reportedUnreadable;
+
+    /// <summary>
+    /// The number of attempts to open a file that another process holds.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private const int _readAttempts = 3;
+
+    /// <summary>
+    /// The number of attempts to replace or delete a file that another process holds.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private const int _replaceAttempts = 5;
+
+    /// <summary>
+    /// Serializes writes and clears.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
+
+    /// <summary>
+    /// Opens the state file for reading while other processes may write or delete it.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static readonly FileStreamOptions _readOptions = new()
+    {
+        Mode = FileMode.Open,
+        Access = FileAccess.Read,
+        Share = FileShare.ReadWrite | FileShare.Delete,
+        Options = FileOptions.Asynchronous
+    };
+
+    /// <summary>
+    /// Creates a new temporary file for writing.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static readonly FileStreamOptions _writeOptions = new()
+    {
+        Mode = FileMode.CreateNew,
+        Access = FileAccess.Write,
+        Share = FileShare.None,
+        Options = FileOptions.Asynchronous
+    };
+
+    /// <summary>
+    /// How long a cached read is served before the file is checked again.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static readonly TimeSpan _recheckInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// The read result for a missing file.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static readonly DiskRead _missing = new(DiskReadOutcome.Missing, null);
+
+    /// <summary>
+    /// The read result for an invalid file.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static readonly DiskRead _corrupt = new(DiskReadOutcome.Corrupt, null);
+
+    /// <summary>
+    /// The read result for a file that could not be read, without a last known enabled state.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static readonly DiskRead _unreadable = new(DiskReadOutcome.Unreadable, null);
+
+    /// <summary>
+    /// The maintenance state file in the content root.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    private readonly string _filePath = Path.Combine(webHostEnvironment.ContentRootPath, "maintenance.json");
+
     /// <summary>
     /// JSON serialization settings for the state file.
     /// </summary>
@@ -26,110 +136,52 @@ internal sealed class FileMaintenanceStore(
     /// <since>4.0.0</since>
     private static readonly JsonSerializerOptions _jsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
-    /// <summary>
-    /// Serializes writes and conditional clears.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private readonly SemaphoreSlim _writeLock = new(1, 1);
-
-    /// <summary>
-    /// Synchronizes watcher initialization and disposal.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private readonly Lock _watcherGate = new();
-
-    /// <summary>
-    /// The cached state and its generation.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private volatile CachedState? _cached;
-
-    /// <summary>
-    /// Invalidates cached reads when the file changes.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private long _cacheVersion;
-
-    /// <summary>
-    /// The generation of the last unverified conditional clear.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>Unreleased</since>
-    private long _unverifiableVersion = -1;
-
-    /// <summary>
-    /// Watches for external changes to the state file.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private FileSystemWatcher? _watcher;
-
-    /// <summary>
-    /// Indicates that watching is active or the store has been disposed.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private bool _watching;
-
-    /// <summary>
-    /// The maintenance state file in the content root.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private string FilePath => Path.Combine(webHostEnvironment.ContentRootPath, "maintenance.json");
-
     /// <inheritdoc />
-    public async ValueTask<PersistedMaintenanceState?> ReadAsync()
+    public async ValueTask<DiskRead> ReadAsync()
     {
-        EnsureWatching();
+        CachedDiskRead? cached = Volatile.Read(ref _cached);
 
-        long version = Volatile.Read(ref _cacheVersion);
+        long now = timeProvider.GetTimestamp();
 
-        if (_cached is { } cached && cached.Version == version)
-            return cached.State;
+        if (cached is not null && timeProvider.GetElapsedTime(cached.CheckedAt, now) < _recheckInterval)
+            return cached.Result;
 
-        DiskRead read = await ReadFromDiskAsync();
+        (bool readable, byte[]? content) = await ReadFileAsync();
 
-        if (Volatile.Read(ref _cacheVersion) == version)
-            _cached = new CachedState(version, read.State);
+        CachedDiskRead next = readable ? CheckReadable(cached, content, now) : CheckUnreadable(cached, now);
 
-        return read.State;
+        CachedDiskRead? current = Interlocked.CompareExchange(ref _cached, next, cached);
+
+        // A write or another read replaced the entry meanwhile; that entry is at least as recent as this read.
+        return ReferenceEquals(current, cached) ? next.Result : current!.Result;
     }
 
     /// <inheritdoc />
     public async Task WriteAsync(PersistedMaintenanceState state)
     {
+        byte[] content = JsonSerializer.SerializeToUtf8Bytes(state, _jsonOptions);
+
         await _writeLock.WaitAsync();
+
+        var tempFilePath = $"{_filePath}.{Guid.NewGuid():N}.tmp";
 
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath) ?? webHostEnvironment.ContentRootPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(_filePath) ?? webHostEnvironment.ContentRootPath);
 
-            var tempFilePath = $"{FilePath}.{Guid.NewGuid():N}.tmp";
-
-            await using (FileStream stream = File.Create(tempFilePath))
+            await using (FileStream stream = new(tempFilePath, _writeOptions))
             {
-                await JsonSerializer.SerializeAsync(stream, state, _jsonOptions);
+                await stream.WriteAsync(content);
             }
 
-            File.Move(tempFilePath, FilePath, true);
+            await RetryAsync(() => File.Move(tempFilePath, _filePath, true));
 
-            Publish(state);
+            Publish(new DiskRead(DiskReadOutcome.Loaded, state), content);
         }
         finally
         {
+            DeleteTempFile(tempFilePath);
+
             _writeLock.Release();
         }
     }
@@ -141,258 +193,284 @@ internal sealed class FileMaintenanceStore(
 
         try
         {
-            DeleteFile();
+            await RetryAsync(() =>
+            {
+                if (File.Exists(_filePath))
+                {
+                    File.Delete(_filePath);
+                }
+            });
 
-            Publish(null);
+            Publish(_missing, null);
         }
         finally
         {
             _writeLock.Release();
-        }
-    }
-
-    /// <inheritdoc />
-    public async Task<MaintenanceClearOutcome> TryClearAsync(Guid expectedRevision)
-    {
-        if (IsKnownUnverifiable()) return MaintenanceClearOutcome.Unverified;
-
-        await _writeLock.WaitAsync();
-
-        try
-        {
-            if (IsKnownUnverifiable()) return MaintenanceClearOutcome.Unverified;
-
-            long version = Volatile.Read(ref _cacheVersion);
-
-            DiskRead read = await ReadFromDiskAsync();
-
-            if (read.Outcome is DiskReadOutcome.Unreadable)
-            {
-                Volatile.Write(ref _unverifiableVersion, version);
-
-                return MaintenanceClearOutcome.Unverified;
-            }
-
-            if (read is not { Outcome: DiskReadOutcome.Loaded, State: { } current } || current.Revision != expectedRevision)
-            {
-                Publish(read.State);
-
-                return MaintenanceClearOutcome.Superseded;
-            }
-
-            DeleteFile();
-
-            Publish(null);
-
-            return MaintenanceClearOutcome.Cleared;
-        }
-        finally
-        {
-            _writeLock.Release();
-        }
-    }
-
-    /// <inheritdoc />
-    public void Dispose()
-    {
-        lock (_watcherGate)
-        {
-            _watching = true;
-
-            _watcher?.Dispose();
-            _watcher = null;
         }
     }
 
     /// <summary>
-    /// Publishes a state and advances the cache generation.
+    /// Caches a read that this store wrote.
     /// </summary>
     ///
-    /// <param name="state">The state to cache, or null when no file exists.</param>
+    /// <param name="read">The read to cache.</param>
+    /// <param name="content">The written content, or <c>null</c> when the file was deleted.</param>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    private void Publish(PersistedMaintenanceState? state) => _cached = new CachedState(Interlocked.Increment(ref _cacheVersion), state);
+    private void Publish(DiskRead read, byte[]? content)
+        => Volatile.Write(ref _cached, new CachedDiskRead(read, content, read, timeProvider.GetTimestamp()));
 
     /// <summary>
-    /// Reports whether a conditional clear already failed to verify this generation.
+    /// Creates the check of a file that could be read, parsing its content only when it differs from the known content.
     /// </summary>
     ///
-    /// <returns>True if another disk read should be deferred until invalidation.</returns>
+    /// <param name="cached">The current check, or <c>null</c>.</param>
+    /// <param name="content">The content of the file, or <c>null</c> when it is missing.</param>
+    /// <param name="now">The <see cref="TimeProvider"/> timestamp of the check.</param>
+    ///
+    /// <returns>The new check.</returns>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>Unreleased</since>
-    private bool IsKnownUnverifiable() => Volatile.Read(ref _unverifiableVersion) == Volatile.Read(ref _cacheVersion);
-
-    /// <summary>
-    /// Deletes the maintenance state file if it exists.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private void DeleteFile()
+    private CachedDiskRead CheckReadable(CachedDiskRead? cached, byte[]? content, long now)
     {
-        if (File.Exists(FilePath))
-            File.Delete(FilePath);
+        Volatile.Write(ref _reportedUnreadable, 0);
+
+        // The same content keeps the same read, so it is parsed only once and the service reuses its snapshot.
+        if (cached?.Known is { } known && HasSameContent(cached.Content, content))
+            return cached with { Result = known, CheckedAt = now };
+
+        DiskRead read = content is null ? _missing : Parse(content);
+
+        return new CachedDiskRead(read, content, read, now);
     }
 
     /// <summary>
-    /// Reads the file and distinguishes authoritative state from fallback state.
+    /// Creates the check of a file that could not be read, keeping the known content.
     /// </summary>
     ///
-    /// <returns>The read outcome and the state to serve. Only a loaded state is authoritative.</returns>
+    /// <param name="cached">The current check, or <c>null</c>.</param>
+    /// <param name="now">The <see cref="TimeProvider"/> timestamp of the check.</param>
+    ///
+    /// <returns>The new check, whose result holds the last known enabled state, if any.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static CachedDiskRead CheckUnreadable(CachedDiskRead? cached, long now)
+    {
+        // The content of the file is unknown, so the last known content stays as it is and only the result changes.
+        DiskRead result = cached switch
+        {
+            { Result.Outcome: DiskReadOutcome.Unreadable } => cached.Result,
+            { Known: { Outcome: DiskReadOutcome.Loaded, State: { IsEnabled: true } state } } => new DiskRead(DiskReadOutcome.Unreadable, state),
+            _ => _unreadable
+        };
+
+        return new CachedDiskRead(cached?.Known, cached?.Content, result, now);
+    }
+
+    /// <summary>
+    /// Determines whether two contents of the state file are equal.
+    /// </summary>
+    ///
+    /// <param name="known">The known content, or <c>null</c> for a missing file.</param>
+    /// <param name="content">The content just read, or <c>null</c> for a missing file.</param>
+    ///
+    /// <returns><c>true</c> if both files are missing or hold the same bytes; otherwise, <c>false</c>.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static bool HasSameContent(byte[]? known, byte[]? content)
+        => known is null ? content is null : content is not null && known.AsSpan().SequenceEqual(content);
+
+    /// <summary>
+    /// Reads the content of the state file, retrying briefly while another process holds it.
+    /// </summary>
+    ///
+    /// <returns>Whether the file could be read, and its content, or <c>null</c> when it is missing.</returns>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    private async Task<DiskRead> ReadFromDiskAsync()
+    private async Task<(bool Readable, byte[]? Content)> ReadFileAsync()
     {
-        if (!File.Exists(FilePath)) return new DiskRead(DiskReadOutcome.Missing, null);
-
-        for (var attempt = 0; attempt < 3; attempt++)
+        for (var attempt = 1; ; attempt++)
         {
             try
             {
-                await using FileStream stream = File.OpenRead(FilePath);
+                await using FileStream stream = new(_filePath, _readOptions);
 
-                var state = await JsonSerializer.DeserializeAsync<PersistedMaintenanceState>(stream, _jsonOptions);
+                using MemoryStream content = new();
 
-                return state is null
-                    ? new DiskRead(DiskReadOutcome.Corrupt, CreateCorruptState())
-                    : new DiskRead(DiskReadOutcome.Loaded, state);
+                await stream.CopyToAsync(content);
+
+                return (true, content.ToArray());
             }
-            catch (Exception exception) when (exception is JsonException or NotSupportedException)
+            catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
             {
-                logger.LogError(exception, "The maintenance state file at {FilePath} could not be parsed", FilePath);
-
-                return new DiskRead(DiskReadOutcome.Corrupt, CreateCorruptState());
+                return (true, null);
+            }
+            catch (IOException) when (attempt < _readAttempts)
+            {
+                // Another process may hold the file for a moment, for example while it replaces it.
+                await Task.Delay(TimeSpan.FromMilliseconds(20 * attempt), timeProvider);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                if (attempt == 2)
-                {
-                    logger.LogWarning(
-                        exception,
-                        "The maintenance state file at {FilePath} could not be read; keeping the last known state",
-                        FilePath);
+                ReportUnreadable(exception);
 
-                    return new DiskRead(DiskReadOutcome.Unreadable, _cached?.State);
-                }
-
-                await Task.Delay(TimeSpan.FromMilliseconds(20 * (attempt + 1)));
+                return (false, null);
             }
         }
-
-        return new DiskRead(DiskReadOutcome.Unreadable, _cached?.State);
     }
 
     /// <summary>
-    /// Creates an enabled, fail-closed state for an invalid file.
+    /// Parses the content of the state file, logging why it is invalid.
     /// </summary>
     ///
-    /// <returns>A state that keeps maintenance enabled until the file is corrected.</returns>
+    /// <param name="content">The content of the state file.</param>
+    ///
+    /// <returns>The read result; invalid IP address entries and root path prefixes are skipped.</returns>
     ///
     /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private static PersistedMaintenanceState CreateCorruptState() => new()
+    /// <since>Unreleased</since>
+    private DiskRead Parse(byte[] content)
     {
-        IsEnabled = true,
-        AutoDisableWhenExpired = false,
-        EnabledAt = DateTimeOffset.UtcNow,
-        Message = "Maintenance file is corrupt, please resolve this."
-    };
+        try
+        {
+            // The stream overload skips a UTF-8 byte order mark, which an editor may write.
+            using MemoryStream json = new(content, false);
+
+            var state = JsonSerializer.Deserialize<PersistedMaintenanceState>(json, _jsonOptions);
+
+            if (state is not null)
+                return new DiskRead(DiskReadOutcome.Loaded, SkipInvalidEntries(state));
+
+            logger.LogError("The maintenance state file at {FilePath} holds no state; maintenance stays enabled", _filePath);
+
+            return _corrupt;
+        }
+        catch (Exception exception) when (exception is JsonException or NotSupportedException)
+        {
+            logger.LogError(
+                exception,
+                "The maintenance state file at {FilePath} could not be parsed; maintenance stays enabled",
+                _filePath
+            );
+
+            return _corrupt;
+        }
+    }
 
     /// <summary>
-    /// Starts watching the state file, retrying setup on later reads if it fails.
+    /// Logs that the state file could not be read, once until the next successful read.
     /// </summary>
     ///
+    /// <param name="exception">The exception of the failed read.</param>
+    ///
     /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private void EnsureWatching()
+    /// <since>Unreleased</since>
+    private void ReportUnreadable(Exception exception)
     {
-        lock (_watcherGate)
+        if (Interlocked.Exchange(ref _reportedUnreadable, 1) is 1) return;
+
+        logger.LogWarning(
+            exception,
+            "The maintenance state file at {FilePath} could not be read; maintenance stays enabled until it can be read",
+            _filePath
+        );
+    }
+
+    /// <summary>
+    /// Removes invalid IP address entries and root path prefixes, logging a warning for each kind.
+    /// </summary>
+    ///
+    /// <param name="state">The state read from the file.</param>
+    ///
+    /// <returns>The state without the invalid entries.</returns>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private PersistedMaintenanceState SkipInvalidEntries(PersistedMaintenanceState state)
+    {
+        if (state.AllowedIpAddresses is { } entries && MaintenanceIpAddress.FindInvalid(entries) is { Count: > 0 } invalid)
         {
-            if (_watching) return;
+            logger.LogWarning(
+                "The maintenance state file at {FilePath} lists invalid IP addresses {InvalidEntries}; they are skipped",
+                _filePath,
+                MaintenanceIpAddress.Describe(invalid)
+            );
 
-            string directory = Path.GetDirectoryName(FilePath) ?? webHostEnvironment.ContentRootPath;
+            state = state with { AllowedIpAddresses = [.. entries.Where(entry => MaintenanceIpAddress.TryParse(entry, out _))] };
+        }
 
-            if (!Directory.Exists(directory)) return;
+        if (state.AllowedPathPrefixes is not { } prefixes || !prefixes.Any(MaintenancePath.IsRoot))
+            return state;
 
+        logger.LogWarning(
+            "The maintenance state file at {FilePath} lists the root path as an allowed path prefix; it is skipped",
+            _filePath
+        );
+
+        state = state with { AllowedPathPrefixes = [.. prefixes.Where(prefix => !MaintenancePath.IsRoot(prefix))] };
+
+        return state;
+    }
+
+    /// <summary>
+    /// Deletes a temporary file if it still exists, logging a failure.
+    /// </summary>
+    ///
+    /// <param name="tempFilePath">The path of the temporary file.</param>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private void DeleteTempFile(string tempFilePath)
+    {
+        if (!File.Exists(tempFilePath)) return;
+
+        try
+        {
+            File.Delete(tempFilePath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(exception, "The temporary maintenance state file at {FilePath} could not be deleted", tempFilePath);
+        }
+    }
+
+    /// <summary>
+    /// Runs a file operation, retrying briefly while another process blocks it.
+    /// </summary>
+    ///
+    /// <param name="operation">The file operation.</param>
+    ///
+    /// <returns>A task that completes when the operation has succeeded.</returns>
+    ///
+    /// <exception cref="IOException">
+    /// The operation still failed after the last attempt.
+    /// </exception>
+    /// <exception cref="UnauthorizedAccessException">
+    /// The operation was still denied after the last attempt.
+    /// </exception>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private async Task RetryAsync(Action operation)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
             try
             {
-                FileSystemWatcher watcher = new(directory, "maintenance.json")
-                {
-                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime
-                };
+                operation();
 
-                watcher.Changed += OnStateFileChanged;
-                watcher.Created += OnStateFileChanged;
-                watcher.Deleted += OnStateFileChanged;
-                watcher.Renamed += OnStateFileChanged;
-                watcher.Error += OnWatcherError;
-
-                watcher.EnableRaisingEvents = true;
-
-                _watcher = watcher;
-                _watching = true;
+                return;
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+            catch (Exception exception) when ((exception is IOException or UnauthorizedAccessException) && attempt < _replaceAttempts)
             {
-                logger.LogWarning(
-                    exception,
-                    "Could not watch {Directory} for maintenance state changes; an out-of-band edit will not be noticed",
-                    directory);
+                // Windows refuses to replace or delete a file that another process holds open.
+                await Task.Delay(TimeSpan.FromMilliseconds(20 * attempt), timeProvider);
             }
         }
     }
-
-    /// <summary>
-    /// Invalidates cached state when the file watcher reports an error.
-    /// </summary>
-    ///
-    /// <param name="sender">The file watcher.</param>
-    /// <param name="eventArgs">The watcher error.</param>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>Unreleased</since>
-    private void OnWatcherError(object sender, ErrorEventArgs eventArgs)
-    {
-        logger.LogWarning(
-            eventArgs.GetException(),
-            "Maintenance state watcher failed; cached state will be invalidated");
-
-        Interlocked.Increment(ref _cacheVersion);
-    }
-
-    /// <summary>
-    /// Invalidates cached state after a file change.
-    /// </summary>
-    ///
-    /// <param name="sender">The file watcher.</param>
-    /// <param name="eventArgs">The file change event.</param>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private void OnStateFileChanged(object sender, FileSystemEventArgs eventArgs) => Interlocked.Increment(ref _cacheVersion);
-
-    /// <summary>
-    /// Stores a cached state with its generation.
-    /// </summary>
-    ///
-    /// <param name="Version">The cache generation.</param>
-    /// <param name="State">The cached state.</param>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private sealed record CachedState(long Version, PersistedMaintenanceState? State);
-
-    /// <summary>
-    /// Pairs a disk-read outcome with the state to serve.
-    /// </summary>
-    ///
-    /// <param name="Outcome">The result of reading the file.</param>
-    /// <param name="State">The loaded or fallback state.</param>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>Unreleased</since>
-    private sealed record DiskRead(DiskReadOutcome Outcome, PersistedMaintenanceState? State);
 }

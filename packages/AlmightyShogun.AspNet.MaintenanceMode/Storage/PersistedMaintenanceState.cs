@@ -9,14 +9,6 @@ namespace AlmightyShogun.AspNet.MaintenanceMode;
 internal sealed record PersistedMaintenanceState
 {
     /// <summary>
-    /// Identifies the window for revision-checked clearing.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    public Guid Revision { get; init; }
-
-    /// <summary>
     /// Whether maintenance mode is enabled.
     /// </summary>
     ///
@@ -33,20 +25,20 @@ internal sealed record PersistedMaintenanceState
     public string? Message { get; init; }
 
     /// <summary>
-    /// The scheduled start of the window, if any.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    public DateTimeOffset? StartsAt { get; init; }
-
-    /// <summary>
     /// The estimated end of the window, if any.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public DateTimeOffset? EndsAt { get; init; }
+
+    /// <summary>
+    /// The scheduled start of the window, if any.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    public DateTimeOffset? StartsAt { get; init; }
 
     /// <summary>
     /// When maintenance mode was enabled.
@@ -81,14 +73,6 @@ internal sealed record PersistedMaintenanceState
     public IReadOnlyList<string>? AllowedPaths { get; init; }
 
     /// <summary>
-    /// Allowed request path prefixes. Null uses configured defaults.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    public IReadOnlyList<string>? AllowedPathPrefixes { get; init; }
-
-    /// <summary>
     /// Allowed IP addresses. Null uses configured defaults.
     /// </summary>
     ///
@@ -97,19 +81,10 @@ internal sealed record PersistedMaintenanceState
     public IReadOnlyList<string>? AllowedIpAddresses { get; init; }
 
     /// <summary>
-    /// Converts the persisted window to its public state.s
+    /// Allowed request path prefixes. Null uses configured defaults.
     /// </summary>
-    ///
-    /// <returns>The public maintenance state.</returns>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    internal MaintenanceState ToState() => new()
-    {
-        Message = Message,
-        EndsAt = EndsAt,
-        StartsAt = StartsAt,
-        EnabledAt = EnabledAt,
-        IsEnabled = IsEnabled
-    };
+    public IReadOnlyList<string>? AllowedPathPrefixes { get; init; }
 }
