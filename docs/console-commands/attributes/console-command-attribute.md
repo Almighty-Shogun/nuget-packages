@@ -10,19 +10,19 @@ params:
       default: 'null'
 
     - name: ignoreExtraArgs
-      description: Whether extra input arguments are discarded instead of treated as an invalid argument count. It relaxes only the upper bound, so a command still refuses to run when too few arguments are supplied to fill its required parameters.
+      description: Whether extra input arguments to `ExecuteAsync` are discarded instead of treated as an invalid argument count; a sub-command sets its own on [`ConsoleSubCommandAttribute`](./console-sub-command-attribute). It relaxes only the upper bound, so a command still refuses to run when too few arguments are supplied to fill its required parameters.
       type: bool
       default: 'false'
 
     - name: ArgumentParsing
-      description: A named property choosing how the text after the command name is split into arguments. [`ArgumentParsingMode.Quotes`](../types/argument-parsing-mode) lets a double-quoted argument carry whitespace. A value that is no `ArgumentParsingMode` member makes [`RegisterConsoleCommands`](../extensions/register-console-commands) throw `InvalidOperationException` at startup.
+      description: A named property choosing how the text after the command name is split into arguments, for `ExecuteAsync` and every sub-command of the class. [`ArgumentParsingMode.Quotes`](../types/argument-parsing-mode) lets a double-quoted argument carry whitespace. A value that is no `ArgumentParsingMode` member makes [`RegisterConsoleCommands`](../extensions/register-console-commands) throw `InvalidOperationException` at startup.
       type: ArgumentParsingMode
       default: ArgumentParsingMode.Spaces
 ---
 
 # ConsoleCommandAttribute
 
-Marks a command class with its name, optional description, argument-count behavior, and argument parsing mode. Required on every class inheriting [`ConsoleCommandBase`](../types/console-command-base). Parameters on the class's single public `ExecuteAsync` become command arguments; optional ones may be omitted, and `ignoreExtraArgs` decides whether trailing arguments are accepted.
+Marks a command class with its name, optional description, argument-count behavior, and argument parsing mode. Required on every class inheriting [`ConsoleCommandBase`](../types/console-command-base). Parameters on the class's public `ExecuteAsync` become command arguments, as do those of each [`ConsoleSubCommandAttribute`](./console-sub-command-attribute) method after its sub-command name; optional ones may be omitted, and `ignoreExtraArgs` decides whether trailing arguments are accepted.
 
 ## Usage
 
