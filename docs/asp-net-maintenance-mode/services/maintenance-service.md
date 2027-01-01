@@ -2,26 +2,24 @@
 
 Reads and changes maintenance mode. Application code depends on `IMaintenanceService`.
 
-State is held in `maintenance.json` under the application content root and cached in memory, with writes updating the cache directly so a change takes effect on the next request whether or not the file watcher fires.
+State is held in `maintenance.json` in the application content root. The file is read and its content compared once per second, so any change to it, by another instance or by hand, is seen within about a second, also one that keeps the file's length and timestamp.
 
 ::: warning
-Each instance keeps its own file and its own cache. In a multi-instance deployment, either point every instance at a shared content root or call `EnableAsync` on each one, or some instances stay online while others do not. Editing `maintenance.json` by hand relies on the file watcher, which does not fire reliably on container bind mounts or network filesystems.
+Each instance reads the `maintenance.json` in its own content root. In a multi-instance deployment, either give every instance the same content root or call `EnableAsync` on each one, or some instances stay online while others do not.
 :::
 
 ## GetAsync
 
 Returns the current [`MaintenanceState`](../records/maintenance-state). With no state file, it returns a disabled state built from the configured defaults.
 
-When `AutoDisableWhenExpired` is on and `EndsAt` has passed, the state file is cleared and a disabled state is returned. It is deleted only while it still holds the window that expired, so a window written since it was read is honored instead. A file that cannot be read at that moment is left in place, and the expired window is returned as it stands rather than a disabled state.
+When `AutoDisableWhenExpired` is on and `EndsAt` has passed, the window counts as disabled, and a disabled state with the configured `DefaultMessage` and no dates is returned. The state file is not deleted on expiry: it stays until `DisableAsync` deletes it or the next `EnableAsync` overwrites it.
 
-An unparseable state file is treated as enabled, so a damaged file cannot silently reopen an application that was meant to be closed. A file that merely cannot be read right now, because another process holds it or storage is briefly unavailable, is retried and then falls back to the last known state instead, whether it is read directly or checked while an expired window is being closed.
+A state file that cannot be parsed counts as enabled with the configured defaults: visitors see `DefaultMessage` and the configured redirect setting, `EnabledAt` is `null`, and the detail goes to the log. A state file that exists but cannot be read, because another process holds it or storage is unavailable, keeps maintenance enabled: the last enabled state this instance loaded is returned until it expires, and the configured defaults after that. The file is tried again after about a second, not on every read. An `AllowedIpAddresses` entry in the file that is not a single address in the form [`AllowedIpAddresses`](../configuration) accepts, including an IPv6 entry whose scope does not resolve, and a `/` entry in `AllowedPathPrefixes`, are skipped with a logged warning.
 
 ```csharp
 using AlmightyShogun.AspNet.MaintenanceMode;
 
-public sealed class MaintenanceStatus(
-    IMaintenanceService maintenanceService
-)
+public sealed class MaintenanceStatus(IMaintenanceService maintenanceService)
 {
     public Task<MaintenanceState> GetStatusAsync()
         => maintenanceService.GetAsync();
@@ -43,9 +41,7 @@ This reports whether maintenance mode is enabled, not whether traffic is current
 ```csharp
 using AlmightyShogun.AspNet.MaintenanceMode;
 
-public sealed class MaintenanceBanner(
-    IMaintenanceService maintenanceService
-)
+public sealed class MaintenanceBanner(IMaintenanceService maintenanceService)
 {
     public Task<bool> ShouldShowAsync()
         => maintenanceService.IsEnabledAsync();
@@ -60,16 +56,14 @@ public Task<bool> IsEnabledAsync();
 
 ## EnableAsync
 
-Turns maintenance mode on and writes the state file. Values on [`MaintenanceRequest`](../records/maintenance-request) apply to this window; omitted values fall back to [`MaintenanceSettings`](../configuration).
+Turns maintenance mode on and writes the state file. Values on [`MaintenanceRequest`](../records/maintenance-request) apply to this window; omitted values fall back to [`MaintenanceOptions`](../configuration).
 
-Calling it while a window is already active replaces that window rather than merging with it. A request whose `EndsAt` is at or before its `StartsAt` throws `ArgumentException`, so a window that could never be open is rejected before anything is written.
+Calling it while a window is already active, or after one has expired, replaces that window rather than merging with it. It throws `ArgumentNullException` when `request` is `null`, and `ArgumentException` before anything is written when `EndsAt` is at or before `StartsAt`, when `AllowedIpAddresses` contains an entry that is not a single address in the form [`AllowedIpAddresses`](../configuration) accepts, including an IPv6 entry whose scope does not resolve to a non-zero scope ID, the message naming the invalid entries, or when `AllowedPathPrefixes` contains `/`. A state file that another process holds open is retried for about 200 milliseconds, after which the `IOException` or `UnauthorizedAccessException` is thrown.
 
 ```csharp
 using AlmightyShogun.AspNet.MaintenanceMode;
 
-public sealed class DeploymentMaintenance(
-    IMaintenanceService maintenanceService
-)
+public sealed class DeploymentMaintenance(IMaintenanceService maintenanceService)
 {
     public Task StartAsync()
         => maintenanceService.EnableAsync(new MaintenanceRequest
@@ -90,14 +84,12 @@ public Task EnableAsync(MaintenanceRequest request);
 
 ## DisableAsync
 
-Turns maintenance mode off by removing the persisted state. Configuration defaults are untouched, so the next `EnableAsync` starts from them again.
+Turns maintenance mode off by deleting the state file. Configuration defaults are untouched, so the next `EnableAsync` starts from them again. A state file that another process holds open is retried for about 200 milliseconds, after which the `IOException` or `UnauthorizedAccessException` is thrown.
 
 ```csharp
 using AlmightyShogun.AspNet.MaintenanceMode;
 
-public sealed class DeploymentMaintenance(
-    IMaintenanceService maintenanceService
-)
+public sealed class DeploymentMaintenance(IMaintenanceService maintenanceService)
 {
     public Task FinishAsync()
         => maintenanceService.DisableAsync();

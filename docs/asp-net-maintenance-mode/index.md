@@ -16,12 +16,9 @@ It ships no endpoint for controlling maintenance mode, because how that is expos
 ::: code-group
 
 ```csharp [Program.cs]
-using AlmightyShogun.AspNet.Core;
 using AlmightyShogun.AspNet.MaintenanceMode;
 
-builder.Services
-    .AddHttpErrorResponseWriter()
-    .AddMaintenanceMode(builder.Configuration);
+builder.Services.AddMaintenanceMode(builder.Configuration);
 
 WebApplication app = builder.Build();
 
@@ -31,9 +28,7 @@ app.UseMaintenanceMode();
 ```csharp [DeploymentMaintenance.cs]
 using AlmightyShogun.AspNet.MaintenanceMode;
 
-public sealed class DeploymentMaintenance(
-    IMaintenanceService maintenanceService
-)
+public sealed class DeploymentMaintenance(IMaintenanceService maintenanceService)
 {
     public async Task StartAsync()
     {
