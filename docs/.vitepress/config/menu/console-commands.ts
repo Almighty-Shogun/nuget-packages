@@ -43,6 +43,7 @@ export const consoleCommands: DefaultTheme.SidebarItem[] = [
         text: 'Types',
         collapsed: false,
         items: [
+            { text: 'ArgumentParsingMode', link: '/console-commands/types/argument-parsing-mode' },
             { text: 'ConsoleCommand', link: '/console-commands/types/console-command' },
             { text: 'ConsoleCommandBase', link: '/console-commands/types/console-command-base' },
             { text: 'ConsoleCommandErrorEvent', link: '/console-commands/types/console-command-error-event' }

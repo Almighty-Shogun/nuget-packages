@@ -1,6 +1,6 @@
 # Installation
 
-Install `AlmightyShogun.ConsoleCommands` in the .NET console or hosted application that should discover and run command classes from dependency injection. The package targets `net10.0` and expects command implementations to be registered from one or more assemblies.
+Install `AlmightyShogun.ConsoleCommands` in the .NET console or hosted application that should discover and run command classes from dependency injection. The package targets `net11.0` and expects command implementations to be registered from one or more assemblies.
 
 ```sh
 dotnet add package AlmightyShogun.ConsoleCommands
@@ -8,14 +8,9 @@ dotnet add package AlmightyShogun.ConsoleCommands
 
 ## Dependencies
 
-### Package references
-
-- `Microsoft.Extensions.DependencyInjection.Abstractions` `10.0.11` &mdash; the service collection the commands register into.
-- `Microsoft.Extensions.Logging.Abstractions` `10.0.11` &mdash; `ILogger<T>`, which the input loop reports unusable input through. Output goes to whichever logging provider the application registered.
-
 ### Project references
 
-- `AlmightyShogun.Utils` &mdash; provides assembly scanning and inherited-type registration helpers.
+- [`AlmightyShogun.Utils`](/utils/) &mdash; scans assemblies for command classes, provides the [`SkipAutoRegistrationAttribute`](/utils/attributes/skip-auto-registration-attribute) that keeps one out of registration, and erases the typed line before a command runs.
 
 ## Startup Registration
 

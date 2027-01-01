@@ -11,7 +11,7 @@ fields:
 
 # ConsoleCommandErrorEvent
 
-The failure passed to [`CommandFailed`](../services/console-command-handler#commandfailed) when a command throws. The dispatcher has already logged the exception by the time this is raised, so a subscriber adds to the report rather than replacing it.
+The failure passed to [`CommandFailed`](../services/console-command-handler#commandfailed) when a command throws. The dispatcher has already logged the exception by the time this is raised, so a subscriber adds to the report rather than replacing it. Its constructor is internal: application code receives one through the event and never creates one.
 
 ## Usage
 
@@ -19,10 +19,7 @@ The failure passed to [`CommandFailed`](../services/console-command-handler#comm
 using Microsoft.Extensions.Hosting;
 using AlmightyShogun.ConsoleCommands;
 
-public sealed class CommandFailureReporter(
-    IConsoleCommandHandler commandHandler,
-    IHostApplicationLifetime lifetime
-) : IHostedService
+public sealed class CommandFailureReporter(IConsoleCommandHandler commandHandler, IHostApplicationLifetime lifetime) : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -38,15 +35,9 @@ public sealed class CommandFailureReporter(
         return Task.CompletedTask;
     }
 
-    private void OnCommandFailed(
-        object? sender,
-        ConsoleCommandErrorEvent args
-    )
+    private void OnCommandFailed(object? sender, ConsoleCommandErrorEvent args)
     {
-        string command = args.CommandName;
-        string message = args.Exception.Message;
-
-        Console.Error.WriteLine($"{command} failed: {message}");
+        Console.Error.WriteLine($"{args.CommandName} failed: {args.Exception.Message}");
 
         lifetime.StopApplication();
     }
@@ -58,8 +49,9 @@ public sealed class CommandFailureReporter(
 ## Type signature
 
 ```csharp
-public sealed class ConsoleCommandErrorEvent(
-    string commandName,
-    Exception exception
-) : EventArgs
+public sealed class ConsoleCommandErrorEvent : EventArgs
+{
+    public string CommandName { get; }
+    public Exception Exception { get; }
+}
 ```

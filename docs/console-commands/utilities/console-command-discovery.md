@@ -4,7 +4,7 @@ Reads the metadata of every command declared in an assembly, without constructin
 
 ## GetAllCommands
 
-Builds the metadata for each command class, reading the class attributes and the parameters of its `ExecuteAsync` method. A class that breaks the command rules throws `InvalidOperationException` naming it, the same failure [`RegisterConsoleCommands`](../extensions/register-console-commands) raises.
+Builds the metadata for each command class, reading the class attributes and the parameters of its `ExecuteAsync` method. A class that breaks a rule listed under [malformed commands](../extensions/register-console-commands#malformed-commands) throws the same exception [`RegisterConsoleCommands`](../extensions/register-console-commands) does, except for names and aliases claimed by more than one command, which this does not check.
 
 The overload taking no argument scans the calling assembly. Pass assemblies explicitly when the commands live in another project; an empty array yields nothing.
 
@@ -15,8 +15,7 @@ using AlmightyShogun.ConsoleCommands;
 [ConsoleCommand("help", "Lists the available commands.")]
 public sealed class HelpCommand : ConsoleCommandBase
 {
-    private static readonly IReadOnlyList<ConsoleCommand> _commands =
-        ConsoleCommandDiscovery.GetAllCommands();
+    private static readonly IReadOnlyList<ConsoleCommand> _commands = ConsoleCommandDiscovery.GetAllCommands();
 
     public Task ExecuteAsync()
     {
@@ -25,7 +24,9 @@ public sealed class HelpCommand : ConsoleCommandBase
             Console.WriteLine(command.Usage);
 
             if (command.Description is not null)
+            {
                 Console.WriteLine($"    {command.Description}");
+            }
         }
 
         return Task.CompletedTask;
@@ -42,7 +43,5 @@ This does not apply [`SkipAutoRegistrationAttribute`](/utils/attributes/skip-aut
 ```csharp
 public static IReadOnlyList<ConsoleCommand> GetAllCommands();
 
-public static IReadOnlyList<ConsoleCommand> GetAllCommands(
-    Assembly[] assemblies
-);
+public static IReadOnlyList<ConsoleCommand> GetAllCommands(Assembly[] assemblies);
 ```
