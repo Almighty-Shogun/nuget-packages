@@ -1,6 +1,6 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using AlmightyShogun.Utils;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -25,13 +25,30 @@ public static class ConsoleCommandExtensions
         ///
         /// <author>Almighty-Shogun</author>
         /// <since>1.0.0</since>
-        public IServiceCollection AddConsoleCommands() => serviceCollection.AddSingleton<IConsoleCommandHandler, ConsoleCommandHandler>();
+        public IServiceCollection AddConsoleCommands()
+        {
+            serviceCollection.TryAddSingleton<ConsoleCommandDispatcher>();
+            serviceCollection.TryAddSingleton<IConsoleCommandHandler, ConsoleCommandHandler>();
+
+            return serviceCollection;
+        }
 
         /// <summary>
         /// Registers console commands from the calling assembly.
         /// </summary>
         ///
         /// <returns>The service collection.</returns>
+        ///
+        /// <exception cref="ArgumentException">
+        /// Thrown when a command attribute declares a blank name or alias, one that contains whitespace, or the same alias twice.
+        /// </exception>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when a command attribute declares a <c>null</c> name, alias or example.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when a discovered command or its example is invalid or when a command name or alias is claimed by multiple
+        /// commands.
+        /// </exception>
         ///
         /// <author>Almighty-Shogun</author>
         /// <since>4.0.0</since>
@@ -46,8 +63,15 @@ public static class ConsoleCommandExtensions
         ///
         /// <returns>The service collection.</returns>
         ///
+        /// <exception cref="ArgumentException">
+        /// Thrown when a command attribute declares a blank name or alias, one that contains whitespace, or the same alias twice.
+        /// </exception>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when a command attribute declares a <c>null</c> name, alias or example.
+        /// </exception>
         /// <exception cref="InvalidOperationException">
-        /// Thrown when a discovered command is invalid or when a command name or alias is claimed by multiple commands.
+        /// Thrown when a discovered command or its example is invalid or when a command name or alias is claimed by multiple
+        /// commands.
         /// </exception>
         ///
         /// <author>Almighty-Shogun</author>
@@ -71,7 +95,7 @@ public static class ConsoleCommandExtensions
                     .Select(descriptor => descriptor.ImplementationType)
             ];
 
-            var claimedNames = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, Type> claimedNames = new(StringComparer.OrdinalIgnoreCase);
 
             foreach (ConsoleCommandDescriptor descriptor in existingDescriptors)
             {
@@ -83,31 +107,34 @@ public static class ConsoleCommandExtensions
                 }
             }
 
-            var commands = new List<ConsoleCommandDescriptor>();
+            List<ConsoleCommandDescriptor> commands = [];
 
             foreach (Type commandType in commandTypes)
             {
-                if (registeredTypes.Contains(commandType))
-                    continue;
+                if (registeredTypes.Contains(commandType)) continue;
 
-                (ConsoleCommandAttribute attribute, _) = CommandMetadata.Describe(commandType);
+                ConsoleCommandDescriptor descriptor = CommandMetadata.Describe(commandType);
 
-                IReadOnlyList<string> aliases = commandType.GetCustomAttribute<AliasAttribute>()?.Aliases ?? [];
+                // Describing the public metadata validates the [Example], so an invalid example stops startup too.
+                _ = ConsoleCommandDiscovery.Describe(descriptor);
 
-                Claim(attribute.Name, commandType, claimedNames);
+                Claim(descriptor.Name, commandType, claimedNames);
 
-                foreach (string alias in aliases)
+                foreach (string alias in descriptor.Aliases)
                 {
                     Claim(alias, commandType, claimedNames);
                 }
 
-                commands.Add(new ConsoleCommandDescriptor(attribute.Name, aliases, commandType));
+                commands.Add(descriptor);
             }
 
             foreach (ConsoleCommandDescriptor command in commands)
             {
-                serviceCollection.TryAdd(
-                    new ServiceDescriptor(command.ImplementationType, command.ImplementationType, ServiceLifetime.Transient));
+                serviceCollection.TryAdd(new ServiceDescriptor(
+                    command.ImplementationType,
+                    command.ImplementationType,
+                    ServiceLifetime.Transient
+                ));
 
                 serviceCollection.AddSingleton(command);
             }
@@ -116,11 +143,27 @@ public static class ConsoleCommandExtensions
         }
     }
 
+    /// <summary>
+    /// Claims a command name or alias for a command type.
+    /// </summary>
+    ///
+    /// <param name="name">The command name or alias.</param>
+    /// <param name="implementationType">The command implementation type.</param>
+    /// <param name="claimedNames">The names claimed so far, mapped to their command types.</param>
+    ///
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when another command type already claimed the name.
+    /// </exception>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
     private static void Claim(string name, Type implementationType, Dictionary<string, Type> claimedNames)
     {
         if (!claimedNames.TryAdd(name, implementationType) && claimedNames[name] != implementationType)
+        {
             throw new InvalidOperationException(
-                $"Command name or alias '{name}' is claimed by both " +
-                $"{claimedNames[name].Name} and {implementationType.Name}.");
+                $"Command name or alias '{name}' is claimed by both {claimedNames[name].Name} and {implementationType.Name}."
+            );
+        }
     }
 }

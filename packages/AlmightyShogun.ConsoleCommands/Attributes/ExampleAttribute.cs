@@ -35,21 +35,27 @@ public sealed class ExampleAttribute : Attribute
     /// The example argument values.
     /// </param>
     ///
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="args"/> is <c>null</c>.
+    /// </exception>
+    ///
     /// <author>Almighty-Shogun</author>
     /// <since>1.0.0</since>
     public ExampleAttribute(params object[] args)
     {
+        ArgumentNullException.ThrowIfNull(args);
+
         Arguments =
         [
-            .. args.Select(static arg => arg switch
+            .. args.Select(static argument => argument switch
             {
                 null => string.Empty,
                 IFormattable formattable =>
                     formattable.ToString(null, CultureInfo.InvariantCulture),
-                _ => arg.ToString() ?? string.Empty
+                _ => argument.ToString() ?? string.Empty
             })
         ];
 
-        Example = string.Join(" " , Arguments);
+        Example = string.Join(" ", Arguments);
     }
 }

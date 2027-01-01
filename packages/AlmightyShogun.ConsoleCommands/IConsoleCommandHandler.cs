@@ -9,6 +9,14 @@ namespace AlmightyShogun.ConsoleCommands;
 public interface IConsoleCommandHandler
 {
     /// <summary>
+    /// Raised when a command fails during execution.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    event EventHandler<ConsoleCommandErrorEvent>? CommandFailed;
+
+    /// <summary>
     /// Starts reading and dispatching console commands until cancellation or <see cref="Stop"/> is requested.
     /// </summary>
     ///
@@ -18,20 +26,13 @@ public interface IConsoleCommandHandler
     ///
     /// <remarks>
     /// Only one command loop may run at a time. Command failures are reported through <see cref="CommandFailed"/> without
-    /// stopping the loop.
+    /// stopping the loop. Input that names no command or whose arguments cannot be parsed or bound is logged as a warning
+    /// instead; any other failure on a line is logged as an error, and only a console read failure ends the loop.
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>1.1.0</since>
     Task StartAsync(CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Raised when a command fails during execution.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    event EventHandler<ConsoleCommandErrorEvent>? CommandFailed;
 
     /// <summary>
     /// Requests that the running command loop stop.

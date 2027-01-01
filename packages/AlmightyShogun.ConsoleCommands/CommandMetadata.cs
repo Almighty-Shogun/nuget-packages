@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Diagnostics.CodeAnalysis;
 
 namespace AlmightyShogun.ConsoleCommands;
 
@@ -11,14 +12,11 @@ namespace AlmightyShogun.ConsoleCommands;
 internal static class CommandMetadata
 {
     /// <summary>
-    /// Validates a command type and returns its command attribute and handler method.
+    /// Attempts to validate a command type and describe it.
     /// </summary>
     ///
     /// <param name="commandType">The command type to validate.</param>
-    /// <param name="attribute">
-    /// The command attribute when validation succeeds.
-    /// </param>
-    /// <param name="handlerMethod">The validated <c>ExecuteAsync</c> method when validation succeeds.</param>
+    /// <param name="descriptor">The command descriptor when validation succeeds.</param>
     /// <param name="error">The validation error when validation fails.</param>
     ///
     /// <returns><c>true</c> when the command type is valid; otherwise <c>false</c>.</returns>
@@ -27,28 +25,25 @@ internal static class CommandMetadata
     /// <since>4.0.0</since>
     internal static bool TryDescribe(
         Type commandType,
-        out ConsoleCommandAttribute attribute,
-        out MethodInfo handlerMethod,
-        out string? error
+        [NotNullWhen(true)] out ConsoleCommandDescriptor? descriptor,
+        [NotNullWhen(false)] out string? error
     )
     {
+        descriptor = null;
         error = null;
-        attribute = null!;
-        handlerMethod = null!;
 
-        var declaredAttribute = commandType.GetCustomAttribute<ConsoleCommandAttribute>();
+        var attribute = commandType.GetCustomAttribute<ConsoleCommandAttribute>();
 
-        if (declaredAttribute is null)
+        if (attribute is null)
         {
             error = $"{commandType.Name} must define {nameof(ConsoleCommandAttribute)} on the class.";
 
             return false;
         }
 
-        if (!IsInvocableName(declaredAttribute.Name))
+        if (!Enum.IsDefined(attribute.ArgumentParsing))
         {
-            error = $"{commandType.Name} declares the command name '{declaredAttribute.Name}', which cannot be typed at the "
-                    + "prompt. A name must not be blank and must contain no whitespace, because input is split on spaces.";
+            error = $"{commandType.Name} declares the unknown argument parsing mode '{attribute.ArgumentParsing}'.";
 
             return false;
         }
@@ -57,22 +52,15 @@ internal static class CommandMetadata
 
         if (aliasAttribute is not null)
         {
-            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            HashSet<string> names = new(StringComparer.OrdinalIgnoreCase)
             {
-                declaredAttribute.Name
+                attribute.Name
             };
 
             foreach (string alias in aliasAttribute.Aliases)
             {
-                if (!IsInvocableName(alias))
-                {
-                    error = $"{commandType.Name} declares the alias '{alias}', which cannot be typed at the prompt. "
-                            + "An alias must not be blank and must contain no whitespace.";
-
-                    return false;
-                }
-
                 if (names.Add(alias)) continue;
+
                 error = $"{commandType.Name} declares the command name or alias '{alias}' more than once.";
 
                 return false;
@@ -86,16 +74,16 @@ internal static class CommandMetadata
                 .Where(method => string.Equals(method.Name, "ExecuteAsync", StringComparison.Ordinal))
         ];
 
-        if (handlerMethods.Length != 1)
+        if (handlerMethods.Length is not 1)
         {
             error = $"{commandType.Name} must define exactly one public instance method named ExecuteAsync.";
 
             return false;
         }
 
-        MethodInfo declaredHandlerMethod = handlerMethods[0];
+        MethodInfo handlerMethod = handlerMethods[0];
 
-        if (!IsAwaitableReturn(declaredHandlerMethod.ReturnType))
+        if (!IsAwaitableReturn(handlerMethod.ReturnType))
         {
             error = $"{commandType.Name}.ExecuteAsync must return {nameof(Task)} or {nameof(ValueTask)}. A command is only "
                     + "ever invoked by someone typing it at the prompt, so there is nowhere for a return value to go.";
@@ -103,40 +91,59 @@ internal static class CommandMetadata
             return false;
         }
 
-        if (declaredHandlerMethod.IsGenericMethodDefinition)
+        if (handlerMethod.IsGenericMethodDefinition)
         {
             error = $"{commandType.Name}.ExecuteAsync must not be generic.";
 
             return false;
         }
 
-        ParameterInfo[] parameters = declaredHandlerMethod.GetParameters();
+        ParameterInfo[] parameters = handlerMethod.GetParameters();
 
         if (parameters.Any(parameter => parameter.ParameterType.IsByRef))
         {
             error = $"{commandType.Name}.ExecuteAsync cannot declare ref, out, or in parameters.";
+
             return false;
         }
 
         for (var index = 0; index < parameters.Length; index++)
         {
             ParameterInfo parameter = parameters[index];
-            if (parameter.ParameterType == typeof(CancellationToken) && index != parameters.Length - 1)
+
+            if (parameter.ParameterType == typeof(CancellationToken))
             {
+                if (index == parameters.Length - 1) continue;
+
                 error = $"{commandType.Name}.ExecuteAsync may only declare CancellationToken as its final parameter.";
+
                 return false;
             }
 
-            if (parameter.ParameterType.IsArray
-                && !parameter.IsDefined(typeof(ParamArrayAttribute), false))
+            if (parameter.ParameterType.IsArray && !parameter.IsDefined(typeof(ParamArrayAttribute), false))
             {
                 error = $"{commandType.Name}.ExecuteAsync cannot declare array parameters unless they use params.";
+
                 return false;
             }
+
+            if (CommandArgumentBinder.CanBind(parameter)) continue;
+
+            error = $"{commandType.Name}.ExecuteAsync cannot declare the parameter '{parameter.Name}' of type "
+                    + $"{parameter.ParameterType.Name}, because a console argument cannot be converted to it.";
+
+            return false;
         }
 
-        attribute = declaredAttribute;
-        handlerMethod = declaredHandlerMethod;
+        descriptor = new ConsoleCommandDescriptor(
+            attribute.Name,
+            attribute.Description,
+            aliasAttribute?.Aliases ?? [],
+            commandType,
+            handlerMethod,
+            attribute.ArgumentParsing,
+            attribute.IgnoreExtraArgs
+        );
 
         return true;
     }
@@ -147,7 +154,7 @@ internal static class CommandMetadata
     ///
     /// <param name="commandType">The command type to validate.</param>
     ///
-    /// <returns>The command attribute and handler method.</returns>
+    /// <returns>The command descriptor.</returns>
     ///
     /// <exception cref="InvalidOperationException">
     /// Thrown when the command type is invalid.
@@ -155,22 +162,23 @@ internal static class CommandMetadata
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    internal static (ConsoleCommandAttribute Attribute, MethodInfo HandlerMethod) Describe(Type commandType)
-        => !TryDescribe(commandType, out ConsoleCommandAttribute attribute, out MethodInfo handlerMethod, out string? error)
-            ? throw new InvalidOperationException(error)
-            : (attribute, handlerMethod);
+    internal static ConsoleCommandDescriptor Describe(Type commandType)
+        => TryDescribe(commandType, out ConsoleCommandDescriptor? descriptor, out string? error)
+            ? descriptor
+            : throw new InvalidOperationException(error);
 
     /// <summary>
-    /// Determines whether a command name can be matched from console input.
+    /// Gets the handler parameters that take console arguments.
     /// </summary>
     ///
-    /// <param name="name">The command name or alias to validate</param>
+    /// <param name="parameters">The handler parameters.</param>
     ///
-    /// <returns>><c>true</c> when the name is non-blank and contains no whitespace; otherwise <c>false</c>.</returns>
+    /// <returns>The parameters without a trailing <see cref="CancellationToken"/>.</returns>
     ///
     /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    internal static bool IsInvocableName(string name) => !string.IsNullOrWhiteSpace(name) && !name.Any(char.IsWhiteSpace);
+    /// <since>Unreleased</since>
+    internal static ParameterInfo[] GetArgumentParameters(ParameterInfo[] parameters)
+        => parameters.Length > 0 && parameters[^1].ParameterType == typeof(CancellationToken) ? parameters[..^1] : parameters;
 
     /// <summary>
     /// Determines whether a command handler return type is supported.

@@ -1,23 +1,21 @@
-using System.Reflection;
-using Microsoft.Extensions.Logging;
-using System.Runtime.ExceptionServices;
-
 namespace AlmightyShogun.ConsoleCommands;
 
 /// <summary>
 /// Base class for console commands.
-///
 /// </summary>
 ///
 /// <author>Almighty-Shogun</author>
 /// <since>1.0.0</since>
-public abstract class ConsoleCommandBase : IConsoleCommand, IInternalConsoleCommand
+public abstract class ConsoleCommandBase : IConsoleCommand
 {
-    private readonly MethodInfo _handlerMethod;
-    
-    private readonly ParameterInfo[] _parameters;
-    
-    private readonly ConsoleCommandAttribute _attribute;
+    /// <inheritdoc />
+    string IConsoleCommand.Name => Name;
+
+    /// <inheritdoc />
+    string? IConsoleCommand.Description => Description;
+
+    /// <inheritdoc />
+    IReadOnlyList<string> IConsoleCommand.Aliases => Aliases;
 
     /// <summary>
     /// Gets the primary command name.
@@ -43,19 +41,16 @@ public abstract class ConsoleCommandBase : IConsoleCommand, IInternalConsoleComm
     /// <since>1.0.0</since>
     protected IReadOnlyList<string> Aliases { get; }
 
-    /// <inheritdoc />
-    string IConsoleCommand.Name => Name;
-
-    /// <inheritdoc />
-    string? IConsoleCommand.Description => Description;
-
-    /// <inheritdoc />
-    IReadOnlyList<string> IConsoleCommand.Aliases => Aliases;
-
     /// <summary>
     /// Initializes and validates a console command.
     /// </summary>
     ///
+    /// <exception cref="ArgumentException">
+    /// Thrown when the command attribute declares a blank name or alias, one that contains whitespace, or the same alias twice.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when the command attribute declares a <c>null</c> name or alias.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the derived command does not satisfy the required command shape.
     /// </exception>
@@ -64,70 +59,11 @@ public abstract class ConsoleCommandBase : IConsoleCommand, IInternalConsoleComm
     /// <since>1.0.0</since>
     protected ConsoleCommandBase()
     {
-        if (!CommandMetadata.TryDescribe(GetType(), out ConsoleCommandAttribute attribute, out MethodInfo handlerMethod, out string? error))
+        if (!CommandMetadata.TryDescribe(GetType(), out ConsoleCommandDescriptor? descriptor, out string? error))
             throw new InvalidOperationException(error);
 
-        _attribute = attribute;
-        _handlerMethod = handlerMethod;
-        _parameters = handlerMethod.GetParameters();
-
-        Name = attribute.Name;
-        Description = attribute.Description;
-        Aliases = GetType().GetCustomAttribute<AliasAttribute>()?.Aliases ?? [];
-    }
-
-    /// <inheritdoc />
-    async Task IInternalConsoleCommand.InternallyExecuteCommandAsync(string[] args, ILogger logger, CancellationToken cancellationToken)
-    {
-        ParameterInfo[] boundParameters = _parameters;
-        bool takesCancellationToken = _parameters.Length > 0 && _parameters[^1].ParameterType == typeof(CancellationToken);
-
-        if (takesCancellationToken)
-            boundParameters = _parameters[..^1];
-
-        if (!CommandArgumentBinder.IsArgumentCountValid(boundParameters, args.Length, _attribute.IgnoreExtraArgs))
-        {
-            if (logger.IsEnabled(LogLevel.Warning))
-            {
-                if (CommandArgumentBinder.HasVariadicTail(boundParameters))
-                    logger.LogWarning(
-                        "Invalid number of parameters on command {Name:c}. Expected at least {ParametersLength}, got {ArgsLength}",
-                        Name,
-                        CommandArgumentBinder.GetMinimumArgumentCount(boundParameters),
-                        args.Length
-                    );
-                else
-                    logger.LogWarning(
-                        "Invalid number of parameters on command {Name:c}. Expected {ParametersLength}, got {ArgsLength}",
-                        Name,
-                        boundParameters.Length,
-                        args.Length
-                    );
-            }
-
-            return;
-        }
-
-        if (!CommandArgumentBinder.TryBind(boundParameters, args, logger, out object?[] values)) return;
-
-        object?[] invocationValues = takesCancellationToken ? [.. values, cancellationToken] : values;
-
-        try
-        {
-            await (_handlerMethod.Invoke(this, invocationValues) switch
-            {
-                Task task => task,
-                ValueTask valueTask => valueTask.AsTask(),
-                null => throw new InvalidOperationException(
-                    $"{_handlerMethod.DeclaringType?.Name}.{_handlerMethod.Name} returned null."),
-                _ => throw new InvalidOperationException(
-                    $"{_handlerMethod.DeclaringType?.Name}.{_handlerMethod.Name} returned an unsupported result.")
-                
-            });
-        }
-        catch (TargetInvocationException exception) when (exception.InnerException is not null)
-        {
-            ExceptionDispatchInfo.Capture(exception.InnerException).Throw();
-        }
+        Name = descriptor.Name;
+        Description = descriptor.Description;
+        Aliases = descriptor.Aliases;
     }
 }
