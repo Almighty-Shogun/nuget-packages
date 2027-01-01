@@ -58,18 +58,18 @@ public sealed record MaintenanceRequest
     public IReadOnlyList<string>? AllowedPaths { get; init; }
 
     /// <summary>
-    /// Request path prefixes allowed during maintenance.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    public IReadOnlyList<string>? AllowedPathPrefixes { get; init; }
-
-    /// <summary>
-    /// IP addresses allowed during maintenance.
+    /// IP addresses allowed during maintenance, each a single address without a CIDR range.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public IReadOnlyList<string>? AllowedIpAddresses { get; init; }
+
+    /// <summary>
+    /// Request path prefixes allowed during maintenance, other than the root path.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    public IReadOnlyList<string>? AllowedPathPrefixes { get; init; }
 }

@@ -1,7 +1,9 @@
 using AlmightyShogun.Utils;
+using AlmightyShogun.AspNet.Core;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace AlmightyShogun.AspNet.MaintenanceMode;
 
@@ -14,8 +16,10 @@ namespace AlmightyShogun.AspNet.MaintenanceMode;
 public static class MaintenanceModeExtensions
 {
     /// <summary>
-    /// Registers maintenance mode services.        
+    /// Provides maintenance mode service registration extensions.
     /// </summary>
+    ///
+    /// <param name="serviceCollection">The service collection.</param>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
@@ -30,21 +34,30 @@ public static class MaintenanceModeExtensions
         /// <returns>The service collection.</returns>
         ///
         /// <remarks>
-        /// Requires the HTTP error response writer from <c>AlmightyShogun.AspNet.Core</c>.
+        /// Registers the HTTP error response writer from <c>AlmightyShogun.AspNet.Core</c>. An existing
+        /// <see cref="IHttpErrorResponseWriter"/> or <see cref="TimeProvider"/> registration is kept.
         /// </remarks>
         ///
         /// <author>Almighty-Shogun</author>
         /// <since>4.0.0</since>
-        public IServiceCollection AddMaintenanceMode(IConfiguration configuration) => serviceCollection
-            .AddConfiguration<MaintenanceSettings>(configuration.GetSection("Maintenance"))
-            .AddSingleton<IMaintenanceStore, FileMaintenanceStore>()
-            .AddSingleton<MaintenanceService>()
-            .AddSingleton<IMaintenanceService>(provider => provider.GetRequiredService<MaintenanceService>());
+        public IServiceCollection AddMaintenanceMode(IConfiguration configuration)
+        {
+            serviceCollection.TryAddSingleton(TimeProvider.System);
+
+            return serviceCollection
+                .AddConfiguration<MaintenanceOptions>(configuration.GetSection("Maintenance"))
+                .AddSingleton<IMaintenanceStore, FileMaintenanceStore>()
+                .AddSingleton<MaintenanceService>()
+                .AddSingleton<IMaintenanceService>(provider => provider.GetRequiredService<MaintenanceService>())
+                .AddHttpErrorResponseWriter();
+        }
     }
 
     /// <summary>
     /// Provides maintenance mode middleware extensions.
     /// </summary>
+    ///
+    /// <param name="applicationBuilder">The application builder.</param>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>

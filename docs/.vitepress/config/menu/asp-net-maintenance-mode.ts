@@ -21,7 +21,7 @@ export const aspNetMaintenanceMode: DefaultTheme.SidebarItem[] = [
         text: 'Services',
         collapsed: false,
         items: [
-            { text: 'MaintenanceService', link: '/asp-net-maintenance-mode/services/maintenance-service' }
+            { text: 'Maintenance', link: '/asp-net-maintenance-mode/services/maintenance-service' }
         ]
     },
     {

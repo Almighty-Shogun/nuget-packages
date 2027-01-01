@@ -9,9 +9,9 @@ returns: The same `IServiceCollection` instance with maintenance options and ser
 
 # AddMaintenanceMode
 
-Binds [`MaintenanceSettings`](../configuration) from the `Maintenance` configuration section and registers the file-backed store behind [`IMaintenanceService`](../services/maintenance-service).
+Binds [`MaintenanceOptions`](../configuration) from the `Maintenance` configuration section and registers the file-backed store behind [`IMaintenanceService`](../services/maintenance-service), plus the shared [`IHttpErrorResponseWriter`](/asp-net-core/services/http-error-response-writer) and `TimeProvider.System` when none is registered yet.
 
-Call it during startup, before resolving [`IMaintenanceService`](../services/maintenance-service) or adding the middleware. The `Maintenance` section is optional.
+The `Maintenance` section is optional, and it is validated when the host starts, so an invalid `MaintenancePath`, an `AllowedIpAddresses` entry that is not a single address or whose IPv6 scope does not resolve, or a `/` entry in `AllowedPathPrefixes` fails startup.
 
 ## Usage
 
@@ -21,16 +21,10 @@ using AlmightyShogun.AspNet.MaintenanceMode;
 builder.Services.AddMaintenanceMode(builder.Configuration);
 ```
 
-::: warning
-This does not register the shared error response writer. Call [`AddHttpErrorResponseWriter`](/asp-net-core/extensions/add-http-error-response-writer) as well, or the middleware cannot write the body a blocked request receives.
-:::
-
 <FrontmatterDocs/>
 
 ## Type signature
 
 ```csharp
-public IServiceCollection AddMaintenanceMode(
-    IConfiguration configuration
-);
+public IServiceCollection AddMaintenanceMode(IConfiguration configuration);
 ```

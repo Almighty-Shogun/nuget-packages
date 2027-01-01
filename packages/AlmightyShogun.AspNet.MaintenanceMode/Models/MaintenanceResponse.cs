@@ -17,20 +17,20 @@ public sealed record MaintenanceResponse
     public required string? Message { get; init; }
 
     /// <summary>
-    /// The scheduled start of the window, if any.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    public required DateTimeOffset? StartsAt { get; init; }
-
-    /// <summary>
     /// The estimated end of the window, if any.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
     public required DateTimeOffset? EndsAt { get; init; }
+
+    /// <summary>
+    /// The scheduled start of the window, if any.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    public required DateTimeOffset? StartsAt { get; init; }
 
     /// <summary>
     /// When maintenance mode was enabled.

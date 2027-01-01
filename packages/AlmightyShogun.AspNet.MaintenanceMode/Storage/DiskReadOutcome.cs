@@ -25,7 +25,7 @@ internal enum DiskReadOutcome
     Loaded,
 
     /// <summary>
-    /// The file is invalid and a fail-closed state was substituted.
+    /// The file is invalid, so maintenance stays enabled.
     /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
