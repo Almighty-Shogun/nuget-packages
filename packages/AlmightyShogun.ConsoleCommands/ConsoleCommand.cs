@@ -17,22 +17,6 @@ public sealed class ConsoleCommand
     public string Name { get; }
 
     /// <summary>
-    /// Gets the command description, if any.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>1.0.0</since>
-    public string? Description { get; }
-
-    /// <summary>
-    /// Gets the command aliases.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>1.0.0</since>
-    public IReadOnlyList<string> Aliases { get; }
-
-    /// <summary>
     /// Gets the command usage text.
     /// </summary>
     ///
@@ -47,6 +31,22 @@ public sealed class ConsoleCommand
     /// <author>Almighty-Shogun</author>
     /// <since>1.0.0</since>
     public string? Example { get; }
+
+    /// <summary>
+    /// Gets the command description, if any.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>1.0.0</since>
+    public string? Description { get; }
+
+    /// <summary>
+    /// Gets the command aliases.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>1.0.0</since>
+    public IReadOnlyList<string> Aliases { get; }
 
     /// <summary>
     /// Creates console command metadata.

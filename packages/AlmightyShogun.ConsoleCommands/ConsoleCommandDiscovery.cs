@@ -1,5 +1,6 @@
 using System.Reflection;
 using AlmightyShogun.Utils;
+using System.Runtime.CompilerServices;
 
 namespace AlmightyShogun.ConsoleCommands;
 
@@ -17,12 +18,19 @@ public static class ConsoleCommandDiscovery
     ///
     /// <returns>The discovered console commands.</returns>
     ///
+    /// <exception cref="ArgumentException">
+    /// Thrown when a command attribute declares a blank name or alias, one that contains whitespace, or the same alias twice.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when a command attribute declares a <c>null</c> name, alias or example.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// Thrown when a discovered command is invalid.
+    /// Thrown when a discovered command or its example is invalid.
     /// </exception>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
+    [MethodImpl(MethodImplOptions.NoInlining)]
     public static IReadOnlyList<ConsoleCommand> GetAllCommands() => GetAllCommands([Assembly.GetCallingAssembly()]);
 
     /// <summary>
@@ -33,14 +41,93 @@ public static class ConsoleCommandDiscovery
     ///
     /// <returns>The discovered console commands.</returns>
     ///
+    /// <exception cref="ArgumentException">
+    /// Thrown when a command attribute declares a blank name or alias, one that contains whitespace, or the same alias twice.
+    /// </exception>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when a command attribute declares a <c>null</c> name, alias or example.
+    /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// Thrown when a discovered command is invalid.
+    /// Thrown when a discovered command or its example is invalid.
     /// </exception>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>1.0.0</since>
     public static IReadOnlyList<ConsoleCommand> GetAllCommands(Assembly[] assemblies)
-        => [.. GetConsoleCommandTypes(assemblies).Select(Describe)];
+        => [.. GetConsoleCommandTypes(assemblies).Select(CommandMetadata.Describe).Select(Describe)];
+
+    /// <summary>
+    /// Formats example arguments according to the configured parsing mode.
+    /// </summary>
+    ///
+    /// <param name="commandType">The command type declaring the example.</param>
+    /// <param name="arguments">The individual example arguments.</param>
+    /// <param name="parsingMode">The parsing mode used by the command.</param>
+    ///
+    /// <returns>The formatted example.</returns>
+    ///
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when the parsing mode is unknown or the example cannot be represented by it.
+    /// </exception>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static string FormatExample(Type commandType, string[] arguments, ArgumentParsingMode parsingMode) => parsingMode switch
+    {
+        ArgumentParsingMode.Spaces => FormatSpaceExample(commandType, arguments),
+        ArgumentParsingMode.Quotes => FormatQuotedExample(commandType, arguments),
+        _ => throw new InvalidOperationException($"{commandType.Name} declares the unknown argument parsing mode '{parsingMode}'.")
+    };
+
+    /// <summary>
+    /// Formats an example for space-delimited argument parsing.
+    /// </summary>
+    ///
+    /// <param name="commandType">The command type declaring the example.</param>
+    /// <param name="arguments">The individual example arguments.</param>
+    ///
+    /// <returns>The formatted example.</returns>
+    ///
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when an argument is empty or contains whitespace.
+    /// </exception>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static string FormatSpaceExample(Type commandType, string[] arguments)
+        => arguments.Any(static argument => argument.Length is 0 || argument.Any(char.IsWhiteSpace))
+            ? throw new InvalidOperationException($"{commandType.Name} declares an empty example argument or one containing "
+                                                  + $"whitespace, which {nameof(ArgumentParsingMode.Spaces)} parsing cannot represent.")
+            : string.Join(" ", arguments);
+
+    /// <summary>
+    /// Formats an example for quote-aware argument parsing.
+    /// </summary>
+    ///
+    /// <param name="commandType">The command type declaring the example.</param>
+    /// <param name="arguments">The individual example arguments.</param>
+    ///
+    /// <returns>The formatted example.</returns>
+    ///
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when an argument contains a quote that cannot be represented by the parser.
+    /// </exception>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private static string FormatQuotedExample(Type commandType, string[] arguments)
+    {
+        if (arguments.Any(static argument => argument.Contains('"')))
+        {
+            throw new InvalidOperationException($"{commandType.Name} declares an example argument containing a quote, which "
+                                                + $"{nameof(ArgumentParsingMode.Quotes)} parsing cannot represent.");
+        }
+
+        return string.Join(" ", arguments.Select(static argument => argument.Length is 0 || argument.Any(char.IsWhiteSpace)
+            ? $"\"{argument}\""
+            : argument)
+        );
+    }
 
     /// <summary>
     /// Finds console command implementation types in the specified assemblies.
@@ -59,35 +146,27 @@ public static class ConsoleCommandDiscovery
     /// Builds public metadata for a console command type.
     /// </summary>
     ///
-    /// <param name="commandType">The command type to describe.</param>
+    /// <param name="descriptor">The validated command descriptor.</param>
     ///
     /// <returns>
     /// The console command metadata.
     /// </returns>
     ///
-    /// <exception cref="InvalidOperationException">Thrown when the command metadata or example cannot be represented.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the example cannot be represented by the parsing mode.</exception>
     ///
     /// <remarks>
-    /// Only a trailing token is dropped, matching the one position <see cref="ConsoleCommandBase"/> fills in. A token
-    /// declared anywhere else is counted as a parameter the user supplies and the usage string says so, but the binder has
-    /// no conversion from a typed token to a <see cref="CancellationToken"/>. A line long enough to reach that position is
-    /// rejected by the conversion and a shorter one by the argument count, so unless the parameter is optional the command
-    /// can never be run at all.
+    /// A trailing <see cref="CancellationToken"/> is dropped, because the command loop supplies it. A token in any other
+    /// position never reaches this method: command validation rejects it.
     ///
-    /// The array tail is recognised after the token has been dropped, so a handler ending in an array followed by a
+    /// The array tail is recognized after the token has been dropped, so a handler ending in an array followed by a
     /// <see cref="CancellationToken"/> is rendered as the variadic one it binds as.
     /// </remarks>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>4.0.0</since>
-    internal static ConsoleCommand Describe(Type commandType)
+    internal static ConsoleCommand Describe(ConsoleCommandDescriptor descriptor)
     {
-        (ConsoleCommandAttribute attribute, MethodInfo handlerMethod) = CommandMetadata.Describe(commandType);
-
-        ParameterInfo[] parameters = handlerMethod.GetParameters();
-
-        if (parameters.Length > 0 && parameters[^1].ParameterType == typeof(CancellationToken))
-            parameters = parameters[..^1];
+        ParameterInfo[] parameters = CommandMetadata.GetArgumentParameters(descriptor.HandlerMethod.GetParameters());
 
         bool hasVariadicTail = CommandArgumentBinder.HasVariadicTail(parameters);
 
@@ -98,103 +177,11 @@ public static class ConsoleCommandDiscovery
                 : $"<{parameter.Name}:{parameter.ParameterType.Name}>")
         );
 
-        ExampleAttribute? exampleAttribute =
-            commandType.GetCustomAttribute<ExampleAttribute>();
+        Type commandType = descriptor.ImplementationType;
+        var exampleAttribute = commandType.GetCustomAttribute<ExampleAttribute>();
 
-        string? example = exampleAttribute is null
-            ? null
-            : FormatExample(
-                exampleAttribute.Arguments,
-                attribute.ArgumentParsing);
-        
-        return new ConsoleCommand(
-            attribute.Name,
-            attribute.Description,
-            commandType.GetCustomAttribute<AliasAttribute>()?.Aliases ?? [],
-            usage,
-            example
-        );
-    }
+        string? example = exampleAttribute is null ? null : FormatExample(commandType, exampleAttribute.Arguments, descriptor.ArgumentParsing);
 
-
-    /// <summary>
-    /// Formats example arguments according to the configured parsing mode.
-    /// </summary>
-    ///
-    /// <param name="arguments">The individual example arguments.</param>
-    /// <param name="parsingMode">The parsing mode used by the command.</param>
-    ///
-    /// <returns>The formatted example.</returns>
-    ///
-    /// <exception cref="InvalidOperationException">
-    /// Thrown when the parsing mode is unknown or the example cannot be represented by it.
-    /// </exception>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>Unreleased</since>
-    private static string FormatExample(
-        string[] arguments,
-        ArgumentParsingMode parsingMode)
-    {
-        return parsingMode switch
-        {
-            ArgumentParsingMode.Spaces =>
-                FormatSpaceExample(arguments),
-
-            ArgumentParsingMode.Quotes =>
-                FormatQuotedExample(arguments),
-
-            _ => throw new InvalidOperationException(
-                $"Unknown argument parsing mode: {parsingMode}")
-        };
-    }
-    
-    /// <summary>
-    /// Formats an example for space-delimited argument parsing.
-    /// </summary>
-    ///
-    /// <exception cref="InvalidOperationException">
-    /// Thrown when an argument contains whitespace.
-    /// </exception>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>Unreleased</since>
-    private static string FormatSpaceExample(string[] arguments)
-    {
-        if (arguments.Any(static argument =>
-                argument.Any(char.IsWhiteSpace)))
-        {
-            throw new InvalidOperationException(
-                "Example arguments cannot contain whitespace when space parsing is used.");
-        }
-
-        return string.Join(" ", arguments);
-    }
-    
-    /// <summary>
-    /// Formats an example for quote-aware argument parsing.
-    /// </summary>
-    ///
-    /// <exception cref="InvalidOperationException">
-    /// Thrown when an argument contains a quote that cannot be represented by the parser.
-    /// </exception>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>Unreleased</since>
-    private static string FormatQuotedExample(string[] arguments)
-    {
-        if (arguments.Any(static argument => argument.Contains('"')))
-        {
-            throw new InvalidOperationException(
-                "Example arguments containing quotes cannot be represented by quote parsing.");
-        }
-
-        return string.Join(
-            " ",
-            arguments.Select(static argument =>
-                argument.Length == 0 ||
-                argument.Any(char.IsWhiteSpace)
-                    ? $"\"{argument}\""
-                    : argument));
+        return new ConsoleCommand(descriptor.Name, descriptor.Description, descriptor.Aliases, usage, example);
     }
 }

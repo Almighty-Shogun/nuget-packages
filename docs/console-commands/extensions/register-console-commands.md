@@ -9,9 +9,7 @@ returns: The `IServiceCollection` instance with the discovered command classes r
 
 # RegisterConsoleCommands
 
-Registers each discovered command class as a transient service under its own concrete type, so [`ConsoleCommandHandler`](../services/console-command-handler) builds a fresh one from a new scope per invocation and a command may depend on scoped application services. With no argument it scans the calling assembly; pass assemblies when the commands live in another project.
-
-Pair it with [`AddConsoleCommands`](./add-console-commands), which registers the handler itself.
+Registers each discovered command class for the handler [`AddConsoleCommands`](./add-console-commands) adds, as a transient service under its own concrete type, so [`ConsoleCommandHandler`](../services/console-command-handler) builds a fresh one from a new scope per invocation and a command may depend on scoped application services. With no argument it scans the calling assembly; pass assemblies when the commands live in another project. A class marked [`SkipAutoRegistrationAttribute`](/utils/attributes/skip-auto-registration-attribute) is skipped, and a repeat call skips classes an earlier call already registered.
 
 ## Usage
 
@@ -29,7 +27,7 @@ builder.Services
 using AlmightyShogun.ConsoleCommands;
 
 [Alias("ship")]
-[Example("production true")]
+[Example("production", true)]
 [ConsoleCommand("deploy", "Deploys a named environment.")]
 public sealed class DeployCommand : ConsoleCommandBase
 {
@@ -46,10 +44,20 @@ public sealed class DeployCommand : ConsoleCommandBase
 
 ## Malformed commands
 
-A class that carries no [`ConsoleCommandAttribute`](../attributes/console-command-attribute), declares a name that is blank or contains whitespace, declares anything other than exactly one public `ExecuteAsync`, or declares one returning something other than `Task` or `ValueTask`, throws `InvalidOperationException` naming the class during registration.
+Registration throws `InvalidOperationException` and registers nothing when a discovered class:
+
+- carries no [`ConsoleCommandAttribute`](../attributes/console-command-attribute);
+- sets `ArgumentParsing` to a value that is no [`ArgumentParsingMode`](../types/argument-parsing-mode) member, with the message `DeployCommand declares the unknown argument parsing mode '99'.`;
+- declares an [alias](../attributes/alias-attribute) equal to its own command name;
+- claims a name or alias, compared case-insensitively, that another command already claims, including one registered by an earlier call;
+- declares anything other than exactly one public instance `ExecuteAsync`, or one that returns something other than `Task` or `ValueTask`, is generic, declares a `ref`, `out`, or `in` parameter, declares a `CancellationToken` anywhere but last, or declares an array parameter without `params`;
+- declares an `ExecuteAsync` parameter whose type cannot be converted from text, such as `Stream`, `Span<T>`, or `params IEnumerable<string>`, with the message `DeployCommand.ExecuteAsync cannot declare the parameter 'payload' of type Stream, because a console argument cannot be converted to it.`;
+- declares an [`ExampleAttribute`](../attributes/example-attribute) that its parsing mode cannot represent.
+
+A command name or alias that is blank or contains whitespace, or an alias declared twice, is rejected earlier: the attribute's constructor throws `ArgumentException` when registration reads it. `[Example(null)]` is rejected the same way, with `ArgumentNullException`.
 
 ::: warning
-Discovery only finds classes inheriting [`ConsoleCommandBase`](../types/console-command-base). A class carrying the attribute without it is never registered and never reachable at the prompt.
+Discovery only finds non-abstract classes inheriting [`ConsoleCommandBase`](../types/console-command-base). A class carrying the attribute without it is never registered and never reachable at the prompt.
 :::
 
 <FrontmatterDocs/>
@@ -59,7 +67,5 @@ Discovery only finds classes inheriting [`ConsoleCommandBase`](../types/console-
 ```csharp
 public IServiceCollection RegisterConsoleCommands();
 
-public IServiceCollection RegisterConsoleCommands(
-    Assembly[] assemblies
-);
+public IServiceCollection RegisterConsoleCommands(Assembly[] assemblies);
 ```

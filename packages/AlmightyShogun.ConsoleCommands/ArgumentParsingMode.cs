@@ -9,12 +9,18 @@ namespace AlmightyShogun.ConsoleCommands;
 public enum ArgumentParsingMode
 {
     /// <summary>
-    /// Splits arguments on whitespace.
+    /// Splits arguments on any whitespace.
     /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
     Spaces,
-    
+
     /// <summary>
-    /// Supports quoted arguments containing whitespace.
+    /// Splits arguments on any whitespace outside double quotes.
     /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
     Quotes
 }

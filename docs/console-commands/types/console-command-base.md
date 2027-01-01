@@ -1,16 +1,16 @@
 # ConsoleCommandBase
 
-Base class for application-defined console commands. A command class should inherit from this type, add [`ConsoleCommandAttribute`](../attributes/console-command-attribute) to the class, and define exactly one public instance method named `ExecuteAsync` that returns `Task` or `ValueTask`.
-
-It reads metadata and aliases from the class attributes, validates argument counts, and converts string input to the `ExecuteAsync` parameter types before invoking it.
+Base class for application-defined console commands. A command class inherits from it, carries [`ConsoleCommandAttribute`](../attributes/console-command-attribute), and defines exactly one public instance method named `ExecuteAsync`, whose parameters the dispatcher binds from the typed arguments. The base validates the derived class and exposes its name, description, and aliases; its constructor throws `InvalidOperationException` naming the class when it breaks a rule below.
 
 ## ExecuteAsync
 
-Derived command classes must define exactly one public instance method named `ExecuteAsync` that returns `Task` or `ValueTask`. Parameters on that method become positional command arguments. Non-optional parameters are required, optional parameters use their C# default value when the user omits them, and invalid conversions are logged instead of invoking the command.
+The derived class defines exactly one public instance `ExecuteAsync` returning `Task` or `ValueTask`. It must not be generic and must not declare `ref`, `out`, or `in` parameters. Its parameters become positional command arguments: non-optional ones are required, optional ones take their C# default when the user omits them, and an argument count outside those bounds is logged as a warning instead of invoking the command.
 
-An array in the last position, declared `params` or not, collects every token the parameters before it did not, so it accepts zero or more arguments and arrives as an empty array when the line stops short of it, or as its declared default when it has one. Input is split on spaces with no quoting, so no argument can carry a space.
+A `params` array in the last position collects every remaining argument, so it accepts zero or more and arrives empty when the line stops short of it, or as its declared default when it has one. Any other array parameter is rejected. Arguments are split on any whitespace unless the command uses [`ArgumentParsingMode.Quotes`](./argument-parsing-mode), which lets a double-quoted argument carry whitespace.
 
-A trailing `CancellationToken` parameter is supplied by the dispatcher rather than typed by the user, and is signalled when the command loop is stopping.
+Each argument is converted with the invariant culture, a nullable type as its underlying type. An enum takes a case-insensitive name or number that must be a defined value; a `[Flags]` enum also takes a combination such as `Read,Write` whose bits are all defined, and `0` only when the enum declares a zero member. A number is parsed with `TryParse`, in the `Integer` number style for integral types and the `Float` style for `float`, `double`, and `decimal`: no thousands separator, so `1,000` and `1,5` are refused, while `1.5` and an exponent such as `1e3` bind to any of the three. A number outside the type's range is refused, `1e39` for `float` and `1e309` for `double` included, while an explicit `Infinity`, `-Infinity`, or `NaN` binds to either. Any other type goes through `Convert.ChangeType`, then the type's `TypeConverter`. A parameter type none of these converts from text, such as `Stream`, `Span<T>`, or `params IEnumerable<string>`, makes [`RegisterConsoleCommands`](../extensions/register-console-commands) throw `InvalidOperationException` at startup. A failed conversion is logged as a warning naming the parameter and its expected type, never the typed value, and the command does not run.
+
+A `CancellationToken` is allowed only as the last parameter; the dispatcher supplies it rather than the user, and it is signalled when the command loop is stopping.
 
 ::: code-group
 
@@ -18,21 +18,11 @@ A trailing `CancellationToken` parameter is supplied by the dispatcher rather th
 using AlmightyShogun.ConsoleCommands;
 
 [ConsoleCommand("promote", "Promotes a release to an environment.")]
-public sealed class PromoteCommand(
-    IReleaseService releaseService
-) : ConsoleCommandBase
+public sealed class PromoteCommand(IReleaseService releaseService) : ConsoleCommandBase
 {
-    public async Task ExecuteAsync(
-        string version,
-        string environment = "staging",
-        CancellationToken cancellationToken = default
-    )
+    public async Task ExecuteAsync(string version, string environment = "staging", CancellationToken cancellationToken = default)
     {
-        await releaseService.PromoteAsync(
-            version,
-            environment,
-            cancellationToken
-        );
+        await releaseService.PromoteAsync(version, environment, cancellationToken);
 
         Console.WriteLine($"Promoted {version} to {environment}");
     }
@@ -42,11 +32,7 @@ public sealed class PromoteCommand(
 ```csharp [IReleaseService.cs]
 public interface IReleaseService
 {
-    Task PromoteAsync(
-        string version,
-        string environment,
-        CancellationToken cancellationToken = default
-    );
+    Task PromoteAsync(string version, string environment, CancellationToken cancellationToken = default);
 }
 ```
 
@@ -55,3 +41,33 @@ public interface IReleaseService
 ::: tip
 The base takes no constructor arguments, so a command needing nothing declares no constructor at all. One that needs application services declares its own, and the dispatcher resolves them from a fresh scope per invocation.
 :::
+
+## Name
+
+The command name from [`ConsoleCommandAttribute`](../attributes/console-command-attribute), available to the derived class.
+
+### Type signature
+
+```csharp
+protected string Name { get; }
+```
+
+## Description
+
+The command description from [`ConsoleCommandAttribute`](../attributes/console-command-attribute), or `null` when none is declared.
+
+### Type signature
+
+```csharp
+protected string? Description { get; }
+```
+
+## Aliases
+
+The aliases from [`AliasAttribute`](../attributes/alias-attribute), or an empty list when the class declares none.
+
+### Type signature
+
+```csharp
+protected IReadOnlyList<string> Aliases { get; }
+```

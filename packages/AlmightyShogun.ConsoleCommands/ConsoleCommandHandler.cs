@@ -1,6 +1,6 @@
+using AlmightyShogun.Utils;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace AlmightyShogun.ConsoleCommands;
 
@@ -12,29 +12,8 @@ namespace AlmightyShogun.ConsoleCommands;
 /// <since>1.0.0</since>
 internal sealed class ConsoleCommandHandler : IConsoleCommandHandler
 {
-    /// <summary>
-    /// Dispatches non-empty input lines to registered commands.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>Unreleased</since>
-    private readonly ConsoleCommandDispatcher _dispatcher;
-
-    /// <summary>
-    /// The logger used for input-loop and lifecycle failures.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>1.0.0</since>
-    private readonly ILogger<ConsoleCommandHandler> _logger;
-
-    /// <summary>
-    /// Synchronizes access to the handler lifecycle state.
-    /// </summary>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>4.0.0</since>
-    private readonly Lock _lifecycleGate = new();
+    /// <inheritdoc />
+    public event EventHandler<ConsoleCommandErrorEvent>? CommandFailed;
 
     /// <summary>
     /// The active console reader thread, or <c>null</c> when no reader remains.
@@ -52,28 +31,44 @@ internal sealed class ConsoleCommandHandler : IConsoleCommandHandler
     /// <since>4.0.0</since>
     private CancellationTokenSource? _stopSource;
 
-
     /// <summary>
-    /// Creates a console command handler and its command dispatcher.
+    /// Synchronizes access to the handler lifecycle state.
     /// </summary>
     ///
-    /// <param name="logger">The logger used by the handler and dispatcher.</param>
-    /// <param name="scopeFactory">The factory used to create command invocation scopes.</param>
-    /// <param name="descriptors">The registered console command descriptors.</param>
+    /// <author>Almighty-Shogun</author>
+    /// <since>4.0.0</since>
+    private readonly Lock _lifecycleGate = new();
+
+    /// <summary>
+    /// Dispatches non-empty input lines to registered commands.
+    /// </summary>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private readonly ConsoleCommandDispatcher _dispatcher;
+
+    /// <summary>
+    /// The logger used for input-loop and lifecycle failures.
+    /// </summary>
     ///
     /// <author>Almighty-Shogun</author>
     /// <since>1.0.0</since>
-    public ConsoleCommandHandler(ILogger<ConsoleCommandHandler> logger,
-        IServiceScopeFactory scopeFactory,
-        IEnumerable<ConsoleCommandDescriptor> descriptors)
+    private readonly ILogger<ConsoleCommandHandler> _logger;
+
+    /// <summary>
+    /// Creates a console command handler.
+    /// </summary>
+    ///
+    /// <param name="logger">The logger used for input-loop and lifecycle failures.</param>
+    /// <param name="dispatcher">The dispatcher that runs each input line.</param>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>1.0.0</since>
+    public ConsoleCommandHandler(ILogger<ConsoleCommandHandler> logger, ConsoleCommandDispatcher dispatcher)
     {
-        _dispatcher = new ConsoleCommandDispatcher(logger, scopeFactory, descriptors, EmitCommandFailed);
         _logger = logger;
+        _dispatcher = dispatcher;
     }
-
-
-    /// <inheritdoc />
-    public event EventHandler<ConsoleCommandErrorEvent>? CommandFailed;
 
     /// <inheritdoc />
     public async Task StartAsync(CancellationToken cancellationToken = default)
@@ -100,25 +95,28 @@ internal sealed class ConsoleCommandHandler : IConsoleCommandHandler
         }
 
         bool? previousTreatControlCAsInput = null;
+
         try
         {
             try
             {
                 previousTreatControlCAsInput = Console.TreatControlCAsInput;
+
                 Console.TreatControlCAsInput = false;
             }
             catch (IOException) { }
 
-            Channel<string> lines = Channel.CreateUnbounded<string>(
-                new UnboundedChannelOptions
-                {
-                    SingleReader = true,
-                    SingleWriter = true
-                });
+            Channel<string> lines = Channel.CreateUnbounded<string>(new UnboundedChannelOptions
+            {
+                SingleReader = true,
+                SingleWriter = true
+            });
 
             var requests = new SemaphoreSlim(0, 1);
             var readerStop = new CancellationTokenSource();
 
+            // Only the reader thread disposes readerStop and requests. If the thread never starts, neither holds an
+            // unmanaged resource (no wait handle, no registration), so they are left to the garbage collector.
             var reader = new Thread(() =>
             {
                 try
@@ -130,7 +128,9 @@ internal sealed class ConsoleCommandHandler : IConsoleCommandHandler
                     lock (_lifecycleGate)
                     {
                         if (ReferenceEquals(_readerThread, Thread.CurrentThread))
+                        {
                             _readerThread = null;
+                        }
 
                         readerStop.Dispose();
                         requests.Dispose();
@@ -152,6 +152,7 @@ internal sealed class ConsoleCommandHandler : IConsoleCommandHandler
             try
             {
                 reader.Start();
+
                 readerStarted = true;
 
                 while (!stopSource.IsCancellationRequested)
@@ -175,9 +176,28 @@ internal sealed class ConsoleCommandHandler : IConsoleCommandHandler
 
                     if (string.IsNullOrWhiteSpace(input)) continue;
 
-                    Utils.ConsoleUtils.RemoveLastLine();
+                    try
+                    {
+                        // Redirected input has no echo to erase, so erasing the last line would remove real output.
+                        if (!Console.IsInputRedirected)
+                        {
+                            ConsoleUtils.RemoveLastLine();
+                        }
 
-                    await _dispatcher.DispatchAsync(input, stopSource.Token);
+                        if (await _dispatcher.DispatchAsync(input, stopSource.Token) is { } failure)
+                        {
+                            EmitCommandFailed(failure);
+                        }
+                    }
+                    catch (OperationCanceledException) when (stopSource.IsCancellationRequested)
+                    {
+                        break;
+                    }
+                    catch (Exception exception)
+                    {
+                        // One failing line must not end the loop; only a reader or channel fault does.
+                        _logger.LogError(exception, "A console command input line could not be handled");
+                    }
                 }
             }
             catch (OperationCanceledException) when (stopSource.IsCancellationRequested) { }
@@ -191,17 +211,16 @@ internal sealed class ConsoleCommandHandler : IConsoleCommandHandler
 
                 lock (_lifecycleGate)
                 {
-                    if (!readerStarted)
+                    if (ReferenceEquals(_readerThread, reader))
                     {
-                        if (ReferenceEquals(_readerThread, reader))
+                        if (readerStarted)
+                        {
+                            readerStop.Cancel();
+                        }
+                        else
+                        {
                             _readerThread = null;
-
-                        readerStop.Dispose();
-                        requests.Dispose();
-                    }
-                    else if (ReferenceEquals(_readerThread, reader))
-                    {
-                        readerStop.Cancel();
+                        }
                     }
                 }
             }
@@ -225,43 +244,57 @@ internal sealed class ConsoleCommandHandler : IConsoleCommandHandler
         }
     }
 
-    /// <summary>
-    /// Raises <see cref="CommandFailed"/> for each subscriber and isolates subscriber failures.
-    /// </summary>
-    ///
-    /// <param name="commandName">The name of the command that failed.</param>
-    /// <param name="exception">The command failure.</param>
-    ///
-    /// <author>Almighty-Shogun</author>
-    /// <since>Unreleased</since>
-    private void EmitCommandFailed(
-        string commandName,
-        Exception exception)
+    /// <inheritdoc />
+    public void Stop()
     {
-        EventHandler<ConsoleCommandErrorEvent>? handlers = CommandFailed;
-
-        if (handlers is null)
-            return;
-
-        var args = new ConsoleCommandErrorEvent(commandName, exception);
-
-        foreach (Delegate @delegate
-                 in handlers.GetInvocationList())
+        lock (_lifecycleGate)
         {
-            var handler = (EventHandler<ConsoleCommandErrorEvent>)@delegate;
+            if (_stopSource is null)
+            {
+                _logger.LogError("Cannot stop the console command handler because it is not running.");
+
+                return;
+            }
+
             try
             {
-                handler(this, args);
+                _stopSource.Cancel();
             }
-            catch (Exception subscriberException)
+            catch (Exception exception)
             {
-                _logger.LogError(
-                    subscriberException,
-                    "A console command failure handler threw an exception");
+                _logger.LogError(exception, "Failed to stop the console command handler.");
             }
         }
     }
 
+    /// <summary>
+    /// Raises <see cref="CommandFailed"/> for each subscriber and isolates subscriber failures.
+    /// </summary>
+    ///
+    /// <param name="failure">The command failure.</param>
+    ///
+    /// <author>Almighty-Shogun</author>
+    /// <since>Unreleased</since>
+    private void EmitCommandFailed(ConsoleCommandErrorEvent failure)
+    {
+        EventHandler<ConsoleCommandErrorEvent>? handlers = CommandFailed;
+
+        if (handlers is null) return;
+
+        foreach (Delegate subscriber in handlers.GetInvocationList())
+        {
+            EventHandler<ConsoleCommandErrorEvent> handler = (EventHandler<ConsoleCommandErrorEvent>)subscriber;
+
+            try
+            {
+                handler(this, failure);
+            }
+            catch (Exception subscriberException)
+            {
+                _logger.LogError(subscriberException, "A console command failure handler threw an exception");
+            }
+        }
+    }
 
     /// <summary>
     /// Reads one console line for each request and publishes it to the input channel.
@@ -303,29 +336,6 @@ internal sealed class ConsoleCommandHandler : IConsoleCommandHandler
         catch (Exception exception)
         {
             writer.TryComplete(exception);
-        }
-    }
-
-    /// <inheritdoc />
-    public void Stop()
-    {
-        lock (_lifecycleGate)
-        {
-            if (_stopSource is null)
-            {
-                _logger.LogError("Cannot stop the console command handler because it is not running.");
-
-                return;
-            }
-
-            try
-            {
-                _stopSource.Cancel();
-            }
-            catch (Exception exception)
-            {
-                _logger.LogError(exception, "Failed to stop the console command handler.");
-            }
         }
     }
 }
